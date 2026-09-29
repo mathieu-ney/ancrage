@@ -199,7 +199,7 @@ test('migration : une copie à jour ne change pas, et migrer deux fois revient a
   C.migrate(d, env);
   const once = copy(d);
   assert.equal(C.migrate(d, env), 'ok');
-  assert.deepEqual(d, once);
+  assert.equal(JSON.stringify(d), JSON.stringify(once));
 });
 
 test('migration : seules les étapes manquantes sont appliquées', () => {
@@ -321,4 +321,121 @@ test('rangement : modèle de la règle = dernière occurrence, tags inutilisés 
   assert.equal(d.tasks[0].title, 'Revue de la semaine');
   assert.equal(d.tasks[0].projectId, 'p');
   assert.ok(d.projects.some(p => p.id === 'p'));
+});
+
+/* ---------- synchronisation : deux copies fusionnées tâche par tâche ---------- */
+const H = 3600e3, T0 = at(TUE, 8);
+// un appareil : ses données, et ce qu'il avait au dernier enregistrement (comme save() dans l'appli)
+function device(d) { const dev = { d:copy(d) }; dev.base = C.snapshot(dev.d); return dev; }
+const saveOn = (dev, now) => { C.stamp(dev.d, dev.base, now); dev.base = C.snapshot(dev.d); };
+const receive = (dev, other, now) => { dev.d = C.merge(dev.d, copy(other.d), now); dev.base = C.snapshot(dev.d); };
+const titles = d => d.tasks.map(t => t.title + ':' + t.state).sort().join(' · ');
+const account = () => ({ v:C.DATA_VERSION, gone:{}, series:[], projects:[{ id:'p', name:'Perso', hue:255 }],
+  tasks:['A', 'B', 'C', 'D'].map((x, i) => ({ id:'t' + x, title:x, projectId:'p', state:'todo', date:TUE, created:i })) });
+
+test('fusion : téléphone hors ligne et ordinateur, les deux changements survivent', () => {
+  const phone = device(account()), pc = device(account());
+  phone.d.tasks.push({ id:'tG', title:'Appeler le garage', projectId:null, state:'todo', date:TUE, created:9 });
+  saveOn(phone, T0 + H);
+  pc.d.tasks.filter(t => t.id !== 'tD').forEach(t => { t.state = 'done'; }); // 3 tâches terminées
+  saveOn(pc, T0 + 2 * H);
+  const ab = C.merge(phone.d, pc.d, T0 + 3 * H), ba = C.merge(pc.d, phone.d, T0 + 3 * H);
+  assert.equal(titles(ab), 'A:done · Appeler le garage:todo · B:done · C:done · D:todo');
+  assert.equal(C.digest(ab), C.digest(ba)); // même résultat sur les deux appareils
+});
+
+test('fusion : même tâche modifiée des deux côtés, la plus récente l’emporte', () => {
+  const a = device(account()), b = device(account());
+  a.d.tasks[0].title = 'A (téléphone)'; saveOn(a, T0 + H);
+  b.d.tasks[0].title = 'A (ordinateur)'; saveOn(b, T0 + 2 * H);
+  assert.equal(C.merge(a.d, b.d, T0 + 3 * H).tasks.find(t => t.id === 'tA').title, 'A (ordinateur)');
+  assert.equal(C.merge(b.d, a.d, T0 + 3 * H).tasks.find(t => t.id === 'tA').title, 'A (ordinateur)');
+});
+
+test('fusion : une suppression se propage, sauf si la tâche a été modifiée après ailleurs', () => {
+  const a = device(account()), b = device(account());
+  a.d.tasks = a.d.tasks.filter(t => t.id !== 'tA'); saveOn(a, T0 + H);
+  assert.equal(a.d.gone['t:tA'], T0 + H);
+  assert.ok(!C.merge(a.d, b.d, T0 + 2 * H).tasks.some(t => t.id === 'tA'));  // b n'y a pas touché : supprimée
+  b.d.tasks[0].state = 'doing'; saveOn(b, T0 + 2 * H);                        // b la commence après la suppression
+  const m = C.merge(a.d, b.d, T0 + 3 * H);
+  assert.equal(m.tasks.find(t => t.id === 'tA').state, 'doing');
+  assert.equal(m.gone['t:tA'], undefined);
+});
+
+test('fusion : « Annuler » l’emporte sur le changement annulé, déjà parti vers le compte', () => {
+  const pc = device(account()), phone = device(account());
+  const before = copy(pc.d);
+  pc.d.tasks[0].state = 'done'; saveOn(pc, T0 + H);   // terminée, envoyée au compte…
+  receive(phone, pc, T0 + H);                          // …et reçue par le téléphone
+  pc.d = copy(before); saveOn(pc, T0 + H + 5e3);       // Annuler, 5 secondes après
+  receive(phone, pc, T0 + 2 * H);
+  assert.equal(phone.d.tasks.find(t => t.id === 'tA').state, 'todo');
+  // et une tâche supprimée puis rétablie par Annuler revient partout
+  const kept = copy(pc.d);
+  pc.d.tasks.shift(); saveOn(pc, T0 + 3 * H); receive(phone, pc, T0 + 3 * H);
+  assert.ok(!phone.d.tasks.some(t => t.id === 'tA'));
+  pc.d = copy(kept); saveOn(pc, T0 + 3 * H + 4e3); receive(phone, pc, T0 + 4 * H);
+  assert.ok(phone.d.tasks.some(t => t.id === 'tA'));
+});
+
+test('fusion : un tag retiré d’un côté mais utilisé de l’autre est gardé', () => {
+  const a = device(account()), b = device(account());
+  a.d.projects.push({ id:'q', name:'Client', hue:28, saved:true }); saveOn(a, T0);
+  receive(b, a, T0);
+  a.d.projects = a.d.projects.filter(p => p.id !== 'q'); saveOn(a, T0 + 2 * H); // supprimé ici…
+  b.d.tasks[1].projectId = 'q'; saveOn(b, T0 + H);                              // …pendant qu'une tâche le prend là-bas
+  const m = C.merge(a.d, b.d, T0 + 3 * H);
+  assert.equal(m.tasks.find(t => t.id === 'tB').projectId, 'q');
+  assert.ok(m.projects.some(p => p.id === 'q'));
+});
+
+test('fusion : répétition arrêtée d’un côté, les occurrences de l’autre deviennent ordinaires', () => {
+  const a = device(account()), c = hidden(TUE);
+  C.setRepeat(a.d, a.d.tasks[0], 'w1', c, () => 'rule'); saveOn(a, T0);
+  const b = device(a.d);
+  C.setRepeat(a.d, a.d.tasks[0], '', c, newId); saveOn(a, T0 + 2 * H);          // arrêtée ici
+  C.applyState(b.d.tasks[0], 'done', c); C.syncSeries(b.d, c, () => 'next'); saveOn(b, T0 + H); // là-bas : terminée, la suivante créée
+  const m = C.merge(a.d, b.d, T0 + 3 * H);
+  assert.equal(m.series.length, 0);
+  assert.ok(m.tasks.every(t => !t.seriesId && !t.occ));
+  assert.ok(m.tasks.some(t => t.id === 'next'));
+});
+
+test('fusion : seuls les éléments changés sont datés ; pierres tombales oubliées après 60 jours', () => {
+  const a = device(account());
+  a.d.tasks[1].note = 'Nouvelle note'; saveOn(a, T0);
+  assert.deepEqual(a.d.tasks.map(t => t.mt ?? null), [null, T0, null, null]);
+  a.d.tasks.pop(); saveOn(a, T0);
+  assert.equal(C.merge(a.d, a.d, T0 + 59 * 864e5).gone['t:tD'], T0);
+  assert.equal(C.merge(a.d, a.d, T0 + 61 * 864e5).gone['t:tD'], undefined);
+});
+
+test('fusion : « seulement celles de ce navigateur » à la connexion supprime les autres du compte', () => {
+  const mine = device(account()), acc = account();
+  acc.tasks.push({ id:'tX', title:'Du compte', state:'todo', date:TUE, created:5, mt:T0 - H });
+  C.dropOthers(mine.d, acc, T0);
+  assert.ok(!C.merge(mine.d, acc, T0).tasks.some(t => t.id === 'tX'));
+});
+
+test('fusion : le bandeau d’exemples suit les tâches d’exemple restantes', () => {
+  const a = { ...account(), sample:true }, b = account();
+  assert.equal(C.merge(a, b, T0).sample, undefined); // plus aucune tâche d'exemple
+  b.tasks[0].ex = true; b.tasks[0].mt = T0; // datée, comme après un enregistrement
+  assert.equal(C.merge(a, b, T0).sample, true);
+});
+
+test('fusion : deux appareils s’accordent en un aller-retour, sans se renvoyer les copies en boucle', () => {
+  const a = device(account()), b = device(account());
+  a.d.tasks[0].state = 'done'; saveOn(a, T0 + H);
+  b.d.tasks.pop(); saveOn(b, T0 + 2 * H);
+  // b reçoit la copie de a : il a en plus sa suppression, il renvoie donc la fusion (extra)
+  const mb = C.merge(b.d, copy(a.d), T0 + 3 * H);
+  assert.notEqual(C.digest(mb), C.digest(a.d));
+  // a reçoit cette fusion : il n'a rien de plus, rien à renvoyer ; les deux copies sont identiques
+  const ma = C.merge(a.d, copy(mb), T0 + 3 * H);
+  assert.equal(C.digest(ma), C.digest(mb));
+  // une trace de suppression expirée d'un côté seulement ne relance pas d'envoi
+  const stale = copy(ma); stale.gone['t:vieux'] = T0 - 61 * 864e5;
+  assert.equal(C.digest(C.merge(ma, stale, T0 + 3 * H)), C.digest(stale));
 });

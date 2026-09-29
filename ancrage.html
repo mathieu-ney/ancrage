@@ -959,13 +959,13 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <div class="ed-head">
       <h2 id="sc-heading">Quelles tâches garder ?</h2>
     </div>
-    <p class="hint">Votre compte et ce navigateur ont chacun des tâches différentes. Celles que vous gardez remplacent les autres, ici et sur vos autres appareils.</p>
+    <p class="hint">Votre compte et ce navigateur ont chacun des tâches différentes. Ce que vous gardez vaut ici et sur vos autres appareils.</p>
     <fieldset class="ex-opts">
       <legend class="sr-only">Tâches à garder</legend>
-      <label class="ex-opt"><input type="radio" name="sc-keep" value="cloud" checked><span><b>Celles du compte</b><small id="sc-cloud"></small></span></label>
-      <label class="ex-opt"><input type="radio" name="sc-keep" value="local"><span><b>Celles de ce navigateur</b><small id="sc-local"></small></span></label>
+      <label class="ex-opt"><input type="radio" name="sc-keep" value="both" checked><span><b>Les deux, réunies</b><small>Les tâches du compte et celles de ce navigateur</small></span></label>
+      <label class="ex-opt"><input type="radio" name="sc-keep" value="cloud"><span><b>Seulement celles du compte</b><small id="sc-cloud"></small></span></label>
+      <label class="ex-opt"><input type="radio" name="sc-keep" value="local"><span><b>Seulement celles de ce navigateur</b><small id="sc-local"></small></span></label>
     </fieldset>
-    <p class="hint">Pour réunir les deux : annulez (vous serez déconnecté), exportez les tâches de ce navigateur (menu ⋯ → Exporter), reconnectez-vous en gardant celles du compte, puis importez le fichier en « Ajouter à mes tâches ».</p>
     <div class="ed-actions ed-actions-end">
       <button class="ghost" type="submit" value="cancel">Annuler</button>
       <button class="primary" type="submit" value="ok">Continuer</button>
@@ -1208,7 +1208,9 @@ const AncrageCore = (() => {
       delete d.sampleNext;
     },
     // 4 · a task in progress saved before its start was: the day counter starts now
-    (d, env) => d.tasks.forEach(t => { if (t.state === 'doing' && !t.doingAt) t.doingAt = env.now; })
+    (d, env) => d.tasks.forEach(t => { if (t.state === 'doing' && !t.doingAt) t.doingAt = env.now; }),
+    // 5 · copies merged item by item (see merge): deletions are remembered. Items saved before carry no date (mt): the oldest
+    d => { if (!d.gone || typeof d.gone !== 'object') d.gone = {}; }
   ];
   const DATA_VERSION = MIGRATIONS.length;
 
@@ -1244,13 +1246,76 @@ const AncrageCore = (() => {
     return 'ok';
   }
 
+  /* ---------- two copies merged item by item (devices through the account, tabs through this browser) ----------
+     Every task, tag and rule carries the time of its last change (mt, set by stamp when the app saves); a deleted one leaves
+     a tombstone (d.gone['t:id'] = time), kept GONE_DAYS days. Merging keeps, for each item, its latest version, unless it was
+     deleted after that. So changes made apart on two devices both survive; only an item changed on both sides keeps one version.
+     Known limit: two devices finishing the same occurrence of a recurring task apart each create the next one (two of them). */
+  const KINDS = [['tasks', 't'], ['projects', 'p'], ['series', 's']];
+  const GONE_DAYS = 60;
+  const body = x => { const { mt, ...rest } = x; return JSON.stringify(rest); }; // an item without its date, to spot a change
+  // key → body of every item, taken at each save: what the next save compares against
+  function snapshot(d) {
+    const m = new Map();
+    KINDS.forEach(([list, k]) => d[list].forEach(x => m.set(k + ':' + x.id, body(x))));
+    return m;
+  }
+  // items new or changed since `before` (a snapshot) are dated `now`; items no longer there get a tombstone. "Annuler" brings
+  // back an older copy: what it restores differs from the last save, so it is dated now too and wins over the undone change.
+  function stamp(d, before, now) {
+    if (!d.gone) d.gone = {};
+    const seen = new Set();
+    KINDS.forEach(([list, k]) => d[list].forEach(x => {
+      const key = k + ':' + x.id; seen.add(key);
+      if (before.get(key) !== body(x)) { x.mt = now; delete d.gone[key]; }
+    }));
+    before.forEach((_, key) => { if (!seen.has(key)) d.gone[key] = now; });
+  }
+  // latest version of an item; same date, different content (rare): the same pick on every device
+  const newest = (x, y) => !x ? y : !y ? x : (x.mt || 0) !== (y.mt || 0) ? ((x.mt || 0) > (y.mt || 0) ? x : y) : body(x) >= body(y) ? x : y;
+  // a ∪ b (both brought to the current version by migrate), neither changed: the same result whatever their order.
+  function merge(a, b, now) {
+    const gone = {};
+    [a.gone, b.gone].forEach(g => Object.entries(g || {}).forEach(([k, t]) => { if (!(gone[k] >= t)) gone[k] = t; }));
+    const all = {}, out = { v:DATA_VERSION };
+    KINDS.forEach(([list, k]) => {
+      const am = new Map(a[list].map(x => [x.id, x])), bm = new Map(b[list].map(x => [x.id, x]));
+      all[list] = new Map([...new Set([...am.keys(), ...bm.keys()])].map(id => [id, newest(am.get(id), bm.get(id))]));
+      out[list] = [...all[list].values()].filter(x => !(gone[k + ':' + x.id] >= (x.mt || 0)));
+    });
+    // a rule stopped on one side while the other went on with it: its tasks become ordinary ones
+    const rules = new Set(out.series.map(s => s.id));
+    out.tasks = out.tasks.map(t => { if (!t.seriesId || rules.has(t.seriesId)) return t; const { seriesId, occ, ...rest } = t; return rest; });
+    // a tag removed on one side (deleted, or left unused) while the other gave it a task: kept
+    const used = new Set([...out.tasks.map(t => t.projectId), ...out.series.map(s => s.tpl?.projectId)]);
+    all.projects.forEach((p, id) => { if (used.has(id) && !out.projects.includes(p)) out.projects.push(p); });
+    // tombstones: dropped once their item is back, or after GONE_DAYS
+    KINDS.forEach(([list, k]) => out[list].forEach(x => delete gone[k + ':' + x.id]));
+    Object.keys(gone).forEach(key => { if (gone[key] < now - GONE_DAYS * 864e5) delete gone[key]; });
+    out.gone = gone;
+    if ((a.sample || b.sample) && out.tasks.some(t => t.ex)) out.sample = true;
+    return out;
+  }
+  // the content, whatever the order of the lists (or of the date inside an item): two copies with the same digest show the same data.
+  // Tombstones are left out: one expired on a device and not yet on another (clocks) must not send copies back and forth.
+  function digest(d) {
+    const sorted = list => list.map(x => (x.mt || 0) + ' ' + body(x)).sort();
+    return JSON.stringify([KINDS.map(([list]) => sorted(d[list])), !!d.sample]);
+  }
+  // "keep this browser's tasks" when signing in: every item only in `other` (the account's copy) is deleted here, dated now
+  function dropOthers(d, other, now) {
+    const mine = snapshot(d);
+    snapshot(other).forEach((_, key) => { if (!mine.has(key)) d.gone[key] = now; });
+  }
+
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
-    DATA_VERSION, safeId, migrate };
+    DATA_VERSION, safeId, migrate,
+    snapshot, stamp, merge, digest, dropOthers };
 })();
 </script>
 
@@ -1298,7 +1363,7 @@ const AncrageCore = (() => {
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
-  const empty = () => ({ v:DATA_VERSION, projects:[], tasks:[], series:[] }); // first launch: nothing planned yet
+  const empty = () => ({ v:DATA_VERSION, projects:[], tasks:[], series:[], gone:{} }); // first launch: nothing planned yet
 
   function seed() {
     const projects = [
@@ -1383,10 +1448,15 @@ const AncrageCore = (() => {
     return empty();
   }
   /* Every change this tab makes to the data ends with save(), the only place where it is written: made consistent first (tidy:
-     next occurrences, rule templates, unused tags), then stored and sent to the account. Showing it (render) never changes it. */
+     next occurrences, rule templates, unused tags), what changed since the last save dated (stamp: tasks, tags and rules merge
+     one by one with the copies of other tabs and devices), then stored and sent to the account. Showing it (render) never changes it. */
   const save = () => {
     if (frozen) return; // this page is older than the data: saving would lose what it does not know about
     C.tidy(db, ctx(), uid);
+    C.stamp(db, base, Date.now()); base = C.snapshot(db);
+    store();
+  };
+  const store = () => {
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
     window.ancrageData?.onSave?.(); // signed in: the account copy follows (module script at the end)
   };
@@ -1417,6 +1487,7 @@ const AncrageCore = (() => {
   addEventListener('pointerdown', firstAction, true); addEventListener('keydown', firstAction, true);
 
   let db = load();
+  let base = C.snapshot(db); // the data as last saved or taken in: save() dates what differs from it
   const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false } }; // "Adaptatif" is the default view on every load; groups start unfolded
   try {
     const u = JSON.parse(localStorage.getItem(KEY + '.ui'));
@@ -2941,17 +3012,20 @@ const AncrageCore = (() => {
     if (e.key === KEY + '.theme') { document.documentElement.dataset.theme = e.newValue === 'dark' ? 'dark' : 'light'; syncTheme(); return; }
     if (e.key === KEY + '.weekend') { if ((e.newValue === '1') !== showWe) setWeekend(e.newValue === '1', false); return; }
     if (e.key !== KEY || !e.newValue) return;
-    takeData(e.newValue, 'dans un autre onglet');
+    if (takeData(e.newValue, 'dans un autre onglet').extra) store(); // changes of this tab the other one missed: they go back to it
   });
 
-  // Data saved elsewhere (another tab, or the account from another device) replaces this tab's, without saving it back.
-  function takeData(json, where) {
-    if (json === JSON.stringify(db)) return true;
+  /* Data saved elsewhere (another tab, or the account from another device) merged into this tab's (replace: taken as it is),
+     without saving it back. Returns false when not taken, else { extra }: true when this tab holds changes the incoming copy lacks. */
+  function takeData(json, where, replace = false) {
+    if (json === JSON.stringify(db)) return { extra:false };
     let d; try { d = JSON.parse(json); } catch { return false; }
     const res = C.migrate(d, migrateEnv()); // a copy saved by an older version is brought up to date
     if (res === 'newer') { freeze(); return false; }
     if (res !== 'ok') return false;
-    db = d;
+    const merged = replace ? d : C.merge(db, d, Date.now()), extra = C.digest(merged) !== C.digest(d);
+    if (C.digest(merged) === C.digest(db)) return { extra }; // nothing new for this tab
+    db = merged; base = C.snapshot(db);
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
     if (editing) {
@@ -2960,9 +3034,9 @@ const AncrageCore = (() => {
     }
     if (tagMgr.open && !document.activeElement?.matches('.tm-name')) renderTagMgr();
     if (search.open) runSearch(true);
-    if (grid.querySelector('.t-edit')) return true; // a title being edited in place: its end re-renders (and saves onto the new data)
+    if (grid.querySelector('.t-edit')) return { extra }; // a title being edited in place: its end re-renders (and saves onto the new data)
     render(); // not saved back, so no recurring occurrence created here: the tab that saved creates it (both doing so would make two)
-    return true;
+    return { extra };
   }
   // Data saved by a newer Ancrage arrived: this page keeps showing its own copy and stops saving (banner, footer, no account sync)
   function freeze() {
@@ -2971,14 +3045,19 @@ const AncrageCore = (() => {
   }
   $('#newer-reload').onclick = () => location.reload();
 
-  /* ---------- bridge for the account sync (module script below): the data as JSON, the account's copy taken in, the footer state ---------- */
+  /* ---------- bridge for the account sync (module script below): the data as JSON, the account's copy merged in, the footer state ---------- */
+  const parseCopy = json => { try { const d = JSON.parse(json); return C.migrate(d, migrateEnv()) === 'ok' ? d : null; } catch { return null; } };
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} }; // so a reload (or another tab) shows it
   window.ancrageData = {
     json: () => JSON.stringify(db),
-    take(json) { // kept in this browser too (up to date), so a reload (or another tab) shows it; false when not taken
-      if (!takeData(json, 'sur un autre appareil')) return false;
-      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
-      return true;
-    },
+    // the account's copy merged into this tab's: false when not taken, else { extra } (this tab has changes the account lacks)
+    take(json) { const r = takeData(json, 'sur un autre appareil'); if (r) keep(); return r; },
+    // the account's copy instead of this tab's ("Celles du compte" when signing in)
+    replace(json) { const r = takeData(json, 'sur un autre appareil', true); if (r) keep(); return r; },
+    // what to write to the account: this tab's data merged with its current copy (null: not Ancrage data)
+    merged(json) { const d = parseCopy(json); return d && JSON.stringify(C.merge(db, d, Date.now())); },
+    // "Celles de ce navigateur" when signing in: the account's other tasks, tags and rules are deleted
+    dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthers(db, d, Date.now()); keep(); } },
     // the account's copy saved by a newer Ancrage: nothing may be sent over it
     newer: json => { try { const v = JSON.parse(json)?.v; return Number.isInteger(v) && v > DATA_VERSION; } catch { return false; } },
     freeze: () => freeze(),
@@ -2998,8 +3077,11 @@ const AncrageCore = (() => {
 /* Account (Firebase Authentication, Google) and its copy of the tasks (Firestore, users/{uid}: the whole data as JSON, like localStorage).
    Loaded on its own and only over http(s): a copy opened as a file, inside the artifact frame or offline without the SDK keeps working
    without an account, the menu entry just stays hidden. This browser keeps its copy: the app stays instant and works offline.
-   Sync: every save is sent (after a short pause); a change from another device replaces this one's data. The latest write wins.
-   Signing in: the account's tasks and this browser's are compared; when both have their own, the person chooses. */
+   Sync: every save is sent (after a short pause), merged with the account's copy of the moment (a transaction); a change from
+   another device is merged into this one's data. Merging goes task by task, tag by tag, rule by rule (AncrageCore.merge):
+   changes made apart on two devices, offline included, all survive; an item changed on both keeps its latest version.
+   Signing in: the two copies are merged, except the first time this browser meets this account while both hold their own tasks:
+   the person chooses (both, the account's, or this browser's). */
 if (location.protocol.startsWith('http') && !window.claude) try {
   const base = 'https://www.gstatic.com/firebasejs/11.0.2/';
   const [{ initializeApp }, A, F] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${base}firebase-${m}.js`)));
@@ -3007,12 +3089,13 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   const auth = A.getAuth(app), store = F.getFirestore(app), data = window.ancrageData;
   const item = document.querySelector('#app-menu [data-act="account"]'), label = document.getElementById('account-label'), dlg = document.getElementById('sync-choice');
 
-  // what this browser last had in common with the account: { uid, rev (the account copy's), dirty (changed here since) }
+  // { uid }: the account this browser's data has been merged with. { uid, rev, dirty }: last synced by the previous version
+  // (which sent whole copies, without dates): the first sign-in after the update decides as it did (see first)
   const SYNC = 'semainier.v1.sync', tab = crypto.randomUUID();
   const readSync = () => { try { return JSON.parse(localStorage.getItem(SYNC)) || {}; } catch { return {}; } };
   const writeSync = s => { try { localStorage.setItem(SYNC, JSON.stringify(s)); } catch {} };
 
-  let user = null, ref = null, unsub = null, ready = false, asking = false, timer = null, last = 'ok';
+  let user = null, ref = null, unsub = null, ready = false, asking = false, timer = null, last = 'ok', owed = false; // owed: changes not sent yet
 
   function state(s = last) {
     last = s;
@@ -3022,20 +3105,38 @@ if (location.protocol.startsWith('http') && !window.claude) try {
     else if (off) data.status('Hors ligne : enregistré dans ce navigateur.', tip + ' · envoyé au compte au retour du réseau');
     else data.status(s === 'pending' ? 'Synchronisation…' : 'Synchronisé avec votre compte.', tip);
   }
-  addEventListener('online', () => state()); addEventListener('offline', () => state());
+  addEventListener('online', () => { state(); if (ready && owed) push(); }); addEventListener('offline', () => state());
 
-  function push() {
+  /* Sending: the account's copy read and merged with this tab's data in one transaction, so nothing another device wrote
+     meanwhile is lost; the result is merged back here. whole: this tab's data written as it is (a choice made when signing in).
+     Offline or failed: owed, sent again with the next change or when the network returns. */
+  async function push(whole = false) {
     clearTimeout(timer); timer = null;
-    if (!ref || data.frozen()) return Promise.resolve(); // frozen: the account (or this browser) holds a newer version's data
-    const r = ref, uid = user.uid, rev = Date.now();
+    if (!ref || data.frozen()) return; // frozen: the account (or this browser) holds a newer version's data
+    const r = ref, rev = Date.now();
+    owed = true;
+    if (!navigator.onLine) return state();
     state('pending');
-    return F.setDoc(r, { json:data.json(), rev, by:tab, updatedAt:F.serverTimestamp() }).then(() => {
-      const s = readSync(); if (!(s.uid === uid && s.rev > rev)) writeSync({ uid, rev, dirty:!!timer });
-      if (r === ref && !timer) state('ok');
-    }, () => { if (r === ref) state('error'); });
+    try {
+      const json = await F.runTransaction(store, async tx => {
+        const snap = await tx.get(r), remote = snap.exists() ? snap.data() : null;
+        if (remote && data.newer(remote.json)) throw 'newer';
+        const json = remote && !whole ? data.merged(remote.json) : data.json();
+        if (json == null) throw 'bad';
+        tx.set(r, { json, rev, by:tab, updatedAt:F.serverTimestamp() });
+        return json;
+      });
+      if (r !== ref) return;
+      owed = false;
+      data.take(json); // what other devices had added; a change made here meanwhile is kept (and already on its way: timer)
+      if (!timer) state('ok');
+    } catch (e) {
+      if (e === 'newer') data.freeze();
+      if (r === ref) state(e === 'newer' ? 'ok' : 'error');
+    }
   }
   data.onSave = () => {
-    writeSync({ ...readSync(), dirty:true });
+    const s = readSync(); if ('rev' in s) writeSync({ ...s, dirty:true }); // still the previous version's record (see first)
     if (ready) { clearTimeout(timer); timer = setTimeout(push, 800); state('pending'); }
   };
   addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); }); // app sent to the background (phone): no waiting
@@ -3050,33 +3151,33 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   function ask(local, remote) {
     document.getElementById('sc-local').textContent = summary(local);
     document.getElementById('sc-cloud').textContent = summary(remote.json, remote.rev);
-    dlg.querySelector('input[value="cloud"]').checked = true;
+    dlg.querySelector('input[value="both"]').checked = true;
     dlg.returnValue = ''; dlg.showModal(); // Échap: same as Annuler
     return new Promise(res => dlg.addEventListener('close', () =>
       res(dlg.returnValue === 'ok' ? dlg.querySelector('input[name="sc-keep"]:checked').value : null), { once:true }));
   }
 
-  // first answer from the account after signing in: which copy goes on
+  // first answer from the account after signing in (or opening the app signed in): the two copies merged, as a rule
   async function first(remote) {
     const s = readSync(), uid = user.uid, local = data.json(), r = ref;
     if (remote && data.newer(remote.json)) { data.freeze(); return; } // saved by a newer Ancrage: neither taken nor overwritten
     if (data.frozen()) return;
-    let keep;
-    if (!remote) keep = 'local';                                 // new account: this browser's tasks go up
-    else if (remote.json === local) keep = 'same';
-    else if (isEmpty(local)) keep = 'cloud';                      // nothing here
-    else if (isEmpty(remote.json)) keep = 'local';
-    else if (s.uid === uid && !s.dirty) keep = 'cloud';           // nothing changed here since the last sync
-    else if (s.uid === uid && s.rev === remote.rev) keep = 'local'; // changed only here (offline, signed out)
-    else {
-      asking = true; keep = await ask(local, remote); asking = false;
+    // last synced by the previous version: its copies carry no dates, so merging could not tell which side changed
+    const legacy = s.uid === uid && 'rev' in s;
+    let keep = 'both';
+    if (remote && legacy && !s.dirty) keep = 'cloud';                     // nothing changed here since
+    else if (remote && legacy && s.rev === remote.rev) keep = 'local';    // changed only here (offline, signed out)
+    else if (remote && (legacy || s.uid !== uid) && !isEmpty(local) && !isEmpty(remote.json) && remote.json !== local) {
+      asking = true; keep = await ask(local, remote); asking = false;     // first meeting (or both changed, before): the person chooses
       if (r !== ref) return;
       if (!keep) { A.signOut(auth); return; }
     }
-    ready = true;
-    if (keep === 'local') return push();
-    if (keep === 'cloud') data.take(remote.json);
-    writeSync({ uid, rev:remote.rev, dirty:false }); state('ok');
+    ready = true; writeSync({ uid });
+    if (!remote) return push();                                           // new account: this browser's tasks go up
+    if (keep === 'cloud') { data.replace(remote.json); state('ok'); return; }
+    if (keep === 'local') { data.dropOthers(remote.json); return push(true); }
+    if (data.take(remote.json)?.extra) return push();                     // this browser has changes the account lacks
+    state('ok');
   }
 
   function listen() {
@@ -3084,10 +3185,10 @@ if (location.protocol.startsWith('http') && !window.claude) try {
     unsub = F.onSnapshot(r, { includeMetadataChanges:true }, snap => {
       if (r !== ref || asking || snap.metadata.hasPendingWrites) return;
       if (!ready) { if (!snap.metadata.fromCache) first(snap.exists() ? snap.data() : null); return; } // offline: no guess, wait for the server
-      const remote = snap.exists() ? snap.data() : null, s = readSync();
-      if (!remote || remote.by === tab || timer || (s.uid === user.uid && s.rev === remote.rev)) return; // own write, or a change here about to go
-      if (!data.take(remote.json)) return; // not taken: a newer Ancrage saved it (this page is frozen), or not Ancrage data
-      writeSync({ uid:user.uid, rev:remote.rev, dirty:false }); state('ok');
+      const remote = snap.exists() ? snap.data() : null;
+      if (!remote || remote.by === tab || snap.metadata.fromCache) return; // own write: its result is already merged here
+      // merged here; changes of this tab the account lacks go to it (a newer Ancrage's copy is not taken: this page is frozen)
+      if (data.take(remote.json)?.extra && !timer) { timer = setTimeout(push, 800); state('pending'); }
     }, () => { if (r === ref) state('error'); });
   }
 
@@ -3103,7 +3204,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   });
   item.addEventListener('click', async () => {
     try {
-      if (user) { if (timer) await push(); await A.signOut(auth); } // the last change reaches the account first
+      if (user) { if (timer || owed) await push(); await A.signOut(auth); } // the last change reaches the account first
       else await A.signInWithPopup(auth, new A.GoogleAuthProvider());
     } catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') alert('Connexion impossible : ' + (e.message || e.code)); }
   });
