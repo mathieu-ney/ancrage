@@ -6,7 +6,7 @@ L'application tient dans un seul fichier : [`ancrage.html`](ancrage.html).
 
 ## Utilisation
 
-- **En ligne** : https://ancrage-8e7e5.web.app (Firebase Hosting), aussi publiée comme artefact claude.ai.
+- **En ligne** : https://ancrage-tasks.web.app (Firebase Hosting), aussi publiée comme artefact claude.ai.
 - **Sur mobile** : ouvrir l'adresse ci-dessus, puis « Installer l'application » (Chrome Android) ou Partager → « Sur l'écran d'accueil » (Safari iOS). L'application s'ouvre ensuite sans réseau grâce au service worker (`sw.js`).
 - **En local** : ouvrir `ancrage.html` dans un navigateur (double-clic), ou lancer le serveur de test :
 
@@ -17,7 +17,7 @@ L'application tient dans un seul fichier : [`ancrage.html`](ancrage.html).
   puis ouvrir http://localhost:8766.
 - **Comme application** (Chrome, Edge) : depuis http://localhost:8766 ou un hébergement en `https://`, menu du navigateur → « Installer Ancrage ». Le manifeste et les icônes sont dans `manifest.webmanifest` et `icons/`.
 
-Publier une nouvelle version (config dans `firebase.json` et `.firebaserc`) : automatique à chaque push sur `main`, merge d'une pull request compris (GitHub Actions, [`.github/workflows/firebase-hosting-merge.yml`](.github/workflows/firebase-hosting-merge.yml), secret `FIREBASE_SERVICE_ACCOUNT_ANCRAGE_8E7E5`). Le workflow peut aussi être relancé depuis l'onglet Actions. À la main :
+Publier une nouvelle version (config dans `firebase.json` et `.firebaserc`) : automatique à chaque push sur `main`, merge d'une pull request compris (GitHub Actions, [`.github/workflows/firebase-hosting-merge.yml`](.github/workflows/firebase-hosting-merge.yml), secret `FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS`). Le workflow peut aussi être relancé depuis l'onglet Actions. À la main :
 
 ```bash
 firebase deploy --only hosting
