@@ -1005,12 +1005,136 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script id="ancrage-core">/* Rules of Ancrage without the page: dates, the weekend, where a task shows, state changes, recurring tasks, tag colours.
+   Nothing here reads the clock, the settings or the data: today ('YYYY-MM-DD'), now (ms) and showWe (weekend shown) are passed in.
+   The app script below wraps them; test/core.test.js runs this block in Node, read straight from this file. */
+const AncrageCore = (() => {
+  /* ---------- dates: 'YYYY-MM-DD' strings, local time ---------- */
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 6) % 7)); };
+  const isoWeek = d => {
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const wd = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - wd);
+    return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+  };
+  const dayDiff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5); // a − b, in days
+  const isWeekend = d => d.getDay() === 0 || d.getDay() === 6;
+  const snapWeekday = s => { const d = parse(s), wd = d.getDay(); return wd === 6 ? iso(addDays(d, 2)) : wd === 0 ? iso(addDays(d, 1)) : s; };
+
+  /* ---------- the weekend: hidden, Saturday and Sunday are left out of the views, of "today" and of new dates ---------- */
+  const snapDay = (s, showWe) => showWe ? s : snapWeekday(s); // a day on screen: a weekend one goes to the Monday after while the weekend is hidden
+  const anchorDay = (today, showWe) => snapDay(today, showWe); // "today" on screen: next Monday on weekends, while hidden
+  const defaultWeek = (now, showWe) => { const wd = now.getDay(); return monday(!showWe && (wd === 0 || wd === 6) ? addDays(now, 2) : now); };
+  const stepDay = (d, dir, showWe) => { let x = addDays(d, dir); while (!showWe && isWeekend(x)) x = addDays(x, dir); return x; }; // next day on screen
+
+  /* ---------- where a task shows, its counters, its state changes ---------- */
+  // "En cours" and "En attente" only ever live on today; to-dos roll over from the past
+  const CARRIED = { todo:true };
+  const TODAY_ONLY = { doing:true, waiting:true };
+  const shownDate = (t, { today, showWe }) => {
+    const anchor = anchorDay(today, showWe);
+    return TODAY_ONLY[t.state] ? anchor : CARRIED[t.state] && t.date <= anchor ? anchor : snapDay(t.date, showWe);
+  };
+  const waitDays = (t, today) => Math.max(0, dayDiff(today, t.waitingSince || t.date));
+  const doingDays = (t, today) => t.doingAt ? Math.max(0, dayDiff(today, iso(new Date(t.doingAt)))) : 0;
+  // Deadline (t.due): any date, weekends and past included. Past for a task still open (to do, in progress, waiting) = late
+  const isLate = (t, today) => !!t.due && t.state !== 'done' && t.due < today;
+  // Changing a task's day; for a finished one the completion date follows (same time of day)
+  function moveTo(t, d) {
+    t.date = d;
+    if (t.state === 'done' && t.doneAt) {
+      const at = new Date(t.doneAt), nd = parse(d); nd.setHours(at.getHours(), at.getMinutes(), 0, 0); t.doneAt = nd.getTime();
+    }
+  }
+  // New state s for task t; false when it already had it
+  function applyState(t, s, { today, showWe, now }) {
+    if (t.state === s) return false;
+    const from = t.state;
+    t.date = shownDate(t, { today, showWe }); // acting on a task happens where it is shown (today for carried ones), not back in the past
+    if (from === 'done') delete t.doneAt;                        // leaving "done" erases its completion date
+    delete t.rank;                                               // joins the end of its new group
+    if (s === 'done') { t.prev = from; t.doneAt = now; if (t.date > today) t.date = today; } // finished ahead of time: it moves to today, the day it was actually done
+    if (s === 'doing') t.doingAt = now;
+    if (TODAY_ONLY[s]) t.date = anchorDay(today, showWe);
+    if (s === 'waiting' && !(from === 'done' && t.prev === 'waiting' && t.waitingSince)) t.waitingSince = today;
+    t.state = s;
+    return true;
+  }
+
+  /* ---------- recurring tasks: the rhythm of a rule { every, unit, start } ---------- */
+  const REPEAT = {
+    w1:{ every:1, unit:'week', label:'Toutes les semaines' },
+    w2:{ every:2, unit:'week', label:'Toutes les 2 semaines' },
+    w3:{ every:3, unit:'week', label:'Toutes les 3 semaines' },
+    w4:{ every:4, unit:'week', label:'Toutes les 4 semaines' },
+    m1:{ every:1, unit:'month', label:'Tous les mois' },
+    f1:{ every:1, unit:'first', label:'Tous les mois, premier jour' }, // offered only on that day
+    l1:{ every:1, unit:'last', label:'Tous les mois, dernier jour' },  // idem
+    m3:{ every:3, unit:'month', label:'Tous les 3 mois' }
+  };
+  // first / last weekday of a month (month index may overflow: Date handles it)
+  const firstWd = (y, m) => { let d = new Date(y, m, 1); while (isWeekend(d)) d = addDays(d, 1); return iso(d); };
+  const lastWd = (y, m) => { let d = new Date(y, m + 1, 0); while (isWeekend(d)) d = addDays(d, -1); return iso(d); };
+  // k-th date of the rhythm; monthly keeps the day of the month (the 31st becomes the last day of shorter months)
+  function occAt(s, k) {
+    const d = parse(s.start);
+    if (s.unit === 'week') return iso(addDays(d, 7 * s.every * k));
+    if (s.unit === 'first') return firstWd(d.getFullYear(), d.getMonth() + s.every * k);
+    if (s.unit === 'last') return lastWd(d.getFullYear(), d.getMonth() + s.every * k);
+    const m = new Date(d.getFullYear(), d.getMonth() + s.every * k, 1);
+    return iso(new Date(m.getFullYear(), m.getMonth(), Math.min(d.getDate(), new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate())));
+  }
+  // first date of the rhythm after `after` and not in the past
+  function nextOcc(s, after, today) {
+    for (let k = 1; k < 10000; k++) { const o = occAt(s, k); if (o > after && o >= today) return o; }
+    return null;
+  }
+  // day an occurrence is placed on: while the weekend is hidden, a weekend date moves back to the Friday before
+  // (unless that Friday is already past, i.e. the occurrence falls this weekend: then the coming Monday)
+  function occDay(o, { today, showWe }) {
+    const d = parse(o), wd = showWe ? -1 : d.getDay(), f = wd === 6 ? iso(addDays(d, -1)) : wd === 0 ? iso(addDays(d, -2)) : o;
+    const anchor = anchorDay(today, showWe);
+    return f < anchor ? anchor : f;
+  }
+  // choices of a "Répéter" list for a task on `day`: "premier / dernier jour hors week-end" only when the day is one,
+  // or when it is the rule already in place (`keep`)
+  function repeatKeys(day, keep) {
+    const d = parse(day), edge = { f1:firstWd(d.getFullYear(), d.getMonth()) === day, l1:lastWd(d.getFullYear(), d.getMonth()) === day };
+    return Object.keys(REPEAT).filter(k => !(k in edge) || edge[k] || k === keep);
+  }
+
+  /* ---------- tag colours ---------- */
+  const HUES = [255, 28, 155, 320, 75, 200, 0, 115, 285, 50];
+  const HUE_NEAR = 15; // closer than this, two tags read as the same colour
+  const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+  // First free palette colour (in palette order); when all 10 are taken, the hue farthest from every one in use
+  function pickHue(used) {
+    const free = HUES.find(h => used.every(u => hueGap(h, u) >= HUE_NEAR));
+    if (free != null) return free;
+    let best = 0, bestGap = -1;
+    for (let h = 0; h < 360; h += 5) {
+      const g = Math.min(...used.map(u => hueGap(h, u)));
+      if (g > bestGap) { best = h; bestGap = g; }
+    }
+    return best;
+  }
+
+  return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
+    snapDay, anchorDay, defaultWeek, stepDay,
+    CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
+    REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
+    HUES, HUE_NEAR, hueGap, pickHue };
+})();
+</script>
+
 <script>
 (() => {
   const KEY = 'semainier.v1'; // storage key kept from the app's former name, so saved tasks are not lost
   const STATES = { doing:'En cours', todo:'À faire', waiting:'En attente', done:'Terminé' };
   const ORDER = { doing:0, todo:1, waiting:2, done:3 };
-  const HUES = [255, 28, 155, 320, 75, 200, 0, 115, 285, 50];
   const DAYS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
   // "Afficher le week-end" (menu ⋯, remembered in this browser). Off: Saturday and Sunday are left out of the views, of "today"
   // and of new dates; a task already dated on a weekend keeps its date and shows on the Monday after
@@ -1024,25 +1148,27 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     done:   `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.8" fill="currentColor"/><path d="M6.4 10.3l2.4 2.4 4.8-5" fill="none" style="stroke:var(--surface)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   };
 
+  /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
+  const C = AncrageCore;
+  const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, moveTo,
+    TODAY_ONLY, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue } = C;
+  const todayIso = () => iso(new Date());
+  const ctx = () => ({ today:todayIso(), showWe, now:Date.now() });
+  const snapDay = s => C.snapDay(s, showWe);
+  const anchorDay = () => C.anchorDay(todayIso(), showWe);
+  const defaultWeek = () => C.defaultWeek(new Date(), showWe);
+  const stepWeekday = (d, dir) => C.stepDay(d, dir, showWe);
+  const shownDate = t => C.shownDate(t, ctx());
+  const waitDays = t => C.waitDays(t, todayIso());
+  const doingDays = t => C.doingDays(t, todayIso());
+  const isLate = t => C.isLate(t, todayIso());
+  const occDay = o => C.occDay(o, ctx());
+  const nextOcc = (s, after) => C.nextOcc(s, after, todayIso());
+
   /* ---------- dates ---------- */
-  const pad = n => String(n).padStart(2, '0');
-  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-  const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 6) % 7)); };
-  const isoWeek = d => {
-    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    const wd = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - wd);
-    return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
-  };
   const fmtShort = new Intl.DateTimeFormat('fr-FR', { day:'numeric', month:'short' });
   const fmtLong = new Intl.DateTimeFormat('fr-FR', { weekday:'long', day:'numeric', month:'short' });
   const fmtDue = new Intl.DateTimeFormat('fr-FR', { weekday:'short', day:'numeric', month:'short' });
-  const todayIso = () => iso(new Date());
-  const defaultWeek = () => { const t = new Date(), wd = t.getDay(); return monday(!showWe && (wd === 0 || wd === 6) ? addDays(t, 2) : t); };
-  const dayDiff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5); // a − b, in days
-  const snapWeekday = s => { const d = parse(s), wd = d.getDay(); return wd === 6 ? iso(addDays(d, 2)) : wd === 0 ? iso(addDays(d, 1)) : s; };
-  const snapDay = s => showWe ? s : snapWeekday(s); // a day on screen: a weekend one goes to the Monday after while the weekend is hidden
 
   /* ---------- data ---------- */
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
@@ -1216,20 +1342,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     }
     return p;
   }
-  // Colour for a new tag: only active tags hold a colour, so old tags' colours are reused.
-  // First free palette colour (in palette order); when all 10 are taken, the hue farthest from every one in use.
-  const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
-  const HUE_NEAR = 15; // closer than this, two tags read as the same colour
-  function pickHue(used) {
-    const free = HUES.find(h => used.every(u => hueGap(h, u) >= HUE_NEAR));
-    if (free != null) return free;
-    let best = 0, bestGap = -1;
-    for (let h = 0; h < 360; h += 5) {
-      const g = Math.min(...used.map(u => hueGap(h, u)));
-      if (g > bestGap) { best = h; bestGap = g; }
-    }
-    return best;
-  }
+  // Colour for a new tag (pickHue): only active tags hold a colour, so old tags' colours are reused.
   // Active tags that already share a colour (given before this rule existed): the later ones get a new colour, once, on load
   function fixHueClashes() {
     const kept = []; let changed = false;
@@ -1248,8 +1361,6 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   const hueStyle = p => p ? `--h:${p.hue};--cm:1` : '--h:250;--cm:0';
   const fkey = t => t.projectId || 'none';
   const passes = t => ui.filter.size === 0 || ui.filter.has(fkey(t));
-  const isWeekend = d => d.getDay() === 0 || d.getDay() === 6;
-  const stepWeekday = (d, dir) => { let x = addDays(d, dir); while (!showWe && isWeekend(x)) x = addDays(x, dir); return x; }; // next day on screen
   const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
   // Dates on screen: "Adaptatif" = a focus day (today shifted by ui.roll days on screen) with a span that depends on the screen:
   //   < 900 px: focus + 3 ahead · ≥ 900 px: 1 back + focus + 3 ahead. "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
@@ -1266,78 +1377,21 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     return out;
   };
 
-  // "En cours" and "En attente" only ever live on today (next Monday on weekends, while hidden); to-dos roll over from the past
-  const anchorDay = () => snapDay(todayIso());
-  const CARRIED = { todo:true };
-  const TODAY_ONLY = { doing:true, waiting:true };
-  const shownDate = t => TODAY_ONLY[t.state] ? anchorDay() : CARRIED[t.state] && t.date <= anchorDay() ? anchorDay() : snapDay(t.date);
-  const waitDays = t => Math.max(0, Math.round((parse(todayIso()) - parse(t.waitingSince || t.date)) / 864e5));
-  const doingDays = t => t.doingAt ? Math.max(0, Math.round((parse(todayIso()) - parse(iso(new Date(t.doingAt)))) / 864e5)) : 0;
-  // Deadline (t.due): any date, weekends and past included. Past for a task still open (to do, in progress, waiting) = late
-  const isLate = t => !!t.due && t.state !== 'done' && t.due < todayIso();
   const isDueDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900' && !isNaN(parse(v)); // a date input yields '0002-…' while the year is typed
-  // Changing a task's day; for a finished one the completion date follows (same time of day)
-  function moveTo(t, d) {
-    t.date = d;
-    if (t.state === 'done' && t.doneAt) {
-      const at = new Date(t.doneAt), nd = parse(d); nd.setHours(at.getHours(), at.getMinutes(), 0, 0); t.doneAt = nd.getTime();
-    }
-  }
   function applyState(t, s) {
-    if (t.state === s) return;
     const from = t.state;
-    t.date = shownDate(t); // acting on a task happens where it is shown (today for carried ones), not back in the past
-    if (from === 'done') delete t.doneAt;                        // leaving "done" erases its completion date
-    delete t.rank;                                               // joins the end of its new group
-    if (s === 'done') { t.prev = from; t.doneAt = Date.now(); if (t.date > todayIso()) t.date = todayIso(); } // finished ahead of time: it moves to today, the day it was actually done
-    if (s === 'doing') t.doingAt = Date.now();
-    if (TODAY_ONLY[s]) t.date = anchorDay();
-    if (s === 'waiting' && !(from === 'done' && t.prev === 'waiting' && t.waitingSince)) t.waitingSince = todayIso();
-    t.state = s;
-    if (from === 'done' && t.seriesId) dropSuccessor(t);
+    if (C.applyState(t, s, ctx()) && from === 'done' && t.seriesId) dropSuccessor(t);
   }
 
   /* ---------- recurring tasks: a rule (db.series) with one open occurrence at a time ----------
      Each occurrence is an ordinary task carrying seriesId + occ (its planned date in the rhythm; it stays put when the task is moved).
      Once no occurrence is left open (finished or deleted), the next one is created on the first date of the rhythm
-     after the latest one and not in the past; it copies the title, tag and note of the latest occurrence. */
-  const REPEAT = {
-    w1:{ every:1, unit:'week', label:'Toutes les semaines' },
-    w2:{ every:2, unit:'week', label:'Toutes les 2 semaines' },
-    w3:{ every:3, unit:'week', label:'Toutes les 3 semaines' },
-    w4:{ every:4, unit:'week', label:'Toutes les 4 semaines' },
-    m1:{ every:1, unit:'month', label:'Tous les mois' },
-    f1:{ every:1, unit:'first', label:'Tous les mois, premier jour' }, // offered only on that day
-    l1:{ every:1, unit:'last', label:'Tous les mois, dernier jour' },  // idem
-    m3:{ every:3, unit:'month', label:'Tous les 3 mois' }
-  };
+     after the latest one and not in the past; it copies the title, tag and note of the latest occurrence.
+     The rhythm itself (REPEAT, occAt, nextOcc, occDay, repeatKeys) is in AncrageCore. */
   const serie = id => db.series.find(s => s.id === id) || null;
   const repeatKey = s => s ? s.unit[0] + s.every : '';
   const seriesTasks = s => db.tasks.filter(t => t.seriesId === s.id);
   const latestOcc = s => seriesTasks(s).reduce((m, t) => !m || t.occ > m.occ ? t : m, null);
-  // first / last weekday of a month (month index may overflow: Date handles it)
-  const firstWd = (y, m) => { let d = new Date(y, m, 1); while (isWeekend(d)) d = addDays(d, 1); return iso(d); };
-  const lastWd = (y, m) => { let d = new Date(y, m + 1, 0); while (isWeekend(d)) d = addDays(d, -1); return iso(d); };
-  // k-th date of the rhythm; monthly keeps the day of the month (the 31st becomes the last day of shorter months)
-  function occAt(s, k) {
-    const d = parse(s.start);
-    if (s.unit === 'week') return iso(addDays(d, 7 * s.every * k));
-    if (s.unit === 'first') return firstWd(d.getFullYear(), d.getMonth() + s.every * k);
-    if (s.unit === 'last') return lastWd(d.getFullYear(), d.getMonth() + s.every * k);
-    const m = new Date(d.getFullYear(), d.getMonth() + s.every * k, 1);
-    return iso(new Date(m.getFullYear(), m.getMonth(), Math.min(d.getDate(), new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate())));
-  }
-  // day an occurrence is placed on: while the weekend is hidden, a weekend date moves back to the Friday before
-  // (unless that Friday is already past, i.e. the occurrence falls this weekend: then the coming Monday)
-  function occDay(o) {
-    const d = parse(o), wd = showWe ? -1 : d.getDay(), f = wd === 6 ? iso(addDays(d, -1)) : wd === 0 ? iso(addDays(d, -2)) : o;
-    return f < anchorDay() ? anchorDay() : f;
-  }
-  function nextOcc(s, after) {
-    const today = todayIso();
-    for (let k = 1; k < 10000; k++) { const o = occAt(s, k); if (o > after && o >= today) return o; }
-    return null;
-  }
   // creates the next occurrence of every rule left without an open one; true when something was added
   function syncSeries() {
     let added = false;
@@ -1375,12 +1429,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:{ title:t.title, projectId:t.projectId, note:t.note || '' } };
     db.series.push(ns); t.seriesId = ns.id; t.occ = start; t.due = start; // the deadline of a recurring task is its day, not editable
   }
-  // choices of a "Répéter" list for a task on `day`: "premier / dernier jour hors week-end" only when the day is one,
-  // or when it is the rule already in place (`keep`); the current choice is kept when still offered
-  function repeatKeys(day, keep) {
-    const d = parse(day), edge = { f1:firstWd(d.getFullYear(), d.getMonth()) === day, l1:lastWd(d.getFullYear(), d.getMonth()) === day };
-    return Object.keys(REPEAT).filter(k => !(k in edge) || edge[k] || k === keep);
-  }
+  // a "Répéter" list (repeatKeys); the current choice is kept when still offered
   function fillRepeat(sel, day, current = sel.value, keep = current) {
     const keys = repeatKeys(day, keep);
     sel.innerHTML = '<option value="">Ne pas répéter</option>' + keys.map(k => `<option value="${k}">${REPEAT[k].label}</option>`).join('');

@@ -1,0 +1,8 @@
+{
+  "name": "ancrage",
+  "private": true,
+  "description": "Ancrage tient dans ancrage.html ; ce fichier ne sert qu'aux tests (npm test), sans dépendance.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

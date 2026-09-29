@@ -42,6 +42,16 @@ Menu ⋯ → « Se connecter avec Google » : les tâches suivent le compte sur 
 - **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (menu ⋯) efface le document et le compte, pas la copie locale.
 - Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
 
+## Tests
+
+Les règles de l'appli (dates, week-end, jour où une tâche s'affiche, changements d'état, récurrence, couleurs des tags) sont regroupées dans le script `ancrage-core` de `ancrage.html`, sans accès à la page, à l'horloge ni aux données. [`test/core.test.js`](test/core.test.js) les lit directement dans ce fichier et les vérifie avec Node (18 ou plus, aucune dépendance) :
+
+```bash
+npm test
+```
+
+Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un d'eux échoue.
+
 ## Fonctionnalités
 
 - Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi)
