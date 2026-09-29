@@ -1110,6 +1110,66 @@ const AncrageCore = (() => {
     return Object.keys(REPEAT).filter(k => !(k in edge) || edge[k] || k === keep);
   }
 
+  /* ---------- recurring tasks in the data d: a rule (d.series) with one open occurrence at a time ----------
+     Each occurrence is an ordinary task carrying seriesId + occ (its planned date in the rhythm; it stays put when the task is moved).
+     Once no occurrence is left open (finished or deleted), the next one is created on the first date of the rhythm
+     after the latest one and not in the past; it copies the title, tag and note of the latest occurrence. */
+  const serie = (d, id) => d.series.find(s => s.id === id) || null;
+  const seriesTasks = (d, s) => d.tasks.filter(t => t.seriesId === s.id);
+  const latestOcc = (d, s) => seriesTasks(d, s).reduce((m, t) => !m || t.occ > m.occ ? t : m, null);
+  // creates the next occurrence of every rule left without an open one; true when something was added
+  function syncSeries(d, { today, showWe, now }, uid) {
+    let added = false;
+    d.series.forEach(s => {
+      if (seriesTasks(d, s).some(t => t.state !== 'done')) return;
+      const occ = nextOcc(s, s.last, today); if (!occ) return;
+      const src = latestOcc(d, s) || s.tpl;
+      const tag = d.projects.some(p => p.id === src.projectId) ? src.projectId : null;
+      const t = { id:uid(), title:src.title, projectId:tag, state:'todo', date:occDay(occ, { today, showWe }), created:now, createdAt:now, seriesId:s.id, occ };
+      if (src.note) t.note = src.note;
+      t.due = t.date; // an occurrence is due the day it is planned on
+      d.tasks.push(t); s.last = occ; added = true;
+    });
+    return added;
+  }
+  // an occurrence reopened (or restored after a delete): the next one created meanwhile goes away if still "à faire"
+  function dropSuccessor(d, t) {
+    const s = serie(d, t.seriesId); if (!s) return;
+    d.tasks = d.tasks.filter(x => !(x.seriesId === s.id && x !== t && x.occ > t.occ && x.state === 'todo'));
+    s.last = seriesTasks(d, s).reduce((m, x) => x.occ > m ? x.occ : m, t.occ);
+  }
+  // "Répéter" of task t: '' stops its rule (its occurrences become ordinary tasks), otherwise creates or changes it from this occurrence
+  function setRepeat(d, t, key, ctx, uid) {
+    const s = serie(d, t.seriesId), r = REPEAT[key];
+    if (!r) {
+      if (s) { seriesTasks(d, s).forEach(x => { delete x.seriesId; delete x.occ; }); d.series = d.series.filter(x => x !== s); }
+      return;
+    }
+    if (s) {
+      Object.assign(s, { every:r.every, unit:r.unit, start:t.occ });
+      const nx = seriesTasks(d, s).find(x => x.occ > t.occ && x.state === 'todo'); // already created on the old rhythm: moved to the new one
+      if (nx) { nx.occ = nextOcc(s, t.occ, ctx.today) || nx.occ; nx.date = nx.due = occDay(nx.occ, ctx); s.last = nx.occ; }
+      return;
+    }
+    const start = t.state === 'done' ? t.date : shownDate(t, ctx);
+    const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:{ title:t.title, projectId:t.projectId, note:t.note || '' } };
+    d.series.push(ns); t.seriesId = ns.id; t.occ = start; t.due = start; // the deadline of a recurring task is its day, not editable
+  }
+
+  /* ---------- after every change: the data made consistent before it is saved ----------
+     Next occurrences created, rule templates = their latest occurrence, tags left without task nor rule removed
+     (except those added from the tag list, marked "saved"). True when an occurrence was created. */
+  function tidy(d, ctx, uid) {
+    const added = syncSeries(d, ctx, uid);
+    d.series.forEach(s => {
+      const l = latestOcc(d, s); if (!l) return;
+      s.tpl = { title:l.title, projectId:l.projectId, note:l.note || '' };
+    });
+    const used = new Set([...d.tasks.map(t => t.projectId), ...d.series.map(s => s.tpl.projectId)]);
+    d.projects = d.projects.filter(p => p.saved || used.has(p.id));
+    return added;
+  }
+
   /* ---------- tag colours ---------- */
   const HUES = [255, 28, 155, 320, 75, 200, 0, 115, 285, 50];
   const HUE_NEAR = 15; // closer than this, two tags read as the same colour
@@ -1188,6 +1248,7 @@ const AncrageCore = (() => {
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
+    serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
     DATA_VERSION, safeId, migrate };
 })();
@@ -1321,14 +1382,11 @@ const AncrageCore = (() => {
     } catch {}
     return empty();
   }
+  /* Every change this tab makes to the data ends with save(), the only place where it is written: made consistent first (tidy:
+     next occurrences, rule templates, unused tags), then stored and sent to the account. Showing it (render) never changes it. */
   const save = () => {
     if (frozen) return; // this page is older than the data: saving would lose what it does not know about
-    db.series.forEach(s => { // template = latest occurrence
-      const l = latestOcc(s); if (!l) return;
-      s.tpl = { title:l.title, projectId:l.projectId, note:l.note || '' };
-    });
-    const used = new Set([...db.tasks.map(t => t.projectId), ...db.series.map(s => s.tpl.projectId)]);
-    db.projects = db.projects.filter(p => p.saved || used.has(p.id)); // tags added from the list are kept even without tasks
+    C.tidy(db, ctx(), uid);
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
     window.ancrageData?.onSave?.(); // signed in: the account copy follows (module script at the end)
   };
@@ -1417,52 +1475,12 @@ const AncrageCore = (() => {
     if (C.applyState(t, s, ctx()) && from === 'done' && t.seriesId) dropSuccessor(t);
   }
 
-  /* ---------- recurring tasks: a rule (db.series) with one open occurrence at a time ----------
-     Each occurrence is an ordinary task carrying seriesId + occ (its planned date in the rhythm; it stays put when the task is moved).
-     Once no occurrence is left open (finished or deleted), the next one is created on the first date of the rhythm
-     after the latest one and not in the past; it copies the title, tag and note of the latest occurrence.
-     The rhythm itself (REPEAT, occAt, nextOcc, occDay, repeatKeys) is in AncrageCore. */
-  const serie = id => db.series.find(s => s.id === id) || null;
+  /* ---------- recurring tasks (rules and occurrences: AncrageCore), on this tab's data ---------- */
+  const serie = id => C.serie(db, id);
   const repeatKey = s => s ? s.unit[0] + s.every : '';
-  const seriesTasks = s => db.tasks.filter(t => t.seriesId === s.id);
-  const latestOcc = s => seriesTasks(s).reduce((m, t) => !m || t.occ > m.occ ? t : m, null);
-  // creates the next occurrence of every rule left without an open one; true when something was added
-  function syncSeries() {
-    let added = false;
-    db.series.forEach(s => {
-      if (seriesTasks(s).some(t => t.state !== 'done')) return;
-      const occ = nextOcc(s, s.last); if (!occ) return;
-      const src = latestOcc(s) || s.tpl;
-      const t = { id:uid(), title:src.title, projectId:proj(src.projectId) ? src.projectId : null, state:'todo', date:occDay(occ), created:Date.now(), createdAt:Date.now(), seriesId:s.id, occ };
-      if (src.note) t.note = src.note;
-      t.due = t.date; // an occurrence is due the day it is planned on
-      db.tasks.push(t); s.last = occ; added = true;
-    });
-    return added;
-  }
-  // an occurrence reopened (or restored after a delete): the next one created meanwhile goes away if still "à faire"
-  function dropSuccessor(t) {
-    const s = serie(t.seriesId); if (!s) return;
-    db.tasks = db.tasks.filter(x => !(x.seriesId === s.id && x !== t && x.occ > t.occ && x.state === 'todo'));
-    s.last = seriesTasks(s).reduce((m, x) => x.occ > m ? x.occ : m, t.occ);
-  }
-  // "Répéter" of a task: '' stops its rule (its occurrences become ordinary tasks), otherwise creates or changes it from this occurrence
-  function setRepeat(t, key) {
-    const s = serie(t.seriesId), r = REPEAT[key];
-    if (!r) {
-      if (s) { seriesTasks(s).forEach(x => { delete x.seriesId; delete x.occ; }); db.series = db.series.filter(x => x !== s); }
-      return;
-    }
-    if (s) {
-      Object.assign(s, { every:r.every, unit:r.unit, start:t.occ });
-      const nx = seriesTasks(s).find(x => x.occ > t.occ && x.state === 'todo'); // already created on the old rhythm: moved to the new one
-      if (nx) { nx.occ = nextOcc(s, t.occ) || nx.occ; nx.date = nx.due = occDay(nx.occ); s.last = nx.occ; }
-      return;
-    }
-    const start = t.state === 'done' ? t.date : shownDate(t);
-    const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:{ title:t.title, projectId:t.projectId, note:t.note || '' } };
-    db.series.push(ns); t.seriesId = ns.id; t.occ = start; t.due = start; // the deadline of a recurring task is its day, not editable
-  }
+  const seriesTasks = s => C.seriesTasks(db, s);
+  const dropSuccessor = t => C.dropSuccessor(db, t);
+  const setRepeat = (t, key) => C.setRepeat(db, t, key, ctx(), uid);
   // a "Répéter" list (repeatKeys); the current choice is kept when still offered
   function fillRepeat(sel, day, current = sel.value, keep = current) {
     const keys = repeatKeys(day, keep);
@@ -1726,9 +1744,8 @@ const AncrageCore = (() => {
     addPP.set(addPP.get());
   }
 
-  let externalRender = false; // true while showing data just saved by another tab (see the "storage" listener)
+  // Shows db and ui as they are: never changes the data (see save)
   function render() {
-    if (!externalRender && syncSeries()) save();
     renderHeader(); renderFilters(); renderGrid(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#sample-note').hidden = !db.sample;
@@ -2944,8 +2961,7 @@ const AncrageCore = (() => {
     if (tagMgr.open && !document.activeElement?.matches('.tm-name')) renderTagMgr();
     if (search.open) runSearch(true);
     if (grid.querySelector('.t-edit')) return true; // a title being edited in place: its end re-renders (and saves onto the new data)
-    // no recurring occurrence created here: the tab that saved creates it (both doing so would make two)
-    externalRender = true; try { render(); } finally { externalRender = false; }
+    render(); // not saved back, so no recurring occurrence created here: the tab that saved creates it (both doing so would make two)
     return true;
   }
   // Data saved by a newer Ancrage arrived: this page keeps showing its own copy and stops saving (banner, footer, no account sync)
@@ -2973,6 +2989,7 @@ const AncrageCore = (() => {
   };
 
   fixHueClashes();
+  if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence (data saved elsewhere): its next one
   render();
 })();
 </script>

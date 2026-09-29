@@ -257,3 +257,68 @@ test('à chaque chargement : bandeau d’exemples retiré quand il n’en reste 
   assert.equal(d.sample, undefined);
   assert.equal(d.tasks.length, 1); // une copie à jour : ses tâches ne sont pas prises pour d'anciens exemples
 });
+
+/* ---------- tâches récurrentes dans les données, et rangement avant chaque enregistrement ---------- */
+const data = () => ({ v:C.DATA_VERSION, projects:[{ id:'p', name:'Perso', hue:255 }], series:[],
+  tasks:[{ id:'t1', title:'Revue hebdo', projectId:'p', note:'Ordre du jour', state:'todo', date:TUE }] });
+let k = 0; const newId = () => 'id' + ++k;
+
+test('récurrence : créer la règle, terminer, l’occurrence suivante arrive', () => {
+  const d = data(), c = hidden(TUE), [t] = d.tasks;
+  C.setRepeat(d, t, 'w1', c, newId);
+  assert.equal(d.series.length, 1);
+  assert.equal(t.seriesId, d.series[0].id);
+  assert.equal(t.occ, TUE); assert.equal(t.due, TUE);
+  assert.equal(C.syncSeries(d, c, newId), false); // une occurrence est encore ouverte
+  C.applyState(t, 'done', c);
+  assert.equal(C.syncSeries(d, c, newId), true);
+  const next = d.tasks[1];
+  assert.deepEqual([next.title, next.projectId, next.note, next.state, next.date, next.due, next.occ],
+    ['Revue hebdo', 'p', 'Ordre du jour', 'todo', '2026-10-06', '2026-10-06', '2026-10-06']);
+  assert.equal(d.series[0].last, '2026-10-06');
+});
+
+test('récurrence : rouvrir l’occurrence terminée retire la suivante encore à faire', () => {
+  const d = data(), c = hidden(TUE), [t] = d.tasks;
+  C.setRepeat(d, t, 'w1', c, newId); C.applyState(t, 'done', c); C.syncSeries(d, c, newId);
+  C.applyState(t, 'todo', c); C.dropSuccessor(d, t);
+  assert.equal(d.tasks.length, 1);
+  assert.equal(d.series[0].last, TUE);
+});
+
+test('récurrence : changer de rythme déplace l’occurrence déjà créée ; arrêter rend les tâches ordinaires', () => {
+  const d = data(), c = hidden(TUE), [t] = d.tasks;
+  C.setRepeat(d, t, 'w1', c, newId); C.applyState(t, 'done', c); C.syncSeries(d, c, newId);
+  C.setRepeat(d, t, 'w2', c, newId);
+  assert.equal(d.tasks[1].occ, '2026-10-13');
+  assert.equal(d.tasks[1].date, '2026-10-13');
+  C.setRepeat(d, t, '', c, newId);
+  assert.equal(d.series.length, 0);
+  assert.ok(d.tasks.every(x => x.seriesId === undefined && x.occ === undefined));
+});
+
+test('récurrence : une occurrence un samedi est placée le vendredi, week-end masqué', () => {
+  const d = data(), c = hidden(TUE), [t] = d.tasks;
+  t.date = SAT;
+  C.setRepeat(d, t, 'w1', shown(TUE), newId); // règle posée un samedi, week-end affiché
+  C.applyState(t, 'done', shown(TUE));
+  C.syncSeries(d, c, newId);                  // puis le week-end est masqué
+  assert.equal(d.tasks[1].occ, '2026-10-10');
+  assert.equal(d.tasks[1].date, '2026-10-09');
+});
+
+test('rangement : modèle de la règle = dernière occurrence, tags inutilisés retirés', () => {
+  const d = data(), c = hidden(TUE), [t] = d.tasks;
+  d.projects.push({ id:'vide', name:'Vide', hue:28 }, { id:'garde', name:'Gardé', hue:155, saved:true });
+  C.setRepeat(d, t, 'w1', c, newId);
+  t.title = 'Revue de la semaine';
+  assert.equal(C.tidy(d, c, newId), false);
+  assert.equal(d.series[0].tpl.title, 'Revue de la semaine');
+  assert.deepEqual(d.projects.map(p => p.id), ['p', 'garde']);
+  // toutes les occurrences supprimées : la règle garde son modèle, et son tag
+  d.tasks = [];
+  assert.equal(C.tidy(d, c, newId), true);   // la suivante est créée depuis le modèle
+  assert.equal(d.tasks[0].title, 'Revue de la semaine');
+  assert.equal(d.tasks[0].projectId, 'p');
+  assert.ok(d.projects.some(p => p.id === 'p'));
+});
