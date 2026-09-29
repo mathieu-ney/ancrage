@@ -1047,6 +1047,22 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   /* ---------- data ---------- */
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  // Ids go into HTML attributes and CSS selectors as they are: only letters, digits, _ and - (uid() ones always are)
+  const safeId = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v.trim()) ? v.trim() : '';
+  // Saved data with any other id (imported before this check, or such an account copy): new ids, references followed
+  function fixIds(d) {
+    const remap = list => { const m = new Map(); list.forEach(x => { if (!safeId(x.id)) { const n = uid(); m.set(x.id, n); x.id = n; } }); return m; };
+    const ref = (m, v) => v == null || v === '' ? v : m.has(v) ? m.get(v) : safeId(v) ? v : null;
+    d.projects.forEach(p => { if (!Number.isFinite(p.hue)) p.hue = Number(p.hue) || 0; }); // goes into a style attribute too
+    const pm = remap(d.projects), sm = remap(d.series);
+    remap(d.tasks);
+    d.tasks.forEach(t => {
+      t.projectId = ref(pm, t.projectId);
+      if (t.seriesId != null) { t.seriesId = ref(sm, t.seriesId); if (!t.seriesId) { delete t.seriesId; delete t.occ; } }
+    });
+    d.series.forEach(r => { if (r.tpl) r.tpl.projectId = ref(pm, r.tpl.projectId); });
+    return d;
+  }
 
   const empty = () => ({ projects:[], tasks:[], series:[] }); // first launch: nothing planned yet
 
@@ -1136,6 +1152,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
       const d = JSON.parse(localStorage.getItem(KEY));
       if (d && Array.isArray(d.tasks) && Array.isArray(d.projects)) {
         if (!Array.isArray(d.series)) d.series = []; // saved before recurring tasks existed
+        fixIds(d);
         d.tasks.forEach(t => { if (t.seriesId && t.state !== 'done' && !t.due) t.due = t.date; }); // open occurrences saved before they had a fixed deadline
         dropOldSamples(d);
         const noStart = d.tasks.filter(t => t.state === 'doing' && !t.doingAt); // start unknown: the day counter starts now (saved, so it grows)
@@ -2525,21 +2542,21 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     let j; try { j = JSON.parse(text); } catch { return { error:'Ce fichier n’est pas un JSON valide.' }; }
     const rawTasks = Array.isArray(j) ? j : Array.isArray(j?.tasks) ? j.tasks : null;
     if (!rawTasks) return { error:'Aucune liste de tâches trouvée dans ce fichier.' };
-    const tags = (Array.isArray(j?.tags) ? j.tags : []).map(g => ({ id:str(g?.id, 60), name:str(g?.name, 40), hue:Number(g?.hue) })).filter(g => g.name);
+    const tags = (Array.isArray(j?.tags) ? j.tags : []).map(g => ({ id:safeId(g?.id), name:str(g?.name, 40), hue:Number(g?.hue) })).filter(g => g.name);
     const tasks = rawTasks.map(t => {
       const title = str(t?.title, 160); if (!title) return null;
       const state = STATES[t.state] ? t.state : 'todo';
-      return { id:str(t.id, 60), title, state, date:isDay(t.date) ? t.date : anchorDay(), // a weekend date is kept (shown on the Monday after while the weekend is hidden)
-        tagId:str(t.tagId ?? t.projectId, 60), tag:str(t.tag, 40), note:noteStr(t.note), due:isDueDay(t.due) ? t.due : null,
+      return { id:safeId(t.id), title, state, date:isDay(t.date) ? t.date : anchorDay(), // a weekend date is kept (shown on the Monday after while the weekend is hidden)
+        tagId:safeId(t.tagId ?? t.projectId), tag:str(t.tag, 40), note:noteStr(t.note), due:isDueDay(t.due) ? t.due : null,
         createdAt:toMs(t.createdAt), doingAt:toMs(t.doingSince ?? t.doingAt), doneAt:toMs(t.doneAt),
         waitingSince:isDay(t.waitingSince) ? t.waitingSince : null,
-        seriesId:str(t.seriesId, 60), occ:isDay(t.occ) ? t.occ : null };
+        seriesId:safeId(t.seriesId), occ:isDay(t.occ) ? t.occ : null };
     }).filter(Boolean);
     if (!tasks.length) return { error:'Ce fichier ne contient aucune tâche avec un intitulé.' };
     const series = (Array.isArray(j?.series) ? j.series : []).map(r => ({
-      id:str(r?.id, 60), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:['month', 'first', 'last'].includes(r?.unit) ? r.unit : 'week',
+      id:safeId(r?.id), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:['month', 'first', 'last'].includes(r?.unit) ? r.unit : 'week',
       start:isDay(r?.start) ? r.start : null, last:isDay(r?.last) ? r.last : null,
-      title:str(r?.title, 160), tagId:str(r?.tagId, 60), note:noteStr(r?.note), dueIn:Number.isInteger(r?.dueIn) ? r.dueIn : null
+      title:str(r?.title, 160), tagId:safeId(r?.tagId), note:noteStr(r?.note), dueIn:Number.isInteger(r?.dueIn) ? r.dueIn : null
     })).filter(r => r.id && r.start && r.title);
     return { tags, tasks, series };
   }
@@ -2832,6 +2849,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     let d; try { d = JSON.parse(json); } catch { return false; }
     if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return false;
     if (!Array.isArray(d.series)) d.series = [];
+    fixIds(d);
     dropOldSamples(d); // an account copy saved by an older version
     db = d;
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
