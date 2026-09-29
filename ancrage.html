@@ -148,10 +148,10 @@ dialog{overflow:visible}
 .more-pop.to-left{left:auto;right:0}
 .more-pop .chip{width:100%;justify-content:flex-start;flex:none}
 .more-pop .chip .n{margin-left:auto}
-
 .note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink-2);background:var(--surface);border:1px dashed var(--line-2);border-radius:10px;padding:8px 12px;margin-top:6px} /* sits above the tags row, whose own top padding spaces it */
 .note b{color:var(--ink)}
 .note .ghost{height:28px;padding:0 10px;font-size:12.5px}
+
 
 /* Week grid */
 .grid{display:grid;grid-template-columns:var(--cols,repeat(5,minmax(0,1fr)));gap:10px}
@@ -478,6 +478,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .ex-opt small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
 .ex-note{margin:-6px 0 0}
 /* help dialog: the footer's help, readable on every screen */
+#help{max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain} /* taller than the window: its content scrolls, the title and close button stay */
+#help .ed-head{position:sticky;top:0;z-index:1;margin:-20px -20px -8px;padding:20px 20px 8px;background:var(--surface)}
 .help-note{margin:-6px 0 0;font-size:12.5px;color:var(--muted)}
 .help-sec h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--ink-2)}
 .help-list{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}
@@ -485,6 +487,9 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .help-list dd{margin:0;color:var(--ink-2)}
 .help-list .kbd{margin:0 3px 0 0;opacity:.8}
 .help-ic{display:block}
+.help-ex{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink-2)}
+.help-ex .ghost{flex:none}
+@media (max-width:599.98px){ .help-ex{flex-direction:column;align-items:flex-start} }
 /* Aide: its own button next to ⋯ on desktop; on a phone it stays inside the ⋯ menu */
 .app-menu .mi-help{display:none}
 @media (max-width:599.98px){ .help-btn{display:none} .app-menu .mi-help{display:flex} }
@@ -799,6 +804,10 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h10M2 10h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="10" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg>Gérer les tags</button>
   <button type="button" role="menuitem" data-act="help" class="mi-help">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>Aide</button>
+  <button type="button" role="menuitem" data-act="account" hidden>
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.5c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span id="account-label">Se connecter avec Google</span></button>
+  <button type="button" role="menuitem" data-act="account-delete" hidden>
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Supprimer mon compte…</button>
   <hr>
   <button type="button" role="menuitemcheckbox" data-act="theme" aria-checked="false">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Mode sombre<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
@@ -874,6 +883,24 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (menu ⋯) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
       </dl>
     </section>
+    <section class="help-sec">
+      <h3>Compte</h3>
+      <dl class="help-list">
+        <dt>Sans compte</dt><dd>tâches enregistrées dans ce navigateur seulement</dd>
+        <dt>Se connecter</dt><dd>menu ⋯ → Se connecter avec Google : les mêmes tâches sur tous vos appareils</dd>
+        <dt>Synchronisation</dt><dd>automatique ; la dernière modification l’emporte ; hors ligne, envoyée au retour du réseau</dd>
+        <dt>Première connexion</dt><dd>compte vide : il reçoit les tâches de ce navigateur ; chacun les siennes : vous choisissez lesquelles garder</dd>
+        <dt>Se déconnecter</dt><dd>les tâches restent dans ce navigateur</dd>
+        <dt>Supprimer mon compte</dt><dd>menu ⋯ ; efface les tâches du compte, pas celles de ce navigateur</dd>
+      </dl>
+    </section>
+    <section class="help-sec">
+      <h3>Exemples</h3>
+      <div class="help-ex">
+        <span>Deux semaines de tâches fictives pour découvrir l’outil, ajoutées aux vôtres. Une bannière permet ensuite de les garder ou de les effacer.</span>
+        <button class="ghost" type="button" id="help-samples">Générer des exemples</button>
+      </div>
+    </section>
   </div>
 </dialog>
 
@@ -919,6 +946,40 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     </fieldset>
     <div class="ed-actions ed-actions-end">
       <button class="primary" type="submit" id="im-go" disabled>Importer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sync-choice" aria-labelledby="sc-heading">
+  <form class="ed" id="sc-form" method="dialog">
+    <div class="ed-head">
+      <h2 id="sc-heading">Quelles tâches garder ?</h2>
+    </div>
+    <p class="hint">Votre compte et ce navigateur ont chacun des tâches différentes. Celles que vous gardez remplacent les autres, ici et sur vos autres appareils.</p>
+    <fieldset class="ex-opts">
+      <legend class="sr-only">Tâches à garder</legend>
+      <label class="ex-opt"><input type="radio" name="sc-keep" value="cloud" checked><span><b>Celles du compte</b><small id="sc-cloud"></small></span></label>
+      <label class="ex-opt"><input type="radio" name="sc-keep" value="local"><span><b>Celles de ce navigateur</b><small id="sc-local"></small></span></label>
+    </fieldset>
+    <p class="hint">Pour réunir les deux : annulez (vous serez déconnecté), exportez les tâches de ce navigateur (menu ⋯ → Exporter), reconnectez-vous en gardant celles du compte, puis importez le fichier en « Ajouter à mes tâches ».</p>
+    <div class="ed-actions ed-actions-end">
+      <button class="ghost" type="submit" value="cancel">Annuler</button>
+      <button class="primary" type="submit" value="ok">Continuer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="account-delete" aria-labelledby="ad-heading">
+  <form class="ed" method="dialog">
+    <div class="ed-head">
+      <h2 id="ad-heading">Supprimer mon compte ?</h2>
+    </div>
+    <p class="hint">Les tâches enregistrées dans votre compte et le compte lui-même sont supprimés définitivement.</p>
+    <p class="hint">Les tâches restent dans ce navigateur, sans synchronisation. Vos autres appareils gardent aussi leur copie, qui ne se synchronise plus.</p>
+    <p class="tm-hint" id="ad-msg" role="status" hidden></p>
+    <div class="ed-actions ed-actions-end">
+      <button class="ghost" type="submit" value="cancel">Annuler</button>
+      <button class="danger" type="submit" value="ok">Supprimer</button>
     </div>
   </form>
 </dialog>
@@ -987,6 +1048,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
+  const empty = () => ({ projects:[], tasks:[], series:[] }); // first launch: nothing planned yet
+
   function seed() {
     const projects = [
       { id:'rh',   name:'Portail RH',   hue:255 },
@@ -1008,7 +1071,22 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
       fakeDates({ id:uid(), title, projectId, state, date:iso(addDays(wk, i)), created:++n })));
     const due = { 'Validation du plan de bascule par la DSI':2, 'Rédiger le compte rendu du COPIL':4, 'Répondre au prospect sur l’hébergement':7, 'Préparer la démo du module congés':8 };
     tasks.forEach(t => { if (t.title in due) t.due = iso(addDays(wk, due[t.title])); });
-    return { projects, tasks:[...tasks, ...nextWeekSample(wk)], series:[], sample:true, sampleNext:true };
+    return { projects, tasks:[...tasks, ...nextWeekSample(wk)] };
+  }
+
+  /* "Générer des exemples" (Aide): the example weeks join the tasks, marked (ex), until kept or cleared from the banner.
+     An example tag named like an existing one uses it; an example tag id already taken gets a new one. */
+  function addSamples() {
+    const ex = seed(), ids = {};
+    ex.projects.forEach(p => {
+      const same = db.projects.find(q => q.name.toLowerCase() === p.name.toLowerCase());
+      if (same) { ids[p.id] = same.id; return; }
+      ids[p.id] = proj(p.id) ? uid() : p.id;
+      db.projects.push({ ...p, id:ids[p.id] });
+    });
+    ex.tasks.forEach(t => { t.projectId = ids[t.projectId]; t.ex = true; db.tasks.push(t); });
+    db.sample = true;
+    fixHueClashes();
   }
 
   /* A light next week for the examples: a few planned to-dos, nothing started yet */
@@ -1039,24 +1117,33 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     return t;
   }
 
+  /* Examples the app used to create by itself on the first launch (sample, no "ex" mark), never kept nor cleared: not shown any more.
+     They are recognised by title and example tag; tasks the person added next to them stay, and so do their tags. */
+  function dropOldSamples(d) {
+    if (d.sample && !d.tasks.some(t => t.ex)) {
+      const ex = seed(), titles = new Set(ex.tasks.map(t => t.title)), tags = new Set(ex.projects.map(p => p.id));
+      d.tasks = d.tasks.filter(t => !(titles.has(t.title) && tags.has(t.projectId)));
+      const used = new Set(d.tasks.map(t => t.projectId).concat(d.series.map(s => s.tpl?.projectId)));
+      d.projects = d.projects.filter(p => !tags.has(p.id) || used.has(p.id) || p.saved);
+      delete d.sample;
+    }
+    delete d.sampleNext;
+    return d;
+  }
+
   function load() {
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
       if (d && Array.isArray(d.tasks) && Array.isArray(d.projects)) {
         if (!Array.isArray(d.series)) d.series = []; // saved before recurring tasks existed
         d.tasks.forEach(t => { if (t.seriesId && t.state !== 'done' && !t.due) t.due = t.date; }); // open occurrences saved before they had a fixed deadline
-        if (d.sample) d.tasks.forEach(fakeDates); // examples saved before dates existed
+        dropOldSamples(d);
         const noStart = d.tasks.filter(t => t.state === 'doing' && !t.doingAt); // start unknown: the day counter starts now (saved, so it grows)
         if (noStart.length) { noStart.forEach(t => { t.doingAt = Date.now(); }); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} }
-        if (d.sample && !d.sampleNext) {          // examples saved before next week had any
-          const first = d.tasks.map(t => t.date).sort()[0];
-          if (first) d.tasks.push(...nextWeekSample(monday(parse(first))));
-          d.sampleNext = true;
-        }
         return d;
       }
     } catch {}
-    return seed();
+    return empty();
   }
   const save = () => {
     db.series.forEach(s => { // template = latest occurrence
@@ -1066,17 +1153,23 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     const used = new Set([...db.tasks.map(t => t.projectId), ...db.series.map(s => s.tpl.projectId)]);
     db.projects = db.projects.filter(p => p.saved || used.has(p.id)); // tags added from the list are kept even without tasks
     try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
+    window.ancrageData?.onSave?.(); // signed in: the account copy follows (module script at the end)
   };
   const saveUi = () => { try { localStorage.setItem(KEY + '.ui', JSON.stringify({ filter:[...ui.filter], folded:ui.folded })); } catch {} };
 
   /* Persistent storage: asks the browser not to clear the saved tasks by itself when disk space runs low.
      Chrome / Edge / Safari decide silently; Firefox shows a prompt, hence the request on the first click or key, never on load.
      Missing or refused (artifact frame, file opened locally): the footer simply keeps its plain text. */
-  function showStore(persisted) {
-    const text = persisted ? 'Enregistré dans ce navigateur (protégé).' : 'Enregistré dans ce navigateur.';
-    const tip = persisted ? 'Le navigateur ne l’effacera pas de lui-même ; vider les données de navigation l’efface quand même.'
-      : 'Le navigateur peut l’effacer s’il manque de place : pensez à exporter vos tâches.';
+  // Signed in, the account's sync state takes the place of this text until signing out.
+  let localStore = ['Enregistré dans ce navigateur.', ''], cloudStore = null;
+  function paintStore() {
+    const [text, tip] = cloudStore || localStore;
     ['store-status', 'help-store'].forEach(id => { const el = document.getElementById(id); if (el) { el.textContent = text; el.title = tip; } });
+  }
+  function showStore(persisted) {
+    localStore = persisted ? ['Enregistré dans ce navigateur (protégé).', 'Le navigateur ne l’effacera pas de lui-même ; vider les données de navigation l’efface quand même.']
+      : ['Enregistré dans ce navigateur.', 'Le navigateur peut l’effacer s’il manque de place : pensez à exporter vos tâches.'];
+    paintStore();
   }
   async function askPersist() {
     try {
@@ -1954,10 +2047,16 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     ui.roll = 0; ui.week = defaultWeek();
     addDate = null; render();
   }));
-  $('#keep-sample').onclick = () => { db.sample = false; save(); render(); };
-  $('#clear-sample').onclick = () => {
-    const before = db; db = { projects:[], tasks:[], series:[], sample:false }; ui.filter.clear(); save(); saveUi(); render();
+  $('#keep-sample').onclick = () => { db.tasks.forEach(t => { delete t.ex; }); delete db.sample; save(); render(); };
+  $('#clear-sample').onclick = () => { // only the examples go; tags left without tasks go with them (save)
+    const before = structuredClone(db);
+    db.tasks = db.tasks.filter(t => !t.ex); delete db.sample; ui.filter.clear(); save(); saveUi(); render();
     toast('Exemples effacés', 'Annuler', () => { db = before; save(); render(); });
+  };
+  $('#help-samples').onclick = () => {
+    $('#help').close();
+    if (!db.sample) addSamples();
+    ui.roll = 0; ui.week = defaultWeek(); addDate = null; save(); render();
   };
 
   /* drag & drop: sort a task within its own state group (en cours / à faire / en attente / terminées),
@@ -2476,7 +2575,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   imForm.addEventListener('submit', e => {
     e.preventDefault(); if (!imData) return;
     const before = JSON.parse(JSON.stringify(db)), replace = imMode() === 'replace';
-    if (replace) { db.tasks = []; db.projects = []; db.series = []; db.sample = false; ui.filter.clear(); }
+    if (replace) { db.tasks = []; db.projects = []; db.series = []; ui.filter.clear(); }
     // tags: same id, else same name, else a new tag (its colour kept unless an active tag already has it)
     const tagMap = new Map();
     const tagFor = (id, name) => {
@@ -2724,26 +2823,179 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     if (e.key === KEY + '.theme') { document.documentElement.dataset.theme = e.newValue === 'dark' ? 'dark' : 'light'; syncTheme(); return; }
     if (e.key === KEY + '.weekend') { if ((e.newValue === '1') !== showWe) setWeekend(e.newValue === '1', false); return; }
     if (e.key !== KEY || !e.newValue) return;
-    let d; try { d = JSON.parse(e.newValue); } catch { return; }
-    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return;
+    takeData(e.newValue, 'dans un autre onglet');
+  });
+
+  // Data saved elsewhere (another tab, or the account from another device) replaces this tab's, without saving it back.
+  function takeData(json, where) {
+    if (json === JSON.stringify(db)) return true;
+    let d; try { d = JSON.parse(json); } catch { return false; }
+    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return false;
     if (!Array.isArray(d.series)) d.series = [];
+    dropOldSamples(d); // an account copy saved by an older version
     db = d;
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
     if (editing) {
       const t = db.tasks.find(x => x.id === editing.id);
-      if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée dans un autre onglet'); }
+      if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée ' + where); }
     }
     if (tagMgr.open && !document.activeElement?.matches('.tm-name')) renderTagMgr();
     if (search.open) runSearch(true);
-    if (grid.querySelector('.t-edit')) return; // a title being edited in place: its end re-renders (and saves onto the new data)
+    if (grid.querySelector('.t-edit')) return true; // a title being edited in place: its end re-renders (and saves onto the new data)
     // no recurring occurrence created here: the tab that saved creates it (both doing so would make two)
     externalRender = true; try { render(); } finally { externalRender = false; }
-  });
+    return true;
+  }
+
+  /* ---------- bridge for the account sync (module script below): the data as JSON, the account's copy taken in, the footer state ---------- */
+  window.ancrageData = {
+    json: () => JSON.stringify(db),
+    take(json) { // kept in this browser too, so a reload (or another tab) shows it
+      if (!takeData(json, 'sur un autre appareil')) return false;
+      try { localStorage.setItem(KEY, json); } catch {}
+      return true;
+    },
+    status(text, tip = '') { cloudStore = text ? [text, tip] : null; paintStore(); },
+    toast: msg => toast(msg),
+    onSave: null,
+  };
 
   fixHueClashes();
   render();
 })();
+</script>
+
+<script type="module">
+/* Account (Firebase Authentication, Google) and its copy of the tasks (Firestore, users/{uid}: the whole data as JSON, like localStorage).
+   Loaded on its own and only over http(s): a copy opened as a file, inside the artifact frame or offline without the SDK keeps working
+   without an account, the menu entry just stays hidden. This browser keeps its copy: the app stays instant and works offline.
+   Sync: every save is sent (after a short pause); a change from another device replaces this one's data. The latest write wins.
+   Signing in: the account's tasks and this browser's are compared; when both have their own, the person chooses. */
+if (location.protocol.startsWith('http') && !window.claude) try {
+  const base = 'https://www.gstatic.com/firebasejs/11.0.2/';
+  const [{ initializeApp }, A, F] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${base}firebase-${m}.js`)));
+  const app = initializeApp({ apiKey:'AIzaSyC2PGI3Ayvx3MTRC1-ligPZqQZ-oxY_B6A', authDomain:'ancrage-tasks.firebaseapp.com', projectId:'ancrage-tasks', appId:'1:965748377884:web:bf3fa60874850f4c4bd2d9' });
+  const auth = A.getAuth(app), store = F.getFirestore(app), data = window.ancrageData;
+  const item = document.querySelector('#app-menu [data-act="account"]'), label = document.getElementById('account-label'), dlg = document.getElementById('sync-choice');
+
+  // what this browser last had in common with the account: { uid, rev (the account copy's), dirty (changed here since) }
+  const SYNC = 'semainier.v1.sync', tab = crypto.randomUUID();
+  const readSync = () => { try { return JSON.parse(localStorage.getItem(SYNC)) || {}; } catch { return {}; } };
+  const writeSync = s => { try { localStorage.setItem(SYNC, JSON.stringify(s)); } catch {} };
+
+  let user = null, ref = null, unsub = null, ready = false, asking = false, timer = null, last = 'ok';
+
+  function state(s = last) {
+    last = s;
+    if (!user) return data.status(null);
+    const off = !navigator.onLine, tip = 'Connecté : ' + (user.email || user.displayName || 'compte Google');
+    if (s === 'error') data.status('Synchronisation impossible : enregistré dans ce navigateur.', tip);
+    else if (off) data.status('Hors ligne : enregistré dans ce navigateur.', tip + ' · envoyé au compte au retour du réseau');
+    else data.status(s === 'pending' ? 'Synchronisation…' : 'Synchronisé avec votre compte.', tip);
+  }
+  addEventListener('online', () => state()); addEventListener('offline', () => state());
+
+  function push() {
+    clearTimeout(timer); timer = null;
+    if (!ref) return Promise.resolve();
+    const r = ref, uid = user.uid, rev = Date.now();
+    state('pending');
+    return F.setDoc(r, { json:data.json(), rev, by:tab, updatedAt:F.serverTimestamp() }).then(() => {
+      const s = readSync(); if (!(s.uid === uid && s.rev > rev)) writeSync({ uid, rev, dirty:!!timer });
+      if (r === ref && !timer) state('ok');
+    }, () => { if (r === ref) state('error'); });
+  }
+  data.onSave = () => {
+    writeSync({ ...readSync(), dirty:true });
+    if (ready) { clearTimeout(timer); timer = setTimeout(push, 800); state('pending'); }
+  };
+  addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); }); // app sent to the background (phone): no waiting
+
+  const parse = json => { try { const d = JSON.parse(json); return d && Array.isArray(d.tasks) ? d : null; } catch { return null; } };
+  const isEmpty = json => { const d = parse(json); return !d || !d.tasks.length; };
+  function summary(json, rev) {
+    const d = parse(json), n = d.tasks.length, open = d.tasks.filter(t => t.state !== 'done').length;
+    const when = rev ? ' · modifiées le ' + new Date(rev).toLocaleString('fr-FR', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' }) : '';
+    return `${n} tâche${n > 1 ? 's' : ''}, dont ${open} à venir${when}`;
+  }
+  function ask(local, remote) {
+    document.getElementById('sc-local').textContent = summary(local);
+    document.getElementById('sc-cloud').textContent = summary(remote.json, remote.rev);
+    dlg.querySelector('input[value="cloud"]').checked = true;
+    dlg.returnValue = ''; dlg.showModal(); // Échap: same as Annuler
+    return new Promise(res => dlg.addEventListener('close', () =>
+      res(dlg.returnValue === 'ok' ? dlg.querySelector('input[name="sc-keep"]:checked').value : null), { once:true }));
+  }
+
+  // first answer from the account after signing in: which copy goes on
+  async function first(remote) {
+    const s = readSync(), uid = user.uid, local = data.json(), r = ref;
+    let keep;
+    if (!remote) keep = 'local';                                  // new account: this browser's tasks go up
+    else if (remote.json === local) keep = 'same';
+    else if (isEmpty(local)) keep = 'cloud';                      // nothing here
+    else if (isEmpty(remote.json)) keep = 'local';
+    else if (s.uid === uid && !s.dirty) keep = 'cloud';           // nothing changed here since the last sync
+    else if (s.uid === uid && s.rev === remote.rev) keep = 'local'; // changed only here (offline, signed out)
+    else {
+      asking = true; keep = await ask(local, remote); asking = false;
+      if (r !== ref) return;
+      if (!keep) { A.signOut(auth); return; }
+    }
+    ready = true;
+    if (keep === 'local') return push();
+    if (keep === 'cloud') data.take(remote.json);
+    writeSync({ uid, rev:remote.rev, dirty:false }); state('ok');
+  }
+
+  function listen() {
+    const r = ref;
+    unsub = F.onSnapshot(r, { includeMetadataChanges:true }, snap => {
+      if (r !== ref || asking || snap.metadata.hasPendingWrites) return;
+      if (!ready) { if (!snap.metadata.fromCache) first(snap.exists() ? snap.data() : null); return; } // offline: no guess, wait for the server
+      const remote = snap.exists() ? snap.data() : null, s = readSync();
+      if (!remote || remote.by === tab || timer || (s.uid === user.uid && s.rev === remote.rev)) return; // own write, or a change here about to go
+      data.take(remote.json); writeSync({ uid:user.uid, rev:remote.rev, dirty:false }); state('ok');
+    }, () => { if (r === ref) state('error'); });
+  }
+
+  A.onAuthStateChanged(auth, u => {
+    unsub?.(); unsub = null; ref = null; ready = false; asking = false; clearTimeout(timer); timer = null;
+    if (dlg.open) dlg.close();
+    user = u;
+    item.hidden = false;
+    label.textContent = u ? 'Se déconnecter' : 'Se connecter avec Google';
+    item.title = u ? 'Connecté : ' + (u.email || u.displayName || '') : 'Retrouver ses tâches sur tous ses appareils';
+    delItem.hidden = !u;
+    if (u) { ref = F.doc(store, 'users', u.uid); state('pending'); listen(); } else state();
+  });
+  item.addEventListener('click', async () => {
+    try {
+      if (user) { if (timer) await push(); await A.signOut(auth); } // the last change reaches the account first
+      else await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+    } catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') alert('Connexion impossible : ' + (e.message || e.code)); }
+  });
+
+  /* Deleting the account: its tasks document, then the account itself. Google asks to sign in again when the last sign-in is not recent;
+     asked first, while the click still counts as the person's (a popup opened later would be blocked). This browser's tasks stay. */
+  const delItem = document.querySelector('#app-menu [data-act="account-delete"]'), delDlg = document.getElementById('account-delete');
+  delItem.addEventListener('click', () => { delDlg.returnValue = ''; delDlg.showModal(); });
+  delDlg.addEventListener('close', async () => {
+    if (delDlg.returnValue !== 'ok' || !user) return;
+    const u = user, r = ref;
+    try {
+      if (Date.now() - Date.parse(u.metadata.lastSignInTime) > 4 * 60e3) await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+    } catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') alert('Suppression impossible : ' + (e.message || e.code)); return; }
+    unsub?.(); unsub = null; ref = null; ready = false; clearTimeout(timer); timer = null; // nothing sent to the account while it goes
+    data.status('Suppression du compte…');
+    try { await F.deleteDoc(r); }
+    catch (e) { alert('Suppression impossible : ' + (e.message || e.code)); ref = r; listen(); state('pending'); return; }
+    try { localStorage.removeItem(SYNC); } catch {}
+    try { await u.delete(); data.toast('Compte supprimé · tâches gardées dans ce navigateur'); }
+    catch { await A.signOut(auth); data.toast('Tâches du compte supprimées · le compte, lui, n’a pas pu l’être'); }
+  });
+} catch {}
 </script>
 
 </body></html>

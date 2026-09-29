@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// One document per account, users/{uid}: the whole data of Ancrage as JSON (see the module script at the end of ancrage.html).
+// Only its owner reads or writes it; nothing else in the database is reachable.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['json', 'rev', 'by', 'updatedAt'])
+        && request.resource.data.json is string && request.resource.data.json.size() < 1000000
+        && request.resource.data.rev is int
+        && request.resource.data.by is string && request.resource.data.by.size() <= 64
+        && request.resource.data.updatedAt == request.time;
+    }
+  }
+}

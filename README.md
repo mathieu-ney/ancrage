@@ -25,6 +25,23 @@ firebase deploy --only hosting
 
 Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sauvegarder ou les passer d'un navigateur à l'autre : menu ⋯ → Exporter / Importer (JSON).
 
+## Compte et synchronisation
+
+Menu ⋯ → « Se connecter avec Google » : les tâches suivent le compte sur tous les appareils (version en ligne ou `localhost` ; pas dans l'artefact claude.ai ni en fichier ouvert localement, où l'entrée n'apparaît pas).
+
+- **Authentification** : Firebase Authentication, fournisseur Google (activé dans la console du projet `ancrage-tasks`).
+- **Données** : Cloud Firestore, un document par compte, `users/{uid}`, qui contient tout l'état de l'appli en JSON (le même que dans `localStorage`), plus `rev` (date de la version), `by` (onglet auteur) et `updatedAt`.
+- **Règles** : [`firestore.rules`](firestore.rules). Chacun ne lit et n'écrit que son document, dont la forme et la taille (< 1 Mo) sont vérifiées. À publier après modification :
+
+  ```bash
+  firebase deploy --only firestore:rules
+  ```
+
+  (le workflow GitHub ne publie que l'hébergement).
+- **Synchronisation** : le navigateur garde sa copie (appli instantanée, hors ligne) ; chaque enregistrement part vers le compte après une courte pause ; un changement venu d'un autre appareil arrive en direct. La dernière modification l'emporte. À la connexion, si le compte et le navigateur ont chacun leurs propres tâches, on choisit lesquelles garder.
+- **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (menu ⋯) efface le document et le compte, pas la copie locale.
+- Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
+
 ## Fonctionnalités
 
 - Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi)
@@ -37,5 +54,7 @@ Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sa
 - Recherche (loupe ou `S`) dans l'intitulé, la note et le tag de toutes les tâches, sans tenir compte des accents ; à venir d'abord, puis terminées. Entrée amène à la tâche (sa semaine, son groupe déplié), Maj + Entrée ouvre son détail
 - Glisser-déposer, raccourcis clavier, mode sombre
 - Export et import JSON
+- Compte Google facultatif : mêmes tâches sur tous les appareils
+- Aide → « Générer des exemples » : deux semaines de tâches fictives ajoutées aux siennes, qu'une bannière permet de garder ou d'effacer
 
 Claudé par Mathieu Ney.
