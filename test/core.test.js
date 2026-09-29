@@ -166,3 +166,94 @@ test('couleurs des tags', () => {
   const full = C.pickHue(C.HUES);          // palette pleine : la teinte la plus éloignée de toutes
   assert.ok(C.HUES.every(h => C.hueGap(full, h) >= 15));
 });
+
+/* ---------- données enregistrées : version et migrations ---------- */
+let n = 0;
+const env = { now:at(TUE, 9), uid:() => 'new' + ++n, oldSamples:() => ({ titles:['Point hebdo équipe', 'Chiffrer le lot 2'], tags:['int', 'av'] }) };
+const copy = o => JSON.parse(JSON.stringify(o));
+
+test('migration : une copie sans version reçoit toutes les étapes', () => {
+  const d = {
+    projects:[{ id:'int', name:'Interne', hue:75 }, { id:'av', name:'Avant-vente', hue:155 }, { id:'perso', name:'Perso', hue:255 }],
+    tasks:[
+      { id:'a', title:'Point hebdo équipe', projectId:'int', state:'done', date:MON },   // ancien exemple : retiré
+      { id:'b', title:'Chiffrer le lot 2', projectId:'av', state:'todo', date:MON },     // idem ; son tag part avec lui
+      { id:'c', title:'Ma tâche', projectId:'int', state:'doing', date:MON },            // à moi, sur un tag d'exemple : gardée
+      { id:'d', title:'Revue', projectId:'perso', state:'todo', date:FRI, seriesId:'s1', occ:FRI }
+    ],
+    sample:true, sampleNext:true
+  };
+  assert.equal(C.migrate(d, env), 'ok');
+  assert.equal(d.v, C.DATA_VERSION);
+  assert.deepEqual(d.tasks.map(t => t.id), ['c', 'd']);
+  assert.deepEqual(d.projects.map(p => p.id), ['int', 'perso']);
+  assert.equal(d.sample, undefined);
+  assert.equal(d.sampleNext, undefined);
+  assert.equal(d.series.length, 0);                // étape 1 : la liste des séries existe
+  assert.equal(d.tasks[1].due, FRI);               // étape 2 : l'occurrence a sa deadline
+  assert.equal(d.tasks[0].doingAt, env.now);       // étape 4 : le compteur « en cours » démarre
+});
+
+test('migration : une copie à jour ne change pas, et migrer deux fois revient au même', () => {
+  const d = { projects:[{ id:'p', name:'P', hue:10 }], tasks:[{ id:'t', title:'T', projectId:'p', state:'todo', date:TUE }], series:[] };
+  C.migrate(d, env);
+  const once = copy(d);
+  assert.equal(C.migrate(d, env), 'ok');
+  assert.deepEqual(d, once);
+});
+
+test('migration : seules les étapes manquantes sont appliquées', () => {
+  // enregistrée en version 3 : l'étape 4 s'applique
+  const v3 = { v:3, projects:[], series:[], tasks:[{ id:'t', title:'T', state:'doing', date:TUE }] };
+  C.migrate(v3, env);
+  assert.equal(v3.tasks[0].doingAt, env.now);
+  // enregistrée en version 4 : rien n'est rejoué
+  const v4 = { v:4, projects:[], series:[], tasks:[{ id:'t', title:'T', state:'doing', date:TUE }] };
+  C.migrate(v4, env);
+  assert.equal(v4.tasks[0].doingAt, undefined);
+  // les exemples récents (marqués « ex ») ne sont jamais pris pour les anciens
+  const ex = { projects:[{ id:'int', name:'Interne', hue:75 }], series:[], sample:true,
+    tasks:[{ id:'a', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE, ex:true }] };
+  C.migrate(ex, env);
+  assert.equal(ex.tasks.length, 1);
+  assert.equal(ex.sample, true);
+});
+
+test('migration : une copie d’une version plus récente reste intacte', () => {
+  const d = { v:C.DATA_VERSION + 1, projects:[], tasks:[{ id:'x"y', title:'T', state:'nouvel-état', date:TUE }], autre:'inconnu' };
+  const before = copy(d);
+  assert.equal(C.migrate(d, env), 'newer');
+  assert.deepEqual(d, before);
+});
+
+test('migration : ce qui n’est pas une copie d’Ancrage est refusé', () => {
+  assert.equal(C.migrate(null, env), 'bad');
+  assert.equal(C.migrate({ tasks:[] }, env), 'bad');
+  assert.equal(C.migrate({ tasks:{}, projects:[] }, env), 'bad');
+  assert.equal(C.migrate('texte', env), 'bad');
+});
+
+test('à chaque chargement : identifiants invalides remplacés, liens suivis', () => {
+  const evil = 'x" onmouseover="alert(1)';
+  const d = { v:C.DATA_VERSION, projects:[{ id:evil, name:'Piège', hue:'1;color:red' }],
+    series:[{ id:evil, every:1, unit:'week', start:TUE, last:TUE, tpl:{ title:'T', projectId:evil } }],
+    tasks:[{ id:evil, title:'T', projectId:evil, state:'todo', date:TUE, seriesId:evil, occ:TUE },
+           { id:'ok-1', title:'U', projectId:'disparu"', state:'todo', date:TUE, seriesId:'inconnu"', occ:TUE }] };
+  C.migrate(d, env);
+  const [p] = d.projects, [s] = d.series, [t, u] = d.tasks;
+  assert.ok([p.id, s.id, t.id].every(id => C.safeId(id) === id));
+  assert.equal(p.hue, 0);
+  assert.equal(t.projectId, p.id);
+  assert.equal(t.seriesId, s.id);
+  assert.equal(s.tpl.projectId, p.id);
+  assert.equal(u.id, 'ok-1');
+  assert.equal(u.projectId, null);                        // lien invalide vers un tag : retiré
+  assert.equal(u.seriesId, undefined); assert.equal(u.occ, undefined);
+});
+
+test('à chaque chargement : bandeau d’exemples retiré quand il n’en reste plus', () => {
+  const d = { v:C.DATA_VERSION, sample:true, projects:[], series:[], tasks:[{ id:'t', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE }] };
+  C.migrate(d, env);
+  assert.equal(d.sample, undefined);
+  assert.equal(d.tasks.length, 1); // une copie à jour : ses tâches ne sont pas prises pour d'anciens exemples
+});

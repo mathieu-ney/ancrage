@@ -690,6 +690,10 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <button class="ghost" type="button" id="clear-sample">Effacer<span class="note-long"> les exemples</span></button>
     <button class="ghost" type="button" id="keep-sample"><span class="note-long">Les garder</span><span class="note-short">Garder</span></button>
   </div>
+  <div class="note" id="newer-note" role="alert" hidden> <!-- data saved by a newer version of Ancrage (see migrate): nothing is saved here -->
+    <span class="note-msg"><b class="note-long">Version plus récente ailleurs.</b><span class="note-long"> Vos tâches ont été enregistrées par une version plus récente d’Ancrage : rechargez la page pour l’obtenir. D’ici là, rien n’est enregistré ici.</span><b class="note-short">Rien n’est enregistré.</b></span>
+    <button class="ghost" type="button" id="newer-reload">Recharger</button>
+  </div>
 
   <div class="bar">
     <button class="chip sr-chip search-btn" type="button" aria-haspopup="dialog" aria-label="Rechercher une tâche" title="Rechercher">
@@ -1005,8 +1009,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 
 <div class="toast" id="toast" role="status" hidden></div>
 
-<script id="ancrage-core">/* Rules of Ancrage without the page: dates, the weekend, where a task shows, state changes, recurring tasks, tag colours.
-   Nothing here reads the clock, the settings or the data: today ('YYYY-MM-DD'), now (ms) and showWe (weekend shown) are passed in.
+<script id="ancrage-core">/* Rules of Ancrage without the page: dates, the weekend, where a task shows, state changes, recurring tasks, tag colours,
+   the version of saved data. Nothing here reads the clock, the settings or the data: today ('YYYY-MM-DD'), now (ms) and showWe (weekend shown) are passed in.
    The app script below wraps them; test/core.test.js runs this block in Node, read straight from this file. */
 const AncrageCore = (() => {
   /* ---------- dates: 'YYYY-MM-DD' strings, local time ---------- */
@@ -1122,11 +1126,70 @@ const AncrageCore = (() => {
     return best;
   }
 
+  /* ---------- saved data: its version (d.v) and the steps from one version to the next ----------
+     Data saved by an older Ancrage gets the steps it lacks, in order, wherever it comes from (this browser, another tab, the account),
+     then carries the current version. Data saved by a newer Ancrage is left untouched: the app shows it but saves nothing over it.
+     A change to the shape of the data = one step added at the end of MIGRATIONS (never edit or remove a step already published). */
+  const MIGRATIONS = [
+    // 1 · recurring tasks: the list of rules
+    d => { if (!Array.isArray(d.series)) d.series = []; },
+    // 2 · an open occurrence of a recurring task is due the day it is planned on
+    d => d.tasks.forEach(t => { if (t.seriesId && t.state !== 'done' && !t.due) t.due = t.date; }),
+    // 3 · examples the app used to create by itself on the first launch (flag "sample", tasks not marked "ex"), never kept nor cleared:
+    //     removed, recognised by title and example tag; tasks the person added next to them stay, and so do their tags
+    (d, env) => {
+      if (d.sample && !d.tasks.some(t => t.ex)) {
+        const { titles, tags } = env.oldSamples();
+        d.tasks = d.tasks.filter(t => !(titles.includes(t.title) && tags.includes(t.projectId)));
+        const used = new Set(d.tasks.map(t => t.projectId).concat(d.series.map(s => s.tpl?.projectId)));
+        d.projects = d.projects.filter(p => !tags.includes(p.id) || used.has(p.id) || p.saved);
+        delete d.sample;
+      }
+      delete d.sampleNext;
+    },
+    // 4 · a task in progress saved before its start was: the day counter starts now
+    (d, env) => d.tasks.forEach(t => { if (t.state === 'doing' && !t.doingAt) t.doingAt = env.now; })
+  ];
+  const DATA_VERSION = MIGRATIONS.length;
+
+  // Ids go into HTML attributes and CSS selectors as they are: only letters, digits, _ and - (the app's own ones always are)
+  const safeId = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v.trim()) ? v.trim() : '';
+  // Any other id (imported before this check, or such an account copy): a new one, references followed
+  function fixIds(d, uid) {
+    const remap = list => { const m = new Map(); list.forEach(x => { if (!safeId(x.id)) { const n = uid(); m.set(x.id, n); x.id = n; } }); return m; };
+    const ref = (m, v) => v == null || v === '' ? v : m.has(v) ? m.get(v) : safeId(v) ? v : null;
+    d.projects.forEach(p => { if (!Number.isFinite(p.hue)) p.hue = Number(p.hue) || 0; }); // goes into a style attribute too
+    const pm = remap(d.projects), sm = remap(d.series);
+    remap(d.tasks);
+    d.tasks.forEach(t => {
+      t.projectId = ref(pm, t.projectId);
+      if (t.seriesId != null) { t.seriesId = ref(sm, t.seriesId); if (!t.seriesId) { delete t.seriesId; delete t.occ; } }
+    });
+    d.series.forEach(r => { if (r.tpl) r.tpl.projectId = ref(pm, r.tpl.projectId); });
+  }
+
+  // d: parsed saved data, brought to the current version in place.
+  // env: { now (ms), uid(), oldSamples() → { titles, tags } of the examples of step 3 }.
+  // Returns 'ok', 'newer' (saved by a newer Ancrage: untouched) or 'bad' (not Ancrage data).
+  function migrate(d, env) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return 'bad';
+    const v = Number.isInteger(d.v) && d.v > 0 ? d.v : 0;
+    if (v > DATA_VERSION) return 'newer';
+    MIGRATIONS.slice(v).forEach(step => step(d, env));
+    d.v = DATA_VERSION;
+    // checks, not steps: on every load, whatever the version
+    if (!Array.isArray(d.series)) d.series = [];
+    fixIds(d, env.uid);
+    if (d.sample && !d.tasks.some(t => t.ex)) delete d.sample; // every example task deleted one by one: the banner goes too
+    return 'ok';
+  }
+
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
-    HUES, HUE_NEAR, hueGap, pickHue };
+    HUES, HUE_NEAR, hueGap, pickHue,
+    DATA_VERSION, safeId, migrate };
 })();
 </script>
 
@@ -1151,7 +1214,7 @@ const AncrageCore = (() => {
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
   const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, moveTo,
-    TODAY_ONLY, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue } = C;
+    TODAY_ONLY, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now() });
   const snapDay = s => C.snapDay(s, showWe);
@@ -1173,24 +1236,8 @@ const AncrageCore = (() => {
   /* ---------- data ---------- */
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  // Ids go into HTML attributes and CSS selectors as they are: only letters, digits, _ and - (uid() ones always are)
-  const safeId = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v.trim()) ? v.trim() : '';
-  // Saved data with any other id (imported before this check, or such an account copy): new ids, references followed
-  function fixIds(d) {
-    const remap = list => { const m = new Map(); list.forEach(x => { if (!safeId(x.id)) { const n = uid(); m.set(x.id, n); x.id = n; } }); return m; };
-    const ref = (m, v) => v == null || v === '' ? v : m.has(v) ? m.get(v) : safeId(v) ? v : null;
-    d.projects.forEach(p => { if (!Number.isFinite(p.hue)) p.hue = Number(p.hue) || 0; }); // goes into a style attribute too
-    const pm = remap(d.projects), sm = remap(d.series);
-    remap(d.tasks);
-    d.tasks.forEach(t => {
-      t.projectId = ref(pm, t.projectId);
-      if (t.seriesId != null) { t.seriesId = ref(sm, t.seriesId); if (!t.seriesId) { delete t.seriesId; delete t.occ; } }
-    });
-    d.series.forEach(r => { if (r.tpl) r.tpl.projectId = ref(pm, r.tpl.projectId); });
-    return d;
-  }
 
-  const empty = () => ({ projects:[], tasks:[], series:[] }); // first launch: nothing planned yet
+  const empty = () => ({ v:DATA_VERSION, projects:[], tasks:[], series:[] }); // first launch: nothing planned yet
 
   function seed() {
     const projects = [
@@ -1259,36 +1306,23 @@ const AncrageCore = (() => {
     return t;
   }
 
-  /* Examples the app used to create by itself on the first launch (sample, no "ex" mark), never kept nor cleared: not shown any more.
-     They are recognised by title and example tag; tasks the person added next to them stay, and so do their tags. */
-  function dropOldSamples(d) {
-    if (d.sample && !d.tasks.some(t => t.ex)) {
-      const ex = seed(), titles = new Set(ex.tasks.map(t => t.title)), tags = new Set(ex.projects.map(p => p.id));
-      d.tasks = d.tasks.filter(t => !(titles.has(t.title) && tags.has(t.projectId)));
-      const used = new Set(d.tasks.map(t => t.projectId).concat(d.series.map(s => s.tpl?.projectId)));
-      d.projects = d.projects.filter(p => !tags.has(p.id) || used.has(p.id) || p.saved);
-      delete d.sample;
-    }
-    delete d.sampleNext;
-    return d;
-  }
-
+  /* Saved data, from this browser, another tab or the account, always goes through migrate (AncrageCore): brought to the current version.
+     Saved by a newer Ancrage (a tab or a device already updated): shown, but "frozen" — nothing saved over it until the page is reloaded. */
+  const migrateEnv = () => ({ now:Date.now(), uid, oldSamples:() => { const ex = seed(); return { titles:ex.tasks.map(t => t.title), tags:ex.projects.map(p => p.id) }; } });
+  let frozen = false;
   function load() {
     try {
-      const d = JSON.parse(localStorage.getItem(KEY));
-      if (d && Array.isArray(d.tasks) && Array.isArray(d.projects)) {
-        if (!Array.isArray(d.series)) d.series = []; // saved before recurring tasks existed
-        fixIds(d);
-        d.tasks.forEach(t => { if (t.seriesId && t.state !== 'done' && !t.due) t.due = t.date; }); // open occurrences saved before they had a fixed deadline
-        dropOldSamples(d);
-        const noStart = d.tasks.filter(t => t.state === 'doing' && !t.doingAt); // start unknown: the day counter starts now (saved, so it grows)
-        if (noStart.length) { noStart.forEach(t => { t.doingAt = Date.now(); }); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} }
+      const d = JSON.parse(localStorage.getItem(KEY)), was = d?.v, res = C.migrate(d, migrateEnv());
+      if (res === 'newer') { frozen = true; return d; }
+      if (res === 'ok') {
+        if (d.v !== was) try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} // brought up to date once, not on every load
         return d;
       }
     } catch {}
     return empty();
   }
   const save = () => {
+    if (frozen) return; // this page is older than the data: saving would lose what it does not know about
     db.series.forEach(s => { // template = latest occurrence
       const l = latestOcc(s); if (!l) return;
       s.tpl = { title:l.title, projectId:l.projectId, note:l.note || '' };
@@ -1306,7 +1340,7 @@ const AncrageCore = (() => {
   // Signed in, the account's sync state takes the place of this text until signing out.
   let localStore = ['Enregistré dans ce navigateur.', ''], cloudStore = null;
   function paintStore() {
-    const [text, tip] = cloudStore || localStore;
+    const [text, tip] = frozen ? ['Rien n’est enregistré : rechargez la page.', 'Vos tâches viennent d’une version plus récente d’Ancrage.'] : cloudStore || localStore;
     ['store-status', 'help-store'].forEach(id => { const el = document.getElementById(id); if (el) { el.textContent = text; el.title = tip; } });
   }
   function showStore(persisted) {
@@ -1698,6 +1732,7 @@ const AncrageCore = (() => {
     renderHeader(); renderFilters(); renderGrid(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#sample-note').hidden = !db.sample;
+    $('#newer-note').hidden = !frozen;
     $('#focus-veil').hidden = !ui.focus;
   }
 
@@ -2896,10 +2931,9 @@ const AncrageCore = (() => {
   function takeData(json, where) {
     if (json === JSON.stringify(db)) return true;
     let d; try { d = JSON.parse(json); } catch { return false; }
-    if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return false;
-    if (!Array.isArray(d.series)) d.series = [];
-    fixIds(d);
-    dropOldSamples(d); // an account copy saved by an older version
+    const res = C.migrate(d, migrateEnv()); // a copy saved by an older version is brought up to date
+    if (res === 'newer') { freeze(); return false; }
+    if (res !== 'ok') return false;
     db = d;
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
@@ -2914,15 +2948,25 @@ const AncrageCore = (() => {
     externalRender = true; try { render(); } finally { externalRender = false; }
     return true;
   }
+  // Data saved by a newer Ancrage arrived: this page keeps showing its own copy and stops saving (banner, footer, no account sync)
+  function freeze() {
+    if (frozen) return;
+    frozen = true; $('#newer-note').hidden = false; paintStore();
+  }
+  $('#newer-reload').onclick = () => location.reload();
 
   /* ---------- bridge for the account sync (module script below): the data as JSON, the account's copy taken in, the footer state ---------- */
   window.ancrageData = {
     json: () => JSON.stringify(db),
-    take(json) { // kept in this browser too, so a reload (or another tab) shows it
+    take(json) { // kept in this browser too (up to date), so a reload (or another tab) shows it; false when not taken
       if (!takeData(json, 'sur un autre appareil')) return false;
-      try { localStorage.setItem(KEY, json); } catch {}
+      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
       return true;
     },
+    // the account's copy saved by a newer Ancrage: nothing may be sent over it
+    newer: json => { try { const v = JSON.parse(json)?.v; return Number.isInteger(v) && v > DATA_VERSION; } catch { return false; } },
+    freeze: () => freeze(),
+    frozen: () => frozen,
     status(text, tip = '') { cloudStore = text ? [text, tip] : null; paintStore(); },
     toast: msg => toast(msg),
     onSave: null,
@@ -2965,7 +3009,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
 
   function push() {
     clearTimeout(timer); timer = null;
-    if (!ref) return Promise.resolve();
+    if (!ref || data.frozen()) return Promise.resolve(); // frozen: the account (or this browser) holds a newer version's data
     const r = ref, uid = user.uid, rev = Date.now();
     state('pending');
     return F.setDoc(r, { json:data.json(), rev, by:tab, updatedAt:F.serverTimestamp() }).then(() => {
@@ -2998,8 +3042,10 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   // first answer from the account after signing in: which copy goes on
   async function first(remote) {
     const s = readSync(), uid = user.uid, local = data.json(), r = ref;
+    if (remote && data.newer(remote.json)) { data.freeze(); return; } // saved by a newer Ancrage: neither taken nor overwritten
+    if (data.frozen()) return;
     let keep;
-    if (!remote) keep = 'local';                                  // new account: this browser's tasks go up
+    if (!remote) keep = 'local';                                 // new account: this browser's tasks go up
     else if (remote.json === local) keep = 'same';
     else if (isEmpty(local)) keep = 'cloud';                      // nothing here
     else if (isEmpty(remote.json)) keep = 'local';
@@ -3023,7 +3069,8 @@ if (location.protocol.startsWith('http') && !window.claude) try {
       if (!ready) { if (!snap.metadata.fromCache) first(snap.exists() ? snap.data() : null); return; } // offline: no guess, wait for the server
       const remote = snap.exists() ? snap.data() : null, s = readSync();
       if (!remote || remote.by === tab || timer || (s.uid === user.uid && s.rev === remote.rev)) return; // own write, or a change here about to go
-      data.take(remote.json); writeSync({ uid:user.uid, rev:remote.rev, dirty:false }); state('ok');
+      if (!data.take(remote.json)) return; // not taken: a newer Ancrage saved it (this page is frozen), or not Ancrage data
+      writeSync({ uid:user.uid, rev:remote.rev, dirty:false }); state('ok');
     }, () => { if (r === ref) state('error'); });
   }
 

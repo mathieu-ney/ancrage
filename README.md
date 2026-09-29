@@ -39,6 +39,7 @@ Menu ⋯ → « Se connecter avec Google » : les tâches suivent le compte sur 
 
   (le workflow GitHub ne publie que l'hébergement).
 - **Synchronisation** : le navigateur garde sa copie (appli instantanée, hors ligne) ; chaque enregistrement part vers le compte après une courte pause ; un changement venu d'un autre appareil arrive en direct. La dernière modification l'emporte. À la connexion, si le compte et le navigateur ont chacun leurs propres tâches, on choisit lesquelles garder.
+- **Version des données** : l'état porte un numéro de version (`v`). Une copie enregistrée par une version plus ancienne d'Ancrage (navigateur, autre onglet ou compte) est mise à jour étape par étape (`migrate`, script `ancrage-core`). Une copie venue d'une version plus récente est affichée, mais rien n'est enregistré ni envoyé au compte par-dessus : un bandeau invite à recharger la page.
 - **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (menu ⋯) efface le document et le compte, pas la copie locale.
 - Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
 
