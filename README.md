@@ -23,13 +23,22 @@ Publier une nouvelle version (config dans `firebase.json` et `.firebaserc`) : au
 firebase deploy --only hosting
 ```
 
-Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sauvegarder ou les passer d'un navigateur à l'autre : menu ⋯ → Exporter / Importer (JSON), l'espace affiché ou tous les espaces.
+Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sauvegarder ou les passer d'un navigateur à l'autre : Paramètres → Données → Exporter / Importer (JSON), l'espace affiché ou tous les espaces.
+
+## Menu ⋯ et paramètres
+
+- **Menu ⋯** (accès rapide) : le compte (adresse et état de la synchronisation ; un clic ouvre Paramètres → Compte, ou la connexion Google sans compte), « Afficher le week-end » de l'espace affiché, mode sombre, Aide (sur téléphone), Paramètres.
+- **Paramètres** (`P`, ou menu ⋯) : une fenêtre en deux colonnes, les rubriques à gauche, la rubrique choisie à droite ; la dernière rubrique ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques en plein écran, puis la rubrique touchée (‹ pour revenir).
+  - *Général* : thème clair ou sombre (propre au navigateur ; le bouton rond en bas à droite reste sur ordinateur), rappel des raccourcis.
+  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché.
+  - *Données* : export, import (le fichier choisi, puis le mode), génération d'exemples.
+  - *Compte* : connexion / déconnexion, état de l'enregistrement, suppression du compte (confirmée dans la rubrique).
 
 ## Espaces de travail
 
-Chaque espace a ses propres tâches, tags et règles de répétition : rien ne passe de l'un à l'autre (vues, filtres, recherche, exemples, gestion des tags ne portent que sur l'espace affiché).
+Chaque espace a ses propres tâches, tags et règles de répétition : rien ne passe de l'un à l'autre (vues, filtres, recherche, exemples ne portent que sur l'espace affiché ; les tags de chaque espace se gèrent depuis sa page des paramètres).
 
-- **Créer, gérer** : menu ⋯ → « Gérer les espaces » (aussi en bas du sélecteur) : nom, couleur, réglage « Afficher le week-end » propre à chaque espace, suppression (confirmée ; impossible pour le dernier espace). Les données d'avant les espaces forment le premier, « Principal », qu'on peut renommer.
+- **Créer, gérer** : Paramètres → l'espace, ou Nouvel espace (aussi en bas du sélecteur) : nom, couleur, réglage « Afficher le week-end » propre à chaque espace, suppression (confirmée ; impossible pour le dernier espace). Les données d'avant les espaces forment le premier, « Principal », qu'on peut renommer.
 - **Changer d'espace** : dès deux espaces, le nom de l'espace affiché apparaît à côté du logo (à sa place sous 1 100 px de large) et un liseré de sa couleur court en haut de la fenêtre ; un clic ouvre la liste, `W` aussi, `1` à `9` ouvrent directement un espace (sur n'importe quel clavier, AZERTY compris). Changer d'espace ferme ce qui appartenait au précédent, son « Annuler » compris.
 - **Déplacer une tâche** : son détail → « Déplacer vers… ». Son tag la suit (celui du même nom dans l'espace d'arrivée, sinon une copie, qui garde sa couleur si elle y est libre) ; une tâche récurrente emporte sa règle et toutes ses occurrences.
 - **Export / import** : un fichier d'un espace (format 2) va dans l'espace affiché ; un fichier de tous les espaces (format 3 : `spaces`, un bloc par espace avec nom, couleur, week-end, tags, tâches et répétitions) s'ajoute aux espaces du même nom, créés s'il le faut, ou les remplace tous. Nom du fichier : `AAAA-MM-JJ-espace.json` (ex. `2026-10-02-perso.json`) pour un espace, `AAAA-MM-JJ-utilisateur.json` pour tous (l'adresse du compte connecté avant le @, ex. `2026-10-02-ney-mathieu.json` ; sans compte, `2026-10-02-ancrage.json`).
@@ -37,7 +46,7 @@ Chaque espace a ses propres tâches, tags et règles de répétition : rien ne p
 
 ## Compte et synchronisation
 
-Menu ⋯ → « Se connecter avec Google » : les tâches suivent le compte sur tous les appareils (version en ligne ou `localhost` ; pas dans l'artefact claude.ai ni en fichier ouvert localement, où l'entrée n'apparaît pas).
+Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les tâches suivent le compte sur tous les appareils (version en ligne ou `localhost` ; pas dans l'artefact claude.ai ni en fichier ouvert localement, où l'entrée du menu n'apparaît pas et la rubrique Compte le signale).
 
 - **Authentification** : Firebase Authentication, fournisseur Google (activé dans la console du projet `ancrage-tasks`).
 - **Données** : Cloud Firestore, un document par compte, `users/{uid}`, qui contient tout l'état de l'appli en JSON (le même que dans `localStorage` : `{ v, spaces, data, gone }`, la liste des espaces et, pour chacun, ses tags, tâches et règles), plus `rev` (date de l'envoi), `by` (onglet auteur) et `updatedAt`.
@@ -67,7 +76,7 @@ Menu ⋯ → « Se connecter avec Google » : les tâches suivent le compte sur 
   - *Taille* : tous les espaces tiennent dans le même document, limité à 1 Mo.
   - *Mise à jour* : un appareil sur une version antérieure à la fusion envoie des copies entières et peut écraser des changements. Les versions récentes s'arrêtent d'elles-mêmes devant des données plus récentes (voir « Version des données ») : après une publication, ouvrir l'appli une fois sur chaque appareil pour qu'il se mette à jour. La toute première synchronisation après cette mise à jour décide comme l'ancienne version (copie du compte si rien n'a changé ici, sinon choix), les anciennes copies n'ayant pas de dates.
 - **Version des données** : l'état porte un numéro de version (`v`). Une copie enregistrée par une version plus ancienne d'Ancrage (navigateur, autre onglet ou compte) est mise à jour étape par étape (`migrate`, script `ancrage-core`). Une copie venue d'une version plus récente est affichée, mais rien n'est enregistré ni envoyé au compte par-dessus : un bandeau invite à recharger la page. La version 6 introduit les espaces : les données d'avant deviennent l'espace « Principal », avec le réglage de week-end du navigateur qui fait la mise à jour ; deux appareils qui la font chacun de leur côté obtiennent le même espace.
-- **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (menu ⋯) efface le document et le compte, pas la copie locale.
+- **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (Paramètres → Compte) efface le document et le compte, pas la copie locale.
 - Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
 
 ## Tests
