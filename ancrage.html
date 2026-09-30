@@ -2983,10 +2983,11 @@ const AncrageCore = (() => {
       ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, ...exportSpace(s, scope) })) }
       : { ...head, space:space().name, ...exportSpace(space(), scope) }, null, 2);
   }
-  // ancrage-2026-10-02.json; one space out of several: ancrage-perso-2026-10-02.json
+  // 2026-10-02-perso.json (the space); every space: 2026-10-02-ney-mathieu.json (the account's address before @), signed out: …-ancrage.json
   function exportName() {
-    const slug = spaceList().length > 1 && !exEvery() ? space().name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
-    return `ancrage-${slug ? slug + '-' : ''}${todayIso()}.json`;
+    const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const who = exEvery() ? slug((window.ancrageData.account || '').split('@')[0]) || 'ancrage' : slug(space().name) || 'espace';
+    return `${todayIso()}-${who}.json`;
   }
   const EX_ERR = { declined:'Export annulé.', rate_limited:'Une demande d’enregistrement est déjà ouverte : répondez-y, puis réessayez.', too_large:'Le fichier est trop volumineux pour être enregistré ici.' };
   exForm.addEventListener('submit', async e => {
@@ -3617,6 +3618,7 @@ const AncrageCore = (() => {
     status(text, tip = '') { cloudStore = text ? [text, tip] : null; paintStore(); },
     toast: msg => toast(msg),
     onSave: null,
+    account: null, // address of the account signed in (module script), for the name of an export of every space
   };
 
   fixHueClashes();
@@ -3747,7 +3749,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   A.onAuthStateChanged(auth, u => {
     unsub?.(); unsub = null; ref = null; ready = false; asking = false; clearTimeout(timer); timer = null;
     if (dlg.open) dlg.close();
-    user = u;
+    user = u; data.account = u ? u.email || u.displayName || null : null;
     item.hidden = false;
     label.textContent = u ? 'Se déconnecter' : 'Se connecter avec Google';
     item.title = u ? 'Connecté : ' + (u.email || u.displayName || '') : 'Retrouver ses tâches sur tous ses appareils';
