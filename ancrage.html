@@ -4,12 +4,13 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141413'/%3E%3Cg transform='translate(2 2.15)' fill='none' stroke='%23faf9f5' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='14' cy='5.5' r='2.8'/%3E%3Cpath d='M14 8.3V25M8.5 12.5h11M4 16.5c.8 5.2 5 8.5 10 8.5s9.2-3.3 10-8.5M4 16.5l-1.6 2.6M4 16.5l3 .4M24 16.5l1.6 2.6M24 16.5l-3 .4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#ECEFF3"> <!-- the installed app's title bar / status bar: the page background (--bg), set to the dark one by the theme scripts below -->
+<meta name="theme-color" content="#ECEFF3"> <!-- the installed app's title bar / status bar: the page background (--bg), set to the dark one by the theme scripts below, then to the space's colour from 2 spaces on (syncTitleBar) -->
 <script>/* offline for the installed app (sw.js next to this file); absent or refused (artifact frame, file opened locally): the page works as before */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <script>/* theme before first paint: light unless dark was chosen (the system setting is not followed) */
 try { document.documentElement.dataset.theme = localStorage.getItem('semainier.v1.theme') === 'dark' ? 'dark' : 'light'; } catch { document.documentElement.dataset.theme = 'light'; }
-if (document.documentElement.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#0E1116';</script>
+if (document.documentElement.dataset.theme === 'dark') document.querySelector('meta[name=theme-color]').content = '#0E1116';
+try { const bar = localStorage.getItem('semainier.v1.bar'); if (/^#[0-9a-f]{6}$/.test(bar)) document.querySelector('meta[name=theme-color]').content = bar; } catch {} /* the title bar as last shown (syncTitleBar) */</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -2896,7 +2897,20 @@ const AncrageCore = (() => {
     fab.setAttribute('aria-pressed', String(dark));
     fab.title = dark ? 'Passer en mode clair' : 'Passer en mode sombre';
     appMenu.querySelector('[data-act="theme"]').setAttribute('aria-checked', String(dark));
-    $('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); // title bar / status bar of the installed app
+    syncTitleBar();
+  }
+  // title bar / status bar of the installed app: the space's colour (the bar along the top) from 2 spaces on, else the page background (--bg)
+  const cssRgb = document.createElement('canvas').getContext('2d', { willReadFrequently:true });
+  function syncTitleBar() {
+    const bar = $('#ws-bar'), c = bar.hidden ? getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() : getComputedStyle(bar).backgroundColor;
+    let v = c;
+    if (cssRgb) { // oklch → #rrggbb, the form every browser takes for theme-color
+      cssRgb.clearRect(0, 0, 1, 1); cssRgb.fillStyle = '#000'; cssRgb.fillStyle = c; cssRgb.fillRect(0, 0, 1, 1);
+      v = '#' + [...cssRgb.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(n => n.toString(16).padStart(2, '0')).join('');
+    }
+    const m = $('meta[name="theme-color"]');
+    if (m.content !== v) m.content = v;
+    try { localStorage.setItem(KEY + '.bar', v); } catch {} // applied before first paint at the next opening
   }
   function toggleTheme() {
     const t = isDark() ? 'light' : 'dark';
@@ -3383,8 +3397,9 @@ const AncrageCore = (() => {
     const s = space(), many = spaceList().length > 1 && !!s;
     wsBtn.hidden = $('.ws-sep').hidden = $('#ws-bar').hidden = !many;
     document.title = many ? `${s.name} · Ancrage` : 'Ancrage';
-    if (!many) { closeWsMenu(false); return; }
+    if (!many) { closeWsMenu(false); syncTitleBar(); return; }
     wsBtn.style.cssText = $('#ws-bar').style.cssText = `--h:${s.hue};--cm:1`;
+    syncTitleBar();
     wsBtn.querySelector('.ws-name').textContent = s.name;
     wsBtn.title = 'Changer d’espace (W)'; wsBtn.setAttribute('aria-label', `Espace ${s.name} : changer d’espace`);
   }
