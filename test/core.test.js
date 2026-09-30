@@ -594,6 +594,29 @@ test('déplacer : un tag absent de l’autre espace y est créé, sa couleur gar
   assert.equal(u.projectId, null); assert.equal(r3.data.perso.projects.length, 0);
 });
 
+test('déplacer : un tag ajouté à la main reste gardé dans l’autre espace, même sans tâche', () => {
+  const c = hidden(TUE);
+  // absent à l'arrivée : la copie garde la marque
+  const r = twoSpaces(), to = r.data.perso;
+  main(r).projects[0].saved = true;
+  C.moveTask(main(r), to, main(r).tasks[0], newId);
+  assert.equal(to.projects[0].saved, true);
+  to.tasks = []; C.tidy(to, c, newId);                                // la tâche déplacée est supprimée
+  assert.deepEqual(copy(to.projects).map(p => p.name), ['Perso']);
+  // déjà là, du même nom : il prend la marque
+  const r2 = twoSpaces(), to2 = r2.data.perso;
+  main(r2).projects[0].saved = true;
+  to2.projects.push({ id:'m', name:'perso', hue:155 });
+  C.moveTask(main(r2), to2, main(r2).tasks[0], newId);
+  assert.equal(to2.projects[0].saved, true);
+  to2.tasks = []; C.tidy(to2, c, newId);
+  assert.deepEqual(copy(to2.projects).map(p => p.id), ['m']);
+  // non gardé au départ : rien ne change
+  const r3 = twoSpaces();
+  C.moveTask(main(r3), r3.data.perso, main(r3).tasks[0], newId);
+  assert.equal(r3.data.perso.projects[0].saved, undefined);
+});
+
 test('déplacer : une tâche récurrente emporte sa règle et toutes ses occurrences', () => {
   const r = twoSpaces(), from = main(r), to = r.data.perso, c = hidden(TUE);
   C.setRepeat(from, from.tasks[1], 'w1', c, () => 'rule');

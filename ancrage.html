@@ -1473,7 +1473,8 @@ const AncrageCore = (() => {
   /* ---------- a task moved to another space ----------
      from, to: two spaces' data. The task leaves `from` for `to` with new ids (a move = deleted here, created there); a recurring one
      takes its rule and every occurrence along. Its tag follows: the tag of `to` with the same name, else a copy (its colour kept
-     unless a tag of `to` is too close to it). Its manual order and its example mark stay behind. Returns the moved tasks, t's first. */
+     unless a tag of `to` is too close to it); a tag added by hand (saved) makes that one saved too. Its manual order and its example
+     mark stay behind. Returns the moved tasks, t's first. */
   function moveTask(from, to, t, uid) {
     const copy = x => JSON.parse(JSON.stringify(x));
     const rule = t.seriesId ? serie(from, t.seriesId) : null, tasks = rule ? seriesTasks(from, rule) : [t];
@@ -1488,6 +1489,7 @@ const AncrageCore = (() => {
         q = { id:uid(), name:p.name, hue:hues.every(h => hueGap(h, p.hue) >= HUE_NEAR) ? p.hue : pickHue(hues) };
         to.projects.push(q);
       }
+      if (p.saved) q.saved = true; // added by hand ("Ajouter un tag"): kept without tasks there too, as when merging tags
       tags.set(id, q.id); return q.id;
     };
     const sid = rule ? uid() : null;
