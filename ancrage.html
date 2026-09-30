@@ -1210,9 +1210,17 @@ const AncrageCore = (() => {
     // 4 · a task in progress saved before its start was: the day counter starts now
     (d, env) => d.tasks.forEach(t => { if (t.state === 'doing' && !t.doingAt) t.doingAt = env.now; }),
     // 5 · copies merged item by item (see merge): deletions are remembered. Items saved before carry no date (mt): the oldest
-    d => { if (!d.gone || typeof d.gone !== 'object') d.gone = {}; }
+    d => { if (!d.gone || typeof d.gone !== 'object') d.gone = {}; },
+    // 6 · workspaces: the data so far becomes the first space (id MAIN on every device, so two devices migrating apart agree),
+    //     with the weekend setting of the browser that migrates it. From here on, steps take the whole data: { v, spaces, data, gone }
+    (d, env) => {
+      const s = { projects:d.projects, tasks:d.tasks, series:d.series, gone:d.gone };
+      if (d.sample) s.sample = true;
+      Object.keys(d).forEach(k => delete d[k]);
+      Object.assign(d, initial(!!env.showWe)); d.data[MAIN] = s;
+    }
   ];
-  const DATA_VERSION = MIGRATIONS.length;
+  const DATA_VERSION = MIGRATIONS.length, SPACES_V = 6;
 
   // Ids go into HTML attributes and CSS selectors as they are: only letters, digits, _ and - (the app's own ones always are)
   const safeId = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v.trim()) ? v.trim() : '';
@@ -1230,19 +1238,55 @@ const AncrageCore = (() => {
     d.series.forEach(r => { if (r.tpl) r.tpl.projectId = ref(pm, r.tpl.projectId); });
   }
 
+  /* ---------- workspaces: each one holds its own tags, tasks and rules, never mixed with another's ----------
+     Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
+     One space's data = { projects, tasks, series, gone, sample? }: what the rest of this script calls d. */
+  const MAIN = 'main';
+  const blank = () => ({ projects:[], tasks:[], series:[], gone:{} });
+  const isData = x => !!x && typeof x === 'object' && Array.isArray(x.tasks) && Array.isArray(x.projects);
+  const initial = we => ({ v:DATA_VERSION, spaces:[{ id:MAIN, name:'Principal', hue:HUES[0], we, created:0 }], data:{ [MAIN]:blank() }, gone:{} });
+  // no space left (each device deleted a different one): a new first space
+  function ensureSpace(r) {
+    if (r.spaces.length) return;
+    const f = initial(false); r.spaces = f.spaces; r.data = { [MAIN]:r.data[MAIN] || blank() }; delete r.gone['w:' + MAIN];
+  }
+  // spaces as they should be: one per id, a safe id (else a new one, its data following), a name, a colour; their data present
+  // (else empty); data of no space dropped
+  function fixSpaces(r, uid) {
+    const data = r.data && typeof r.data === 'object' ? r.data : {}, seen = new Set();
+    r.data = {};
+    r.spaces = r.spaces.filter(s => s && typeof s === 'object' && !seen.has(s.id) && seen.add(s.id)).map(s => {
+      const from = s.id;
+      if (safeId(from) !== from || from === '__proto__') s.id = uid();
+      s.name = typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 40) : 'Sans nom';
+      s.hue = Number.isFinite(s.hue) ? s.hue : Number(s.hue) || 0;
+      s.we = !!s.we;
+      if (!Number.isFinite(s.created)) s.created = 0;
+      r.data[s.id] = isData(data[from]) ? data[from] : blank();
+      return s;
+    });
+    if (!r.gone || typeof r.gone !== 'object') r.gone = {};
+    ensureSpace(r);
+  }
+
   // d: parsed saved data, brought to the current version in place.
-  // env: { now (ms), uid(), oldSamples() → { titles, tags } of the examples of step 3 }.
+  // env: { now (ms), uid(), oldSamples() → { titles, tags } of the examples of step 3, showWe (this browser's weekend setting, step 6) }.
   // Returns 'ok', 'newer' (saved by a newer Ancrage: untouched) or 'bad' (not Ancrage data).
   function migrate(d, env) {
-    if (!d || typeof d !== 'object' || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return 'bad';
+    if (!d || typeof d !== 'object') return 'bad';
     const v = Number.isInteger(d.v) && d.v > 0 ? d.v : 0;
     if (v > DATA_VERSION) return 'newer';
+    if (v < SPACES_V ? !isData(d) : !Array.isArray(d.spaces)) return 'bad';
     MIGRATIONS.slice(v).forEach(step => step(d, env));
     d.v = DATA_VERSION;
     // checks, not steps: on every load, whatever the version
-    if (!Array.isArray(d.series)) d.series = [];
-    fixIds(d, env.uid);
-    if (d.sample && !d.tasks.some(t => t.ex)) delete d.sample; // every example task deleted one by one: the banner goes too
+    fixSpaces(d, env.uid);
+    Object.values(d.data).forEach(s => {
+      if (!Array.isArray(s.series)) s.series = [];
+      if (!s.gone || typeof s.gone !== 'object') s.gone = {};
+      fixIds(s, env.uid);
+      if (s.sample && !s.tasks.some(t => t.ex)) delete s.sample; // every example task deleted one by one: the banner goes too
+    });
     return 'ok';
   }
 
@@ -1277,7 +1321,7 @@ const AncrageCore = (() => {
   function merge(a, b, now) {
     const gone = {};
     [a.gone, b.gone].forEach(g => Object.entries(g || {}).forEach(([k, t]) => { if (!(gone[k] >= t)) gone[k] = t; }));
-    const all = {}, out = { v:DATA_VERSION };
+    const all = {}, out = {};
     KINDS.forEach(([list, k]) => {
       const am = new Map(a[list].map(x => [x.id, x])), bm = new Map(b[list].map(x => [x.id, x]));
       all[list] = new Map([...new Set([...am.keys(), ...bm.keys()])].map(id => [id, newest(am.get(id), bm.get(id))]));
@@ -1308,14 +1352,58 @@ const AncrageCore = (() => {
     snapshot(other).forEach((_, key) => { if (!mine.has(key)) d.gone[key] = now; });
   }
 
+  /* The same for the whole data (every space): each space's settings (name, colour, weekend) carry their own date (mt) and merge
+     like an item; a deleted space leaves a tombstone ('w:id'); the items of a space present on both sides merge as above.
+     A space deleted on one side comes back, content included, when the other side changed it or anything in it after. */
+  function snapshotAll(r) {
+    return { spaces:new Map(r.spaces.map(s => [s.id, body(s)])), data:new Map(r.spaces.map(s => [s.id, snapshot(r.data[s.id])])) };
+  }
+  function stampAll(r, before, now) {
+    if (!r.gone) r.gone = {};
+    r.spaces.forEach(s => {
+      if (before.spaces.get(s.id) !== body(s)) { s.mt = now; delete r.gone['w:' + s.id]; }
+      stamp(r.data[s.id], before.data.get(s.id) || new Map(), now);
+    });
+    const ids = new Set(r.spaces.map(s => s.id));
+    before.spaces.forEach((_, id) => { if (!ids.has(id)) r.gone['w:' + id] = now; });
+  }
+  // latest change in a space: its settings, or any of its items
+  const lastChange = (s, d) => KINDS.reduce((m, [list]) => d[list].reduce((n, x) => Math.max(n, x.mt || 0), m), s.mt || 0);
+  function mergeAll(a, b, now) {
+    const gone = {};
+    [a.gone, b.gone].forEach(g => Object.entries(g || {}).forEach(([k, t]) => { if (!(gone[k] >= t)) gone[k] = t; }));
+    const am = new Map(a.spaces.map(s => [s.id, s])), bm = new Map(b.spaces.map(s => [s.id, s]));
+    const out = { v:DATA_VERSION, spaces:[], data:{}, gone };
+    new Set([...am.keys(), ...bm.keys()]).forEach(id => {
+      const s = newest(am.get(id), bm.get(id)), d = merge(a.data[id] || blank(), b.data[id] || blank(), now);
+      if (gone['w:' + id] >= lastChange(s, d)) return;
+      delete gone['w:' + id];
+      out.spaces.push(s); out.data[id] = d;
+    });
+    out.spaces.sort((x, y) => (x.created || 0) - (y.created || 0) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)); // the same order everywhere
+    Object.keys(gone).forEach(key => { if (gone[key] < now - GONE_DAYS * 864e5) delete gone[key]; });
+    ensureSpace(out);
+    return out;
+  }
+  function digestAll(r) {
+    return JSON.stringify(r.spaces.map(s => (s.mt || 0) + ' ' + body(s) + ' ' + digest(r.data[s.id])).sort());
+  }
+  function dropOthersAll(r, other, now) {
+    other.spaces.forEach(s => {
+      if (!r.data[s.id]) r.gone['w:' + s.id] = now;
+      else dropOthers(r.data[s.id], other.data[s.id], now);
+    });
+  }
+
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
-    DATA_VERSION, safeId, migrate,
-    snapshot, stamp, merge, digest, dropOthers };
+    DATA_VERSION, safeId, migrate, MAIN, blank, isData, initial,
+    snapshot, stamp, merge, digest, dropOthers,
+    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll };
 })();
 </script>
 
@@ -1325,9 +1413,11 @@ const AncrageCore = (() => {
   const STATES = { doing:'En cours', todo:'À faire', waiting:'En attente', done:'Terminé' };
   const ORDER = { doing:0, todo:1, waiting:2, done:3 };
   const DAYS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
-  // "Afficher le week-end" (menu ⋯, remembered in this browser). Off: Saturday and Sunday are left out of the views, of "today"
-  // and of new dates; a task already dated on a weekend keeps its date and shows on the Monday after
-  let showWe = false; try { showWe = localStorage.getItem(KEY + '.weekend') === '1'; } catch {}
+  // "Afficher le week-end" (menu ⋯, a setting of the space, so it follows the account). Off: Saturday and Sunday are left out of
+  // the views, of "today" and of new dates; a task already dated on a weekend keeps its date and shows on the Monday after.
+  // Before workspaces it was this browser's setting: the value the first space starts with (migrate, step 6)
+  let legacyWe = false; try { legacyWe = localStorage.getItem(KEY + '.weekend') === '1'; } catch {}
+  let showWe = legacyWe; // the current space's, once the data is loaded
   const FILTER_MAX = 6; // tag chips shown in the filter row before "+N"
   const RING = '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/>';
   const ICON = {
@@ -1363,7 +1453,7 @@ const AncrageCore = (() => {
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
-  const empty = () => ({ v:DATA_VERSION, projects:[], tasks:[], series:[], gone:{} }); // first launch: nothing planned yet
+  const empty = () => C.initial(legacyWe); // first launch: one space, nothing planned yet
 
   function seed() {
     const projects = [
@@ -1434,7 +1524,7 @@ const AncrageCore = (() => {
 
   /* Saved data, from this browser, another tab or the account, always goes through migrate (AncrageCore): brought to the current version.
      Saved by a newer Ancrage (a tab or a device already updated): shown, but "frozen" — nothing saved over it until the page is reloaded. */
-  const migrateEnv = () => ({ now:Date.now(), uid, oldSamples:() => { const ex = seed(); return { titles:ex.tasks.map(t => t.title), tags:ex.projects.map(p => p.id) }; } });
+  const migrateEnv = () => ({ now:Date.now(), uid, showWe:legacyWe, oldSamples:() => { const ex = seed(); return { titles:ex.tasks.map(t => t.title), tags:ex.projects.map(p => p.id) }; } });
   let frozen = false;
   function load() {
     try {
@@ -1449,18 +1539,41 @@ const AncrageCore = (() => {
   }
   /* Every change this tab makes to the data ends with save(), the only place where it is written: made consistent first (tidy:
      next occurrences, rule templates, unused tags), what changed since the last save dated (stamp: tasks, tags and rules merge
-     one by one with the copies of other tabs and devices), then stored and sent to the account. Showing it (render) never changes it. */
+     one by one with the copies of other tabs and devices), then stored and sent to the account. Showing it (render) never changes it.
+     root = the whole data (every space); db = the current space's, which the rest of this script works on. */
   const save = () => {
     if (frozen) return; // this page is older than the data: saving would lose what it does not know about
-    C.tidy(db, ctx(), uid);
-    C.stamp(db, base, Date.now()); base = C.snapshot(db);
+    whole(); C.tidy(db, ctx(), uid);
+    C.stampAll(root, base, Date.now()); base = C.snapshotAll(root);
     store();
   };
   const store = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify(whole())); } catch {}
     window.ancrageData?.onSave?.(); // signed in: the account copy follows (module script at the end)
   };
-  const saveUi = () => { try { localStorage.setItem(KEY + '.ui', JSON.stringify({ filter:[...ui.filter], folded:ui.folded })); } catch {} };
+  // db put back in its place: "Annuler" replaces it with an older copy
+  const whole = () => { if (cur) root.data[cur] = db; return root; };
+
+  /* Remembered in this browser, per space: the tag filter and folded groups (.ui), the last tag given (.tag).
+     Saved before workspaces, for the one space there was: now the first one's */
+  function readUi() {
+    let u = null; try { u = JSON.parse(localStorage.getItem(KEY + '.ui')); } catch {}
+    return !u || typeof u !== 'object' ? {} : Array.isArray(u.filter) ? { [C.MAIN]:u } : u;
+  }
+  function saveUi() {
+    if (!cur) return;
+    const u = readUi(); u[cur] = { filter:[...ui.filter], folded:ui.folded }; // other tabs' spaces kept
+    try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
+  }
+  function loadUi() {
+    const u = cur && readUi()[cur];
+    ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
+    ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done };
+  }
+  function readTags() {
+    let v = null, m = null; try { v = localStorage.getItem(KEY + '.tag'); m = JSON.parse(v); } catch {}
+    return m && typeof m === 'object' ? m : v ? { [C.MAIN]:v } : {};
+  }
 
   /* Persistent storage: asks the browser not to clear the saved tasks by itself when disk space runs low.
      Chrome / Edge / Safari decide silently; Firefox shows a prompt, hence the request on the first click or key, never on load.
@@ -1486,13 +1599,19 @@ const AncrageCore = (() => {
   const firstAction = () => { removeEventListener('pointerdown', firstAction, true); removeEventListener('keydown', firstAction, true); askPersist(); };
   addEventListener('pointerdown', firstAction, true); addEventListener('keydown', firstAction, true);
 
-  let db = load();
-  let base = C.snapshot(db); // the data as last saved or taken in: save() dates what differs from it
+  let root = load(), cur = null, db = null;
+  // the space shown: id if it is there, else the first; its weekend setting (frozen, from a newer Ancrage: shown if it can be)
+  function pick(id) {
+    const list = (Array.isArray(root.spaces) ? root.spaces : []).filter(s => C.isData(root.data?.[s.id]));
+    const s = list.find(x => x.id === id) || list[0];
+    cur = s?.id ?? null; db = s ? root.data[s.id] : C.blank(); showWe = !!s?.we;
+  }
+  const space = () => root.spaces?.find(s => s.id === cur) || null;
+  let lastSpace = null; try { lastSpace = localStorage.getItem(KEY + '.ws'); } catch {}
+  pick(lastSpace);
+  let base = frozen ? null : C.snapshotAll(root); // the data as last saved or taken in: save() dates what differs from it
   const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false } }; // "Adaptatif" is the default view on every load; groups start unfolded
-  try {
-    const u = JSON.parse(localStorage.getItem(KEY + '.ui'));
-    if (u) { ui.filter = new Set((u.filter || []).slice(0, 1)); ui.folded = { waiting:!!u.folded?.waiting, done:!!u.folded?.done }; }
-  } catch {}
+  loadUi();
 
   const proj = id => db.projects.find(p => p.id === id) || null;
   function projectFor(name) {
@@ -1836,11 +1955,15 @@ const AncrageCore = (() => {
   /* ---------- inline quick add at the bottom of today / future columns: title + tag only (always "À faire") ---------- */
   const PLUS = '<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const inlineRow = () => `<li class="inline-add"><button type="button" class="ia-open body" data-act="ia"><span class="st">${PLUS}</span><span class="ia-lbl">Ajouter une tâche</span></button></li>`;
-  // tag last given to a task — created (detail dialog or inline row) or changed in the editor — remembered in this browser: the default for the next one
-  let lastTag = null; try { lastTag = localStorage.getItem(KEY + '.tag') || null; } catch {}
-  function rememberTag(id) { lastTag = id || null; try { localStorage.setItem(KEY + '.tag', lastTag || ''); } catch {} }
+  // tag last given to a task — created (detail dialog or inline row) or changed in the editor — remembered in this browser, per space: the default for the next one
+  const lastTag = () => (cur && readTags()[cur]) || null;
+  function rememberTag(id) {
+    if (!cur) return;
+    const m = readTags(); m[cur] = id || null;
+    try { localStorage.setItem(KEY + '.tag', JSON.stringify(m)); } catch {}
+  }
   // a tag filter in force wins over the last tag ("Sans tag" → no tag)
-  const defaultTag = () => { const [k] = ui.filter; return k === undefined ? lastTag : k === 'none' ? null : k; };
+  const defaultTag = () => { const [k] = ui.filter; return k === undefined ? lastTag() : k === 'none' ? null : k; };
   let inlineTag = null, inlinePP = null;
   function openInline(focus) {
     const date = ui.inlineDate;
@@ -2531,7 +2654,7 @@ const AncrageCore = (() => {
       db.series.forEach(s => { if (s.tpl.projectId === p.id) s.tpl.projectId = tgt ? tgt.id : null; });
       if (ui.filter.has(p.id)) { ui.filter.clear(); if (tgt) ui.filter.add(tgt.id); } // a filter on the old tag follows it
       if (inlineTag === p.id) inlineTag = tgt ? tgt.id : null;
-      if (lastTag === p.id) rememberTag(tgt ? tgt.id : null);
+      if (lastTag() === p.id) rememberTag(tgt ? tgt.id : null);
       if (tgt && p.saved) tgt.saved = true;
       db.projects = db.projects.filter(q => q !== p);
       tmPending = null;
@@ -2611,14 +2734,15 @@ const AncrageCore = (() => {
   $('#theme-toggle').onclick = toggleTheme;
   syncTheme();
 
-  /* ---------- weekend shown or hidden: off by default, remembered in this browser; the navigation comes back to today ---------- */
+  /* ---------- weekend shown or hidden: off by default, a setting of the space; the navigation comes back to today ---------- */
   function syncWeekend() {
     appMenu.querySelector('[data-act="weekend"]').setAttribute('aria-checked', String(showWe));
     $('.views [data-view="week"]').title = showWe ? 'Du lundi au dimanche, semaine par semaine' : 'Du lundi au vendredi, semaine par semaine';
   }
-  function setWeekend(on, store = true) {
+  // saved with the space (one coming with the data of another tab or device: takeData)
+  function setWeekend(on) {
     showWe = on;
-    if (store) try { localStorage.setItem(KEY + '.weekend', on ? '1' : '0'); } catch {}
+    if (space()) { space().we = on; save(); }
     ui.roll = 0; ui.week = defaultWeek(); addDate = null;
     syncWeekend(); render();
   }
@@ -3010,7 +3134,6 @@ const AncrageCore = (() => {
   /* ---------- another tab of Ancrage saved: this tab takes its data, so it never writes an old copy over it ---------- */
   addEventListener('storage', e => {
     if (e.key === KEY + '.theme') { document.documentElement.dataset.theme = e.newValue === 'dark' ? 'dark' : 'light'; syncTheme(); return; }
-    if (e.key === KEY + '.weekend') { if ((e.newValue === '1') !== showWe) setWeekend(e.newValue === '1', false); return; }
     if (e.key !== KEY || !e.newValue) return;
     if (takeData(e.newValue, 'dans un autre onglet').extra) store(); // changes of this tab the other one missed: they go back to it
   });
@@ -3018,17 +3141,25 @@ const AncrageCore = (() => {
   /* Data saved elsewhere (another tab, or the account from another device) merged into this tab's (replace: taken as it is),
      without saving it back. Returns false when not taken, else { extra }: true when this tab holds changes the incoming copy lacks. */
   function takeData(json, where, replace = false) {
-    if (json === JSON.stringify(db)) return { extra:false };
+    if (frozen) return false; // this page saves nothing any more: it keeps what it shows
+    if (json === JSON.stringify(whole())) return { extra:false };
     let d; try { d = JSON.parse(json); } catch { return false; }
     const res = C.migrate(d, migrateEnv()); // a copy saved by an older version is brought up to date
     if (res === 'newer') { freeze(); return false; }
     if (res !== 'ok') return false;
-    const merged = replace ? d : C.merge(db, d, Date.now()), extra = C.digest(merged) !== C.digest(d);
-    if (C.digest(merged) === C.digest(db)) return { extra }; // nothing new for this tab
-    db = merged; base = C.snapshot(db);
+    const merged = replace ? d : C.mergeAll(root, d, Date.now()), extra = C.digestAll(merged) !== C.digestAll(d);
+    if (C.digestAll(merged) === C.digestAll(root)) return { extra }; // nothing new for this tab
+    root = merged; base = C.snapshotAll(root);
+    const was = cur, we = showWe;
+    pick(cur); // the same space, unless it was deleted there: then the first one
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
-    if (editing) {
+    if (cur !== was || showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
+    if (cur !== was) {
+      loadUi(); ui.focus = false;
+      if (editor.open) editor.close();
+      toast('Espace supprimé ' + where);
+    } else if (editing) {
       const t = db.tasks.find(x => x.id === editing.id);
       if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée ' + where); }
     }
@@ -3047,17 +3178,23 @@ const AncrageCore = (() => {
 
   /* ---------- bridge for the account sync (module script below): the data as JSON, the account's copy merged in, the footer state ---------- */
   const parseCopy = json => { try { const d = JSON.parse(json); return C.migrate(d, migrateEnv()) === 'ok' ? d : null; } catch { return null; } };
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} }; // so a reload (or another tab) shows it
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(whole())); } catch {} }; // so a reload (or another tab) shows it
   window.ancrageData = {
-    json: () => JSON.stringify(db),
+    json: () => JSON.stringify(whole()),
+    // what a copy holds, every space together: { tasks, open, spaces } (null: not Ancrage data)
+    count(json) {
+      const d = parseCopy(json); if (!d) return null;
+      const tasks = d.spaces.flatMap(s => d.data[s.id].tasks);
+      return { tasks:tasks.length, open:tasks.filter(t => t.state !== 'done').length, spaces:d.spaces.length };
+    },
     // the account's copy merged into this tab's: false when not taken, else { extra } (this tab has changes the account lacks)
     take(json) { const r = takeData(json, 'sur un autre appareil'); if (r) keep(); return r; },
     // the account's copy instead of this tab's ("Celles du compte" when signing in)
     replace(json) { const r = takeData(json, 'sur un autre appareil', true); if (r) keep(); return r; },
     // what to write to the account: this tab's data merged with its current copy (null: not Ancrage data)
-    merged(json) { const d = parseCopy(json); return d && JSON.stringify(C.merge(db, d, Date.now())); },
-    // "Celles de ce navigateur" when signing in: the account's other tasks, tags and rules are deleted
-    dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthers(db, d, Date.now()); keep(); } },
+    merged(json) { const d = parseCopy(json); return d && JSON.stringify(C.mergeAll(whole(), d, Date.now())); },
+    // "Celles de ce navigateur" when signing in: the account's other spaces, tasks, tags and rules are deleted
+    dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthersAll(whole(), d, Date.now()); keep(); } },
     // the account's copy saved by a newer Ancrage: nothing may be sent over it
     newer: json => { try { const v = JSON.parse(json)?.v; return Number.isInteger(v) && v > DATA_VERSION; } catch { return false; } },
     freeze: () => freeze(),
@@ -3141,12 +3278,12 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   };
   addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); }); // app sent to the background (phone): no waiting
 
-  const parse = json => { try { const d = JSON.parse(json); return d && Array.isArray(d.tasks) ? d : null; } catch { return null; } };
-  const isEmpty = json => { const d = parse(json); return !d || !d.tasks.length; };
+  const isEmpty = json => !data.count(json)?.tasks;
   function summary(json, rev) {
-    const d = parse(json), n = d.tasks.length, open = d.tasks.filter(t => t.state !== 'done').length;
+    const { tasks:n, open, spaces } = data.count(json) || { tasks:0, open:0, spaces:1 };
+    const where = spaces > 1 ? ` dans ${spaces} espaces` : '';
     const when = rev ? ' · modifiées le ' + new Date(rev).toLocaleString('fr-FR', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' }) : '';
-    return `${n} tâche${n > 1 ? 's' : ''}, dont ${open} à venir${when}`;
+    return `${n} tâche${n > 1 ? 's' : ''}${where}, dont ${open} à venir${when}`;
   }
   function ask(local, remote) {
     document.getElementById('sc-local').textContent = summary(local);
