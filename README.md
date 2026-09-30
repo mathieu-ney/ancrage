@@ -29,10 +29,10 @@ Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sa
 
 - **Menu ⋯** (accès rapide) : le compte (adresse et état de la synchronisation ; un clic ouvre Paramètres → Compte, ou la connexion Google sans compte), mode sombre, Aide (sur téléphone), « Gérer les tags » (la page de l'espace affiché dans les paramètres, ouverte sur ses tags), Paramètres.
 - **Paramètres** (`P`, ou menu ⋯) : une fenêtre en deux colonnes, les rubriques à gauche, la rubrique choisie à droite ; la dernière rubrique ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques en plein écran, puis la rubrique touchée (‹ pour revenir).
-  - *Général* : thème clair ou sombre (propre au navigateur ; le bouton rond en bas à droite reste sur ordinateur), rappel des raccourcis.
-  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
-  - *Données* : export, import (le fichier choisi, puis le mode), génération d'exemples.
   - *Compte* : connexion / déconnexion, état de l'enregistrement, suppression du compte (confirmée dans la rubrique).
+  - *Données* : export, import (le fichier choisi, puis le mode), génération d'exemples.
+  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
+- **Aide** (bouton ? à côté de ⋯ sur ordinateur, menu ⋯ sur téléphone) : présentée comme les paramètres, les rubriques à gauche (Souris et tactile, Clavier, Règles, Espaces, Compte), la rubrique choisie à droite ; la dernière ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques, puis la rubrique touchée.
 
 ## Espaces de travail
 
@@ -103,6 +103,6 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 - Glisser-déposer, raccourcis clavier, mode sombre
 - Export et import JSON, d'un espace ou de tous
 - Compte Google facultatif : mêmes espaces et tâches sur tous les appareils
-- Aide → « Générer des exemples » : deux semaines de tâches fictives ajoutées aux siennes, qu'une bannière permet de garder ou d'effacer
+- Paramètres → Données → « Générer des exemples » : deux semaines de tâches fictives ajoutées aux siennes, qu'une bannière permet de garder ou d'effacer
 
 Claudé par Mathieu Ney.

@@ -516,11 +516,17 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .ex-pill .sg-nm{min-width:0}
 .ex-pill .sg-cur{margin-left:-2px}
 @media (max-width:599.98px){ .ex-two{grid-template-columns:1fr} }
-/* help dialog: the footer's help, readable on every screen */
-#help{max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain} /* taller than the window: its content scrolls, the title and close button stay */
-#help .ed-head{position:sticky;top:0;z-index:1;margin:-20px -20px -8px;padding:20px 20px 8px;background:var(--surface)}
-.help-note{margin:-6px 0 0;font-size:12.5px;color:var(--muted)}
-.help-sec h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--ink-2)}
+/* help dialog: laid out like the settings (.sg); its lists in rows, a line between each */
+.hp-store{margin:auto 0 0;padding:12px 10px 4px;font-size:12px;color:var(--muted)}
+.hp-pane .help-list{gap:0}
+.hp-pane .help-list > *{padding:9px 0;border-bottom:1px solid var(--line);align-self:stretch}
+.hp-pane .help-list > :nth-last-child(-n+2){border-bottom:0}
+.hp-pane .help-list dt{display:flex;align-items:center;padding-right:20px}
+@media (max-width:599.98px){ /* phone: the term above its explanation */
+  .hp-pane .help-list{grid-template-columns:minmax(0,1fr)}
+  .hp-pane .help-list dt{padding-bottom:0;border-bottom:0;white-space:normal}
+  .hp-pane .help-list dd{padding-top:3px}
+}
 .help-list{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}
 .help-list dt{color:var(--ink);font-weight:500;white-space:nowrap}
 .help-list dd{margin:0;color:var(--ink-2)}
@@ -620,7 +626,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .wm-new input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
 .wm-new input:focus{outline:none;border-color:var(--ink)}
 /* Settings (P): the sections on the left, the one chosen on the right; the title and the sections stay put while it scrolls */
-#settings{width:min(780px,calc(100vw - 32px));height:min(580px,calc(100dvh - 48px));max-height:none;overflow:hidden}
+#settings,#help{width:min(780px,calc(100vw - 32px));height:min(580px,calc(100dvh - 48px));max-height:none;overflow:hidden}
 .sg{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%}
 .sg-head{margin:0;padding:14px 14px 14px 20px;border-bottom:1px solid var(--line)}
 .sg-head h2{flex:1;min-width:0;margin:0;font-family:var(--f-display);font-size:20px;font-weight:700;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -634,7 +640,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .sg-nav [aria-selected="true"]::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--ink)}
 .sg-nav button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 /* the spaces in the list of sections: their colour, the one shown marked with an eye */
-.sg-nav-ws{display:flex;flex-direction:column;gap:2px;margin:6px 0;padding:6px 0;border-block:1px solid var(--line)}
+.sg-nav-ws{display:flex;flex-direction:column;gap:2px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 .sg-grp{padding:4px 10px 2px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--muted)}
 .sg-nav .sw{flex:none;width:10px;height:10px;margin-inline:3px;border-radius:50%;background:var(--solid)}
 .sg-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -652,8 +658,19 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .sp-name{display:flex;gap:8px;align-items:center}
 .sp-name input{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px;font-weight:600}
 .sp-name input:focus{outline:none;border-color:var(--ink)}
-.sp-we{justify-self:start;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);cursor:pointer}
-.sp-we input{margin:0;accent-color:var(--ink)}
+/* weekend: a row with its explanation and a switch */
+.sp-we{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.sp-we:hover{border-color:var(--line-2)}
+.sp-we-ic{flex:none;color:var(--ink-2)}
+.sp-we-txt{flex:1;min-width:0;display:grid;gap:2px}
+.sp-we-txt b{font-size:13px;font-weight:600;color:var(--ink)}
+.sp-we-txt small{font-size:12px;color:var(--muted)}
+.sw-toggle{flex:none;appearance:none;position:relative;width:36px;height:20px;margin:0;border-radius:999px;background:var(--line-2);cursor:pointer;transition:background .15s}
+.sw-toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgb(0 0 0 / .25);transition:transform .15s}
+.sw-toggle:checked{background:var(--ink)}
+.sw-toggle:checked::after{transform:translateX(16px)}
+.sw-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){ .sw-toggle,.sw-toggle::after{transition:none} }
 .sg-pane{display:grid;gap:14px;align-content:start;padding:20px 24px 24px}
 .sg-block{display:grid;gap:10px;align-content:start}
 .sg-block + .sg-block{padding-top:18px;border-top:1px solid var(--line)}
@@ -675,7 +692,6 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .sg-seg span:hover{background:var(--surface-2)}
 .sg-seg input:checked + span{background:var(--ink);color:var(--surface);font-weight:600}
 .sg-seg input:focus-visible + span{outline:2px solid var(--ink);outline-offset:2px}
-.sg-keys{font-size:12.5px}
 .sg-card{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 .sg-av{width:40px;height:40px;font-size:16px;background:var(--surface)}
 .sg-card-txt{flex:1;min-width:0;display:grid}
@@ -689,7 +705,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .sg-danger .tm-confirm{padding:10px 0 2px}
 /* phone: the list of sections on the whole screen, a tap opens one (‹ goes back) */
 @media (max-width:599.98px){
-  #settings{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+  #settings,#help{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
   .sg-head{padding:10px 10px 10px 16px}
   .sg[data-level="pane"] .sg-head{padding-left:6px}
   .sg[data-level="pane"] .sg-back{display:grid}
@@ -994,39 +1010,14 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     </div>
     <div class="sg-body">
       <div class="sg-nav" id="sg-nav" role="tablist" aria-orientation="vertical" aria-label="Rubriques">
-        <button type="button" role="tab" id="sg-t-general" data-sec="general" aria-controls="sg-general" aria-selected="false" tabindex="-1">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor"/></svg><span>Général</span></button>
-        <div class="sg-nav-ws" id="sg-nav-ws" role="presentation"></div> <!-- "Espaces": one entry per space (renderSgNav), then "Nouvel espace" -->
-        <button type="button" role="tab" id="sg-t-data" data-sec="data" aria-controls="sg-data" aria-selected="false" tabindex="-1">
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v9M2.5 9l2.5 2.5L7.5 9M11 13.5v-9M8.5 7L11 4.5 13.5 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Données</span></button>
         <button type="button" role="tab" id="sg-t-account" data-sec="account" aria-controls="sg-account" aria-selected="false" tabindex="-1">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.5c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Compte</span></button>
+        <button type="button" role="tab" id="sg-t-data" data-sec="data" aria-controls="sg-data" aria-selected="false" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5v9M2.5 9l2.5 2.5L7.5 9M11 13.5v-9M8.5 7L11 4.5 13.5 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Données</span></button>
+        <div class="sg-nav-ws" id="sg-nav-ws" role="presentation"></div> <!-- "Espaces": one entry per space (renderSgNav), then "Nouvel espace" -->
       </div>
 
       <div class="sg-panes">
-        <section class="sg-pane" role="tabpanel" id="sg-general" aria-labelledby="sg-t-general" hidden>
-          <div class="sg-block">
-            <h3>Thème</h3>
-            <div class="sg-seg" role="radiogroup" aria-label="Thème">
-              <label><input type="radio" name="sg-theme" value="light"><span><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Clair</span></label>
-              <label><input type="radio" name="sg-theme" value="dark"><span><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Sombre</span></label>
-            </div>
-            <p class="sg-note">Propre à ce navigateur.</p>
-          </div>
-          <div class="sg-block">
-            <h3>Raccourcis clavier</h3>
-            <dl class="help-list sg-keys">
-              <dt><span class="kbd">A</span></dt><dd>nouvelle tâche</dd>
-              <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
-              <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
-              <dt><span class="kbd">F</span></dt><dd>focus</dd>
-              <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
-              <dt><span class="kbd">P</span></dt><dd>paramètres</dd>
-            </dl>
-            <div><button class="ghost" type="button" id="sg-help">Toute l’aide</button></div>
-          </div>
-        </section>
-
         <!-- one space (any of them, not only the one shown): its settings, its tags, its deletion; drawn by renderWsPage / renderTagMgr -->
         <section class="sg-pane hue" role="tabpanel" id="sg-space" hidden> <!-- hue: the space's colour (--h, renderWsPage) -->
           <div class="sp-head" id="sp-head"></div>
@@ -1117,77 +1108,128 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   </div>
 </dialog>
 
-<dialog id="help" aria-labelledby="help-heading">
-  <div class="ed">
-    <div class="ed-head">
-      <h2 id="help-heading">Aide</h2>
+<!-- Help (? next to ⋯, or ⋯ → Aide on a phone): laid out like the settings, the sections on the left, the one chosen on the right.
+     On a phone: the list of sections, then the one tapped -->
+<dialog id="help" class="sg-dlg" aria-labelledby="hp-heading">
+  <div class="sg" id="hp" data-level="nav">
+    <div class="ed-head sg-head">
+      <button class="icon-btn sg-back" type="button" id="hp-back" aria-label="Retour à l’aide" title="Retour">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2 id="hp-heading">Aide</h2>
       <button class="icon-btn" type="button" id="help-close" aria-label="Fermer" title="Fermer (Échap)">
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <p class="help-note" id="help-store">Enregistré dans ce navigateur.</p>
-    <section class="help-sec">
-      <h3>Souris et tactile</h3>
-      <dl class="help-list">
-        <dt><svg class="help-ic" viewBox="0 0 20 20" width="18" height="18" role="img" aria-label="Coche"><circle cx="10" cy="10" r="7.8" fill="currentColor"/><path d="M6.4 10.3l2.4 2.4 4.8-5" fill="none" style="stroke:var(--surface)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></dt><dd>terminer</dd>
-        <dt>Clic sur la tâche</dt><dd>détail</dd>
-        <dt>▶</dt><dd>en cours</dd>
-        <dt><svg class="inl-ic" width="12" height="12" viewBox="0 0 12 12" role="img" aria-label="Flèche retour"><path d="M4.3 2.6L2 4.9l2.3 2.3M2.3 4.9h4.6a2.6 2.6 0 0 1 0 5.2H5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></dt><dd>à faire</dd>
-        <dt>⏸</dt><dd>en attente</dd>
-        <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
-        <dt>Glisser une tâche</dt><dd>changer de jour</dd>
-      </dl>
-    </section>
-    <section class="help-sec">
-      <h3>Clavier</h3>
-      <dl class="help-list">
-        <dt><span class="kbd">A</span></dt><dd>nouvelle tâche</dd>
-        <dt><span class="kbd">←</span><span class="kbd">→</span></dt><dd>jours (colonnes depuis une tâche)</dd>
-        <dt><span class="kbd">↑</span><span class="kbd">↓</span></dt><dd>tâches du jour</dd>
-        <dt><span class="kbd">Entrée</span></dt><dd>cocher</dd>
-        <dt><span class="kbd">Espace</span></dt><dd>détail</dd>
-        <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
-        <dt><span class="kbd">F</span></dt><dd>focus</dd>
-        <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
-        <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
-        <dt><span class="kbd">1</span>…<span class="kbd">9</span></dt><dd>ouvrir l’espace 1 à 9</dd>
-        <dt><span class="kbd">P</span></dt><dd>paramètres</dd>
-      </dl>
-    </section>
-    <section class="help-sec">
-      <h3>Règles</h3>
-      <dl class="help-list">
-        <dt>En cours, en attente</dt><dd>toujours sur aujourd’hui</dd>
-        <dt>À faire en retard</dt><dd>reportées sur aujourd’hui</dd>
-        <dt>Jours passés</dt><dd>tâches terminées uniquement</dd>
-        <dt>Relance</dt><dd>crée une tâche à faire</dd>
-        <dt>Deadline dépassée</dt><dd>pastille rouge, tant que la tâche n’est pas terminée</dd>
-        <dt>Tâche récurrente</dt><dd>la suivante apparaît une fois celle-ci terminée ; deadline fixée à son jour prévu</dd>
-        <dt>Tags anciens</dt><dd>plus utilisés aujourd’hui ni après</dd>
-        <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
-      </dl>
-    </section>
-    <section class="help-sec">
-      <h3>Espaces</h3>
-      <dl class="help-list">
-        <dt>Un espace</dt><dd>ses propres tâches, tags et répétitions ; la recherche, les filtres et les exemples restent dans l’espace affiché</dd>
-        <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tags, suppression</dd>
-        <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
-        <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
-        <dt>Exporter, importer</dt><dd>Paramètres → Données : exporter un espace au choix ou tous ; importer dans l’espace affiché ou dans tous</dd>
-      </dl>
-    </section>
-    <section class="help-sec">
-      <h3>Compte</h3>
-      <dl class="help-list">
-        <dt>Sans compte</dt><dd>tâches enregistrées dans ce navigateur seulement</dd>
-        <dt>Se connecter</dt><dd>menu ⋯ ou Paramètres → Compte, avec Google : les mêmes espaces et tâches sur tous vos appareils</dd>
-        <dt>Synchronisation</dt><dd>automatique ; la dernière modification l’emporte ; hors ligne, envoyée au retour du réseau</dd>
-        <dt>Première connexion</dt><dd>compte vide : il reçoit les tâches de ce navigateur ; chacun les siennes : vous choisissez lesquelles garder</dd>
-        <dt>Se déconnecter</dt><dd>les tâches restent dans ce navigateur</dd>
-        <dt>Supprimer mon compte</dt><dd>Paramètres → Compte ; efface les tâches du compte, pas celles de ce navigateur</dd>
-      </dl>
-    </section>
+    <div class="sg-body">
+      <div class="sg-nav hp-nav" id="hp-nav" role="tablist" aria-orientation="vertical" aria-label="Rubriques de l’aide">
+        <button type="button" role="tab" id="hp-t-mouse" data-sec="mouse" aria-controls="hp-mouse" aria-selected="false" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5l8.2 5.2-3.7.8 2.1 3.9-1.6.9-2.1-3.9L4 12z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Souris et tactile</span></button>
+        <button type="button" role="tab" id="hp-t-keys" data-sec="keys" aria-controls="hp-keys" aria-selected="false" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="4" width="12.4" height="8.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 6.8h.01M7 6.8h.01M9.5 6.8h.01M12 6.8h.01M5.5 9.6h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Clavier</span></button>
+        <button type="button" role="tab" id="hp-t-rules" data-sec="rules" aria-controls="hp-rules" aria-selected="false" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M2.3 4l.9.9 1.5-1.7M2.3 8l.9.9 1.5-1.7M2.3 12l.9.9 1.5-1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Règles</span></button>
+        <button type="button" role="tab" id="hp-t-spaces" data-sec="spaces" aria-controls="hp-spaces" aria-selected="false" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Espaces</span></button>
+        <button type="button" role="tab" id="hp-t-account" data-sec="account" aria-controls="hp-account" aria-selected="false" tabindex="-1">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.5c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Compte</span></button>
+        <p class="hp-store" id="help-store">Enregistré dans ce navigateur.</p>
+      </div>
+
+      <div class="sg-panes">
+        <section class="sg-pane hp-pane" role="tabpanel" id="hp-mouse" aria-labelledby="hp-t-mouse" hidden>
+          <div class="sg-block">
+            <h3>Une tâche</h3>
+            <dl class="help-list">
+              <dt><svg class="help-ic" viewBox="0 0 20 20" width="18" height="18" role="img" aria-label="Coche"><circle cx="10" cy="10" r="7.8" fill="currentColor"/><path d="M6.4 10.3l2.4 2.4 4.8-5" fill="none" style="stroke:var(--surface)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></dt><dd>terminer</dd>
+              <dt>▶</dt><dd>en cours</dd>
+              <dt><svg class="inl-ic" width="12" height="12" viewBox="0 0 12 12" role="img" aria-label="Flèche retour"><path d="M4.3 2.6L2 4.9l2.3 2.3M2.3 4.9h4.6a2.6 2.6 0 0 1 0 5.2H5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></dt><dd>à faire</dd>
+              <dt>⏸</dt><dd>en attente</dd>
+            </dl>
+          </div>
+          <div class="sg-block">
+            <h3>Gestes</h3>
+            <dl class="help-list">
+              <dt>Clic sur la tâche</dt><dd>détail</dd>
+              <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
+              <dt>Glisser une tâche</dt><dd>changer de jour</dd>
+            </dl>
+          </div>
+        </section>
+
+        <section class="sg-pane hp-pane" role="tabpanel" id="hp-keys" aria-labelledby="hp-t-keys" hidden>
+          <div class="sg-block">
+            <h3>Tâches</h3>
+            <dl class="help-list">
+              <dt><span class="kbd">A</span></dt><dd>nouvelle tâche</dd>
+              <dt><span class="kbd">←</span><span class="kbd">→</span></dt><dd>jours (colonnes depuis une tâche)</dd>
+              <dt><span class="kbd">↑</span><span class="kbd">↓</span></dt><dd>tâches du jour</dd>
+              <dt><span class="kbd">Entrée</span></dt><dd>cocher</dd>
+              <dt><span class="kbd">Espace</span></dt><dd>détail</dd>
+            </dl>
+          </div>
+          <div class="sg-block">
+            <h3>Navigation</h3>
+            <dl class="help-list">
+              <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
+              <dt><span class="kbd">F</span></dt><dd>focus</dd>
+              <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
+              <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
+              <dt><span class="kbd">1</span>…<span class="kbd">9</span></dt><dd>ouvrir l’espace 1 à 9</dd>
+              <dt><span class="kbd">P</span></dt><dd>paramètres</dd>
+            </dl>
+          </div>
+        </section>
+
+        <section class="sg-pane hp-pane" role="tabpanel" id="hp-rules" aria-labelledby="hp-t-rules" hidden>
+          <div class="sg-block">
+            <h3>Où s’affiche une tâche</h3>
+            <dl class="help-list">
+              <dt>En cours, en attente</dt><dd>toujours sur aujourd’hui</dd>
+              <dt>À faire en retard</dt><dd>reportées sur aujourd’hui</dd>
+              <dt>Jours passés</dt><dd>tâches terminées uniquement</dd>
+              <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
+            </dl>
+          </div>
+          <div class="sg-block">
+            <h3>Suivi</h3>
+            <dl class="help-list">
+              <dt>Relance</dt><dd>crée une tâche à faire</dd>
+              <dt>Deadline dépassée</dt><dd>pastille rouge, tant que la tâche n’est pas terminée</dd>
+              <dt>Tâche récurrente</dt><dd>la suivante apparaît une fois celle-ci terminée ; deadline fixée à son jour prévu</dd>
+              <dt>Tags anciens</dt><dd>plus utilisés aujourd’hui ni après</dd>
+            </dl>
+          </div>
+        </section>
+
+        <section class="sg-pane hp-pane" role="tabpanel" id="hp-spaces" aria-labelledby="hp-t-spaces" hidden>
+          <div class="sg-block">
+            <h3>Espaces</h3>
+            <dl class="help-list">
+              <dt>Un espace</dt><dd>ses propres tâches, tags et répétitions ; la recherche, les filtres et les exemples restent dans l’espace affiché</dd>
+              <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tags, suppression</dd>
+              <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
+              <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
+              <dt>Exporter, importer</dt><dd>Paramètres → Données : exporter un espace au choix ou tous ; importer dans l’espace affiché ou dans tous</dd>
+            </dl>
+          </div>
+        </section>
+
+        <section class="sg-pane hp-pane" role="tabpanel" id="hp-account" aria-labelledby="hp-t-account" hidden>
+          <div class="sg-block">
+            <h3>Compte</h3>
+            <dl class="help-list">
+              <dt>Sans compte</dt><dd>tâches enregistrées dans ce navigateur seulement</dd>
+              <dt>Se connecter</dt><dd>menu ⋯ ou Paramètres → Compte, avec Google : les mêmes espaces et tâches sur tous vos appareils</dd>
+              <dt>Synchronisation</dt><dd>automatique ; la dernière modification l’emporte ; hors ligne, envoyée au retour du réseau</dd>
+              <dt>Première connexion</dt><dd>compte vide : il reçoit les tâches de ce navigateur ; chacun les siennes : vous choisissez lesquelles garder</dd>
+              <dt>Se déconnecter</dt><dd>les tâches restent dans ce navigateur</dd>
+              <dt>Supprimer mon compte</dt><dd>Paramètres → Compte ; efface les tâches du compte, pas celles de ce navigateur</dd>
+            </dl>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
 </dialog>
 
@@ -3040,10 +3082,46 @@ const AncrageCore = (() => {
     else if (b.dataset.act === 'theme') toggleTheme();
     else if (b.dataset.act === 'help') openHelp();
   });
-  function openHelp() { $('#help').showModal(); $('#help-close').focus(); }
-  $('#help-btn').onclick = openHelp;
-  $('#help-close').onclick = () => $('#help').close();
-  $('#help').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  /* help: like the settings, the sections on the left and the one chosen on the right (the last one comes back);
+     on a phone, the list of sections first, then the one tapped (‹ goes back) */
+  const help = $('#help'), hpBox = $('#hp'), hpNav = $('#hp-nav');
+  let hpSec = 'mouse';
+  const hpTabs = () => [...hpNav.querySelectorAll('[role="tab"]')];
+  const hpPhone = () => mqPhone.matches;
+  function hpShow(sec) {
+    hpSec = sec;
+    hpTabs().forEach(t => { const on = t.dataset.sec === sec; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+    help.querySelectorAll('.sg-pane').forEach(p => { p.hidden = p.id !== 'hp-' + sec; });
+    help.querySelector('.sg-panes').scrollTop = 0;
+  }
+  function hpLevel(level) {
+    hpBox.dataset.level = level;
+    $('#hp-heading').textContent = level === 'pane' && hpPhone() ? hpNav.querySelector('[aria-selected="true"]').textContent.trim() : 'Aide';
+  }
+  function openHelp() {
+    hpShow(hpSec); hpLevel(hpPhone() ? 'nav' : 'pane');
+    if (!help.open) help.showModal();
+    hpNav.querySelector('[aria-selected="true"]').focus();
+  }
+  $('#help-btn').onclick = () => openHelp();
+  $('#help-close').onclick = () => help.close();
+  help.addEventListener('click', e => { if (e.target === help) help.close(); });
+  hpNav.addEventListener('click', e => {
+    const t = e.target.closest('[role="tab"]'); if (!t) return;
+    hpShow(t.dataset.sec);
+    if (hpPhone()) { hpLevel('pane'); $('#hp-back').focus(); }
+  });
+  // ↑ ↓ (Début, Fin) move through the sections and show them; on a phone, Entrée opens the one focused (a click)
+  hpNav.addEventListener('keydown', e => {
+    const tabs = hpTabs(), i = tabs.indexOf(document.activeElement);
+    const to = e.key === 'ArrowDown' ? (i + 1) % tabs.length : e.key === 'ArrowUp' ? (i - 1 + tabs.length) % tabs.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault(); tabs[to].focus();
+    if (!hpPhone()) hpShow(tabs[to].dataset.sec);
+  });
+  $('#hp-back').onclick = () => { hpLevel('nav'); hpNav.querySelector('[aria-selected="true"]').focus(); };
+  mqPhone.addEventListener('change', () => { if (help.open) hpLevel(hpPhone() ? hpBox.dataset.level : 'pane'); });
 
   /* ---------- light / dark mode: light by default, the choice is remembered in this browser ---------- */
   const isDark = () => document.documentElement.dataset.theme === 'dark';
@@ -3052,7 +3130,6 @@ const AncrageCore = (() => {
     fab.setAttribute('aria-pressed', String(dark));
     fab.title = dark ? 'Passer en mode clair' : 'Passer en mode sombre';
     appMenu.querySelector('[data-act="theme"]').setAttribute('aria-checked', String(dark));
-    $(`input[name="sg-theme"][value="${dark ? 'dark' : 'light'}"]`).checked = true;
     syncTitleBar();
   }
   // title bar / status bar of the installed app: the space's colour (the bar along the top) from 2 spaces on, else the page background (--bg)
@@ -3075,7 +3152,6 @@ const AncrageCore = (() => {
     syncTheme();
   }
   $('#theme-toggle').onclick = toggleTheme;
-  document.querySelectorAll('input[name="sg-theme"]').forEach(r => r.addEventListener('change', () => { if ((r.value === 'dark') !== isDark()) toggleTheme(); }));
   syncTheme();
 
   /* ---------- weekend shown or hidden: off by default, a setting of the space; the navigation comes back to today ---------- */
@@ -3654,7 +3730,7 @@ const AncrageCore = (() => {
       <div class="sp-name"><input id="sp-name" type="text" maxlength="40" value="${nm}" aria-label="Nom de l’espace" autocomplete="off">
         <button type="button" class="tm-sw" data-act="color" aria-expanded="${wmColor}" title="Changer la couleur" aria-label="Couleur de ${nm}"><span class="sw"></span></button></div>
       ${pal}
-      <label class="sp-we" title="Le samedi et le dimanche dans les deux vues"><input type="checkbox" data-act="we"${s.we ? ' checked' : ''}>Afficher le week-end</label>`;
+      <label class="sp-we"><svg class="sp-we-ic" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="8.6" y="8.6" width="3.2" height="3.2" rx=".8" fill="currentColor"/></svg><span class="sp-we-txt"><b>Afficher le week-end</b><small>${WE_NOTE(s.we)}</small></span><input type="checkbox" role="switch" class="sw-toggle" data-act="we"${s.we ? ' checked' : ''}></label>`;
     // never the last space: no deletion for it
     const del = $('#sp-del'); del.hidden = list.length < 2;
     if (list.length > 1) {
@@ -3682,10 +3758,12 @@ const AncrageCore = (() => {
       sgNav.querySelector('[aria-selected="true"]')?.focus();
     }
   }));
+  const WE_NOTE = on => on ? 'Samedi et dimanche dans les deux vues, comme les autres jours.' : 'Masqué : les tâches du samedi et du dimanche s’affichent le lundi.';
   $('#sp-set').addEventListener('change', e => {
     const s = sgSpace(); if (!s) return;
     wmSay('');
     if (e.target.dataset.act === 'we') {
+      e.target.closest('.sp-we').querySelector('small').textContent = WE_NOTE(e.target.checked);
       if (s.id === cur) setWeekend(e.target.checked); else { s.we = e.target.checked; save(); renderTagMgr(); } // its old tags depend on it
     } else if (e.target.id === 'sp-name') {
       const v = spaceName(e.target.value), dup = spaceList().find(q => q !== s && q.name.toLowerCase() === v.toLowerCase());
@@ -3712,13 +3790,13 @@ const AncrageCore = (() => {
   });
 
   /* ---------- settings (P, ⋯ → Paramètres): the sections on the left, the one chosen on the right ----------
-     Sections: general, one per space ('ws:' + its id), new (a new space), data, account. The last one chosen comes back at the
+     Sections: account, data, one per space ('ws:' + its id), new (a new space), data, account. The last one chosen comes back at the
      next opening. On a phone: the list of sections first, then the one tapped (a link — "Gérer les tags", "Gérer les espaces",
      the account in ⋯ — opens its section directly) */
   const sg = $('#settings'), sgBox = $('#sg'), sgNav = $('#sg-nav');
-  const SG_NAMES = { general:'Général', new:'Nouvel espace', data:'Données', account:'Compte' };
+  const SG_NAMES = { new:'Nouvel espace', data:'Données', account:'Compte' };
   const EYE = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
-  let sgSec = 'general';
+  let sgSec = 'account';
   const sgTabs = () => [...sgNav.querySelectorAll('[role="tab"]')];
   const sgPane = sec => sec.startsWith('ws:') ? 'sg-space' : 'sg-' + sec;
   const sgTitle = () => sgSid ? sgSpace()?.name || '' : SG_NAMES[sgSec];
@@ -3749,7 +3827,7 @@ const AncrageCore = (() => {
     sgSec = sec; sgSid = sec.startsWith('ws:') ? sec.slice(3) : null;
     sg.querySelectorAll('.sg-pane').forEach(p => { p.hidden = p.id !== sgPane(sec); });
     renderSettings();
-    $('.sg-panes').scrollTop = 0;
+    sg.querySelector('.sg-panes').scrollTop = 0;
   }
   const sgPhone = () => mqPhone.matches;
   function setLevel(level) {
@@ -3793,7 +3871,6 @@ const AncrageCore = (() => {
   sg.addEventListener('close', () => { resetTagMgr(); resetWsMgr(); adHide(); });
   // the phone's layout coming or going while open (a rotation): the heading follows
   mqPhone.addEventListener('change', () => { if (sg.open) setLevel(sgPhone() ? sgBox.dataset.level : 'pane'); });
-  $('#sg-help').onclick = openHelp;
   // Compte: deleting the account asks inside the section first (the account script does the deleting, on "Supprimer mon compte")
   function adHide() { $('#ad-confirm').hidden = true; $('#ad-open').hidden = false; }
   $('#ad-open').onclick = () => { $('#ad-confirm').hidden = false; $('#ad-open').hidden = true; $('#ad-cancel').focus(); };
