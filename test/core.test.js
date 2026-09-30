@@ -171,6 +171,9 @@ test('couleurs des tags', () => {
 let n = 0;
 const env = { now:at(TUE, 9), uid:() => 'new' + ++n, oldSamples:() => ({ titles:['Point hebdo équipe', 'Chiffrer le lot 2'], tags:['int', 'av'] }) };
 const copy = o => JSON.parse(JSON.stringify(o));
+// données complètes (à jour) autour des données d'un seul espace, le premier
+const wrap = (s, we = false) => ({ v:C.DATA_VERSION, spaces:[{ id:C.MAIN, name:'Principal', hue:255, we, created:0 }], data:{ [C.MAIN]:s }, gone:{} });
+const main = d => d.data[C.MAIN];
 
 test('migration : une copie sans version reçoit toutes les étapes', () => {
   const d = {
@@ -185,13 +188,15 @@ test('migration : une copie sans version reçoit toutes les étapes', () => {
   };
   assert.equal(C.migrate(d, env), 'ok');
   assert.equal(d.v, C.DATA_VERSION);
-  assert.deepEqual(d.tasks.map(t => t.id), ['c', 'd']);
-  assert.deepEqual(d.projects.map(p => p.id), ['int', 'perso']);
-  assert.equal(d.sample, undefined);
-  assert.equal(d.sampleNext, undefined);
-  assert.equal(d.series.length, 0);                // étape 1 : la liste des séries existe
-  assert.equal(d.tasks[1].due, FRI);               // étape 2 : l'occurrence a sa deadline
-  assert.equal(d.tasks[0].doingAt, env.now);       // étape 4 : le compteur « en cours » démarre
+  const s = main(d);
+  assert.deepEqual(s.tasks.map(t => t.id), ['c', 'd']);
+  assert.deepEqual(s.projects.map(p => p.id), ['int', 'perso']);
+  assert.equal(s.sample, undefined);
+  assert.equal(s.sampleNext, undefined);
+  assert.equal(s.series.length, 0);                // étape 1 : la liste des séries existe
+  assert.equal(s.tasks[1].due, FRI);               // étape 2 : l'occurrence a sa deadline
+  assert.equal(s.tasks[0].doingAt, env.now);       // étape 4 : le compteur « en cours » démarre
+  assert.deepEqual(copy(s.gone), {});              // étape 5 : les suppressions sont retenues
 });
 
 test('migration : une copie à jour ne change pas, et migrer deux fois revient au même', () => {
@@ -206,17 +211,17 @@ test('migration : seules les étapes manquantes sont appliquées', () => {
   // enregistrée en version 3 : l'étape 4 s'applique
   const v3 = { v:3, projects:[], series:[], tasks:[{ id:'t', title:'T', state:'doing', date:TUE }] };
   C.migrate(v3, env);
-  assert.equal(v3.tasks[0].doingAt, env.now);
+  assert.equal(main(v3).tasks[0].doingAt, env.now);
   // enregistrée en version 4 : rien n'est rejoué
   const v4 = { v:4, projects:[], series:[], tasks:[{ id:'t', title:'T', state:'doing', date:TUE }] };
   C.migrate(v4, env);
-  assert.equal(v4.tasks[0].doingAt, undefined);
+  assert.equal(main(v4).tasks[0].doingAt, undefined);
   // les exemples récents (marqués « ex ») ne sont jamais pris pour les anciens
   const ex = { projects:[{ id:'int', name:'Interne', hue:75 }], series:[], sample:true,
     tasks:[{ id:'a', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE, ex:true }] };
   C.migrate(ex, env);
-  assert.equal(ex.tasks.length, 1);
-  assert.equal(ex.sample, true);
+  assert.equal(main(ex).tasks.length, 1);
+  assert.equal(main(ex).sample, true);
 });
 
 test('migration : une copie d’une version plus récente reste intacte', () => {
@@ -231,16 +236,17 @@ test('migration : ce qui n’est pas une copie d’Ancrage est refusé', () => {
   assert.equal(C.migrate({ tasks:[] }, env), 'bad');
   assert.equal(C.migrate({ tasks:{}, projects:[] }, env), 'bad');
   assert.equal(C.migrate('texte', env), 'bad');
+  assert.equal(C.migrate({ v:C.DATA_VERSION, tasks:[], projects:[] }, env), 'bad'); // à jour, mais sans espaces
 });
 
 test('à chaque chargement : identifiants invalides remplacés, liens suivis', () => {
   const evil = 'x" onmouseover="alert(1)';
-  const d = { v:C.DATA_VERSION, projects:[{ id:evil, name:'Piège', hue:'1;color:red' }],
+  const d = wrap({ projects:[{ id:evil, name:'Piège', hue:'1;color:red' }],
     series:[{ id:evil, every:1, unit:'week', start:TUE, last:TUE, tpl:{ title:'T', projectId:evil } }],
     tasks:[{ id:evil, title:'T', projectId:evil, state:'todo', date:TUE, seriesId:evil, occ:TUE },
-           { id:'ok-1', title:'U', projectId:'disparu"', state:'todo', date:TUE, seriesId:'inconnu"', occ:TUE }] };
+           { id:'ok-1', title:'U', projectId:'disparu"', state:'todo', date:TUE, seriesId:'inconnu"', occ:TUE }] });
   C.migrate(d, env);
-  const [p] = d.projects, [s] = d.series, [t, u] = d.tasks;
+  const [p] = main(d).projects, [s] = main(d).series, [t, u] = main(d).tasks;
   assert.ok([p.id, s.id, t.id].every(id => C.safeId(id) === id));
   assert.equal(p.hue, 0);
   assert.equal(t.projectId, p.id);
@@ -252,14 +258,14 @@ test('à chaque chargement : identifiants invalides remplacés, liens suivis', (
 });
 
 test('à chaque chargement : bandeau d’exemples retiré quand il n’en reste plus', () => {
-  const d = { v:C.DATA_VERSION, sample:true, projects:[], series:[], tasks:[{ id:'t', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE }] };
+  const d = wrap({ sample:true, projects:[], series:[], tasks:[{ id:'t', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE }] });
   C.migrate(d, env);
-  assert.equal(d.sample, undefined);
-  assert.equal(d.tasks.length, 1); // une copie à jour : ses tâches ne sont pas prises pour d'anciens exemples
+  assert.equal(main(d).sample, undefined);
+  assert.equal(main(d).tasks.length, 1); // une copie à jour : ses tâches ne sont pas prises pour d'anciens exemples
 });
 
 /* ---------- tâches récurrentes dans les données, et rangement avant chaque enregistrement ---------- */
-const data = () => ({ v:C.DATA_VERSION, projects:[{ id:'p', name:'Perso', hue:255 }], series:[],
+const data = () => ({ projects:[{ id:'p', name:'Perso', hue:255 }], series:[],
   tasks:[{ id:'t1', title:'Revue hebdo', projectId:'p', note:'Ordre du jour', state:'todo', date:TUE }] });
 let k = 0; const newId = () => 'id' + ++k;
 
@@ -330,7 +336,7 @@ function device(d) { const dev = { d:copy(d) }; dev.base = C.snapshot(dev.d); re
 const saveOn = (dev, now) => { C.stamp(dev.d, dev.base, now); dev.base = C.snapshot(dev.d); };
 const receive = (dev, other, now) => { dev.d = C.merge(dev.d, copy(other.d), now); dev.base = C.snapshot(dev.d); };
 const titles = d => d.tasks.map(t => t.title + ':' + t.state).sort().join(' · ');
-const account = () => ({ v:C.DATA_VERSION, gone:{}, series:[], projects:[{ id:'p', name:'Perso', hue:255 }],
+const account = () => ({ gone:{}, series:[], projects:[{ id:'p', name:'Perso', hue:255 }],
   tasks:['A', 'B', 'C', 'D'].map((x, i) => ({ id:'t' + x, title:x, projectId:'p', state:'todo', date:TUE, created:i })) });
 
 test('fusion : téléphone hors ligne et ordinateur, les deux changements survivent', () => {
@@ -438,4 +444,217 @@ test('fusion : deux appareils s’accordent en un aller-retour, sans se renvoyer
   // une trace de suppression expirée d'un côté seulement ne relance pas d'envoi
   const stale = copy(ma); stale.gone['t:vieux'] = T0 - 61 * 864e5;
   assert.equal(C.digest(C.merge(ma, stale, T0 + 3 * H)), C.digest(stale));
+});
+
+/* ---------- espaces de travail : chacun ses tags, ses tâches et ses règles ---------- */
+const flat = () => ({ v:5, gone:{}, series:[], projects:[{ id:'p', name:'Perso', hue:255 }],
+  tasks:[{ id:'t1', title:'Revue', projectId:'p', state:'todo', date:TUE }], sample:true });
+// un appareil avec toutes ses données, et ce qu'il avait au dernier enregistrement (comme save() dans l'appli)
+function deviceAll(r) { const dev = { d:copy(r) }; dev.base = C.snapshotAll(dev.d); return dev; }
+const saveAll = (dev, now) => { C.stampAll(dev.d, dev.base, now); dev.base = C.snapshotAll(dev.d); };
+const names = r => r.spaces.map(s => s.name).join(' · ');
+const addSpace = (r, id, name, created) => { r.spaces.push({ id, name, hue:28, we:true, created }); r.data[id] = C.blank(); return r.data[id]; };
+const twoSpaces = () => { const r = wrap(account()); addSpace(r, 'perso', 'Perso', T0 - H); return r; };
+
+test('espaces : les données d’avant deviennent le premier espace, le même sur deux appareils', () => {
+  const a = flat(), b = flat();
+  assert.equal(C.migrate(a, { ...env, showWe:true }), 'ok');
+  C.migrate(b, env);
+  assert.deepEqual(copy(a.spaces.map(s => [s.id, s.name, s.we])), [[C.MAIN, 'Principal', true]]); // le week-end de ce navigateur
+  assert.deepEqual(Object.keys(a).sort(), ['data', 'gone', 'spaces', 'v']);
+  assert.equal(main(a).tasks[0].title, 'Revue');
+  assert.equal(main(a).sample, undefined);  // plus aucune tâche d'exemple : bandeau retiré
+  assert.equal(names(C.mergeAll(a, b, T0)), 'Principal'); // pas deux « Principal »
+});
+
+test('espaces : à chaque chargement, espaces remis en ordre', () => {
+  const r = { v:C.DATA_VERSION, gone:{},
+    spaces:[{ id:C.MAIN, name:'  Travail ', hue:'40', created:0 }, { id:'x"y', name:'', hue:28, created:1 }, { id:C.MAIN, name:'Doublon' }, { id:'vide', name:'Vide', created:2 }, null],
+    data:{ [C.MAIN]:{ projects:[], tasks:[{ id:'t', title:'T', state:'todo', date:TUE }] }, 'x"y':{ projects:[], tasks:[] }, orphelin:{ projects:[], tasks:[] } } };
+  assert.equal(C.migrate(r, env), 'ok');
+  assert.deepEqual(r.spaces.map(s => s.name), ['Travail', 'Sans nom', 'Vide']);
+  const [w, x, v] = r.spaces;
+  assert.equal(w.hue, 40); assert.equal(w.we, false);
+  assert.equal(C.safeId(x.id), x.id);                     // identifiant invalide remplacé, ses données suivent
+  assert.ok(Array.isArray(r.data[x.id].tasks));
+  assert.deepEqual(copy(r.data[v.id]), { projects:[], tasks:[], series:[], gone:{} }); // données manquantes : espace vide
+  assert.deepEqual(Object.keys(r.data).sort(), [C.MAIN, v.id, x.id].sort());          // données sans espace : retirées
+  assert.deepEqual(copy(main(r).gone), {}); assert.deepEqual(copy(main(r).series), []);
+  // plus aucun espace : un premier espace est recréé
+  const none = { v:C.DATA_VERSION, spaces:[], data:{}, gone:{} };
+  C.migrate(none, env);
+  assert.equal(names(none), 'Principal');
+});
+
+test('espaces : les mêmes identifiants dans deux espaces ne se mélangent pas', () => {
+  const a = deviceAll(twoSpaces());
+  a.d.data.perso.projects.push({ id:'p', name:'Maison', hue:155 });
+  a.d.data.perso.tasks.push({ id:'tA', title:'Courses', projectId:'p', state:'todo', date:TUE });
+  saveAll(a, T0);
+  const b = deviceAll(a.d);
+  b.d.data[C.MAIN].tasks.find(t => t.id === 'tA').state = 'done'; saveAll(b, T0 + H);
+  const m = C.mergeAll(a.d, b.d, T0 + 2 * H);
+  assert.equal(m.data.perso.tasks[0].title, 'Courses');
+  assert.equal(m.data.perso.tasks[0].state, 'todo');
+  assert.equal(m.data.perso.projects[0].name, 'Maison');
+  assert.equal(m.data[C.MAIN].projects[0].name, 'Perso');
+  assert.equal(m.data[C.MAIN].tasks.find(t => t.id === 'tA').state, 'done');
+});
+
+test('espaces : un espace créé sur un appareil arrive sur l’autre, dans le même ordre', () => {
+  const a = deviceAll(wrap(account())), b = deviceAll(wrap(account()));
+  addSpace(a.d, 'perso', 'Perso', T0 + H).tasks.push({ id:'x', title:'Jardin', state:'todo', date:TUE }); saveAll(a, T0 + H);
+  addSpace(b.d, 'asso', 'Asso', T0 + 2 * H); saveAll(b, T0 + 2 * H);
+  const ab = C.mergeAll(a.d, b.d, T0 + 3 * H), ba = C.mergeAll(b.d, a.d, T0 + 3 * H);
+  assert.equal(names(ab), 'Principal · Perso · Asso');
+  assert.equal(C.digestAll(ab), C.digestAll(ba));
+  assert.equal(ab.data.perso.tasks[0].title, 'Jardin');
+  assert.equal(ab.spaces[1].mt, T0 + H); // daté à sa création
+});
+
+test('espaces : renommé des deux côtés, le plus récent l’emporte', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  a.d.spaces[1].name = 'Maison'; saveAll(a, T0 + 2 * H);
+  b.d.spaces[1].name = 'Vie perso'; b.d.spaces[1].we = false; saveAll(b, T0 + H);
+  const m = C.mergeAll(b.d, a.d, T0 + 3 * H);
+  assert.equal(m.spaces[1].name, 'Maison');
+  assert.equal(m.spaces[1].we, true); // l'espace se fusionne en entier, comme une tâche
+  assert.equal(m.spaces[0].mt, undefined); // rien changé au premier : pas daté
+});
+
+test('espaces : une suppression se propage, sauf si l’espace a changé après ailleurs', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  a.d.spaces.pop(); delete a.d.data.perso; saveAll(a, T0 + H);
+  assert.equal(a.d.gone['w:perso'], T0 + H);
+  assert.equal(names(C.mergeAll(a.d, b.d, T0 + 2 * H)), 'Principal');        // b n'y a pas touché : supprimé
+  b.d.data.perso.tasks.push({ id:'n', title:'Nouvelle', state:'todo', date:TUE }); saveAll(b, T0 + 2 * H); // ajoutée après
+  const m = C.mergeAll(a.d, b.d, T0 + 3 * H);
+  assert.equal(names(m), 'Principal · Perso');                                // revenu, avec son contenu
+  assert.equal(m.data.perso.tasks[0].title, 'Nouvelle');
+  assert.equal(m.gone['w:perso'], undefined);
+  // une tâche ajoutée avant la suppression ne le fait pas revenir
+  const c = deviceAll(twoSpaces());
+  c.d.data.perso.tasks.push({ id:'v', title:'Vieille', state:'todo', date:TUE }); saveAll(c, T0);
+  assert.equal(names(C.mergeAll(c.d, a.d, T0 + 3 * H)), 'Principal');
+});
+
+test('espaces : chaque appareil supprime un espace différent, il en reste un', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  a.d.spaces.shift(); delete a.d.data[C.MAIN]; saveAll(a, T0 + H);
+  b.d.spaces.pop(); delete b.d.data.perso; saveAll(b, T0 + H);
+  const m = C.mergeAll(a.d, b.d, T0 + 2 * H);
+  assert.equal(m.spaces.length, 1);
+  assert.ok(C.isData(m.data[m.spaces[0].id]));
+});
+
+test('espaces : « seulement celles de ce navigateur » supprime aussi les espaces du seul compte', () => {
+  const mine = deviceAll(wrap(account())), acc = twoSpaces();
+  acc.data.perso.tasks.push({ id:'x', title:'Du compte', state:'todo', date:TUE, mt:T0 - H });
+  acc.spaces[1].mt = T0 - 2 * H;
+  C.dropOthersAll(mine.d, acc, T0);
+  assert.equal(names(C.mergeAll(mine.d, acc, T0)), 'Principal');
+});
+
+test('espaces : deux appareils s’accordent en un aller-retour', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  a.d.data.perso.tasks.push({ id:'x', title:'Jardin', state:'todo', date:TUE }); saveAll(a, T0 + H);
+  b.d.spaces[0].name = 'Travail'; saveAll(b, T0 + 2 * H);
+  const mb = C.mergeAll(b.d, copy(a.d), T0 + 3 * H);
+  assert.notEqual(C.digestAll(mb), C.digestAll(a.d));   // b a le renommage en plus : il renvoie la fusion
+  const ma = C.mergeAll(a.d, copy(mb), T0 + 3 * H);
+  assert.equal(C.digestAll(ma), C.digestAll(mb));      // a n'a rien de plus : rien à renvoyer
+  assert.equal(names(ma), 'Travail · Perso');
+});
+
+test('espaces : un navigateur neuf, jamais modifié, prend la copie du compte telle quelle', () => {
+  assert.equal(C.isPristine(C.initial(false)), true);
+  // le compte a supprimé « Principal » il y a longtemps (trace expirée) : une fusion le ferait revenir, d'où le remplacement
+  const acc = twoSpaces(); acc.spaces.shift(); delete acc.data[C.MAIN];
+  assert.equal(names(C.mergeAll(C.initial(false), acc, T0)), 'Principal · Perso');
+  // la moindre trace d'usage : plus neuf
+  const used = [
+    r => { r.spaces[0].mt = T0; },                                                    // réglage changé (week-end, nom…)
+    r => { main(r).tasks.push({ id:'t', title:'T', state:'todo', date:TUE }); },
+    r => { main(r).projects.push({ id:'p', name:'P', hue:0, saved:true }); },
+    r => { main(r).gone['t:x'] = T0; },                                                // une tâche supprimée
+    r => { addSpace(r, 'perso', 'Perso', T0); },
+    r => { r.gone['w:autre'] = T0; }
+  ];
+  used.forEach(change => { const r = C.initial(false); change(r); assert.equal(C.isPristine(r), false); });
+});
+
+/* ---------- déplacer une tâche vers un autre espace ---------- */
+test('déplacer : la tâche change d’espace avec un nouvel identifiant, son tag la suit', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso;
+  to.projects.push({ id:'m', name:'PERSO', hue:155 });              // même nom, à la casse près
+  from.tasks[0].rank = 3; from.tasks[0].ex = true; from.tasks[0].note = 'Note';
+  const [t] = C.moveTask(from, to, from.tasks[0], newId);
+  assert.deepEqual(from.tasks.map(x => x.id), ['tB', 'tC', 'tD']);
+  assert.notEqual(t.id, 'tA');
+  assert.deepEqual([t.title, t.note, t.projectId, t.rank, t.ex], ['A', 'Note', 'm', undefined, undefined]);
+  assert.equal(to.projects.length, 1);                                // tag réutilisé, pas recréé
+  assert.equal(to.tasks[0], t);
+});
+
+test('déplacer : un tag absent de l’autre espace y est créé, sa couleur gardée si elle est libre', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso;
+  C.moveTask(from, to, from.tasks[0], newId);
+  assert.deepEqual(copy(to.projects).map(p => [p.name, p.hue]), [['Perso', 255]]);
+  const r2 = twoSpaces();
+  r2.data.perso.projects.push({ id:'x', name:'Maison', hue:250 });  // trop proche de 255
+  C.moveTask(main(r2), r2.data.perso, main(r2).tasks[0], newId);
+  const p = r2.data.perso.projects.find(q => q.name === 'Perso');
+  assert.ok(C.hueGap(p.hue, 250) >= C.HUE_NEAR);
+  // sans tag : reste sans tag
+  const r3 = twoSpaces(); delete main(r3).tasks[0].projectId;
+  const [u] = C.moveTask(main(r3), r3.data.perso, main(r3).tasks[0], newId);
+  assert.equal(u.projectId, null); assert.equal(r3.data.perso.projects.length, 0);
+});
+
+test('déplacer : un tag ajouté à la main reste gardé dans l’autre espace, même sans tâche', () => {
+  const c = hidden(TUE);
+  // absent à l'arrivée : la copie garde la marque
+  const r = twoSpaces(), to = r.data.perso;
+  main(r).projects[0].saved = true;
+  C.moveTask(main(r), to, main(r).tasks[0], newId);
+  assert.equal(to.projects[0].saved, true);
+  to.tasks = []; C.tidy(to, c, newId);                                // la tâche déplacée est supprimée
+  assert.deepEqual(copy(to.projects).map(p => p.name), ['Perso']);
+  // déjà là, du même nom : il prend la marque
+  const r2 = twoSpaces(), to2 = r2.data.perso;
+  main(r2).projects[0].saved = true;
+  to2.projects.push({ id:'m', name:'perso', hue:155 });
+  C.moveTask(main(r2), to2, main(r2).tasks[0], newId);
+  assert.equal(to2.projects[0].saved, true);
+  to2.tasks = []; C.tidy(to2, c, newId);
+  assert.deepEqual(copy(to2.projects).map(p => p.id), ['m']);
+  // non gardé au départ : rien ne change
+  const r3 = twoSpaces();
+  C.moveTask(main(r3), r3.data.perso, main(r3).tasks[0], newId);
+  assert.equal(r3.data.perso.projects[0].saved, undefined);
+});
+
+test('déplacer : une tâche récurrente emporte sa règle et toutes ses occurrences', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso, c = hidden(TUE);
+  C.setRepeat(from, from.tasks[1], 'w1', c, () => 'rule');
+  C.applyState(from.tasks[1], 'done', c); C.syncSeries(from, c, () => 'next');
+  const next = from.tasks.find(t => t.id === 'next');
+  const moved = C.moveTask(from, to, next, newId);
+  assert.equal(moved.length, 2);
+  assert.equal(moved[0].occ, next.occ);                               // celle demandée d'abord
+  assert.deepEqual([from.series.length, from.tasks.length], [0, 3]);
+  const [s] = to.series;
+  assert.notEqual(s.id, 'rule');
+  assert.ok(to.tasks.every(t => t.seriesId === s.id));
+  assert.equal(s.tpl.projectId, to.projects[0].id);                   // le modèle prend le tag de l'autre espace
+  assert.equal(to.projects.length, 1);                                // un seul tag créé pour toute la série
+  assert.equal(C.syncSeries(to, c, newId), false);                    // l'occurrence ouverte est bien reconnue
+});
+
+test('déplacer : sur un autre appareil, la tâche quitte aussi l’espace d’origine', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  C.moveTask(main(a.d), a.d.data.perso, main(a.d).tasks[0], newId); saveAll(a, T0 + H);
+  const m = C.mergeAll(b.d, a.d, T0 + 2 * H);
+  assert.deepEqual(copy(main(m).tasks.map(t => t.title)), ['B', 'C', 'D']);
+  assert.deepEqual(copy(m.data.perso.tasks.map(t => t.title)), ['A']);
 });

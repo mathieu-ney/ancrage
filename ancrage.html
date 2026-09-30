@@ -451,6 +451,18 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .ed-actions-end{justify-content:flex-end}
 .states.states-3{grid-template-columns:repeat(3,1fr)}
 .ed-actions .spacer{flex:1}
+.ed-actions-r{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* "Déplacer vers…" (task detail, from 2 spaces on): the other spaces, in a list opening upwards */
+.mv{position:relative}
+.mv-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
+.mv-btn[aria-expanded="true"]{border-color:var(--ink)}
+.mv-pop{top:auto;bottom:calc(100% + 6px);left:auto;right:0;width:250px}
+.mv-pop button{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.mv-pop button:hover,.mv-pop button:focus-visible{background:var(--surface-2);outline:none}
+.mv-pop button:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mv-pop .sw{flex:none;width:10px;height:10px;border-radius:50%;background:var(--solid)}
+.mv-pop .ws-mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-note{margin:0;padding:6px 10px 4px;font-size:12px;color:var(--muted)}
 .field input:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed;opacity:.75}
 .field:has(input:disabled) > span{color:var(--muted)}
 .ed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:-4px}
@@ -569,6 +581,30 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .tm-confirm span{flex:1;min-width:180px}
 .tm-confirm .ghost,.tm-confirm .danger,.tm-confirm .primary{height:30px;padding:0 12px;font-size:12.5px}
 .tm-confirm .danger{border-color:currentColor}
+/* Workspaces: the space shown next to the logo (from 2 spaces on), its colour along the top of the window, its list, its manager */
+.ws-sep{font-family:var(--f-display);font-size:22px;font-weight:500;color:var(--line-2);margin-inline:-2px}
+.ws-btn{display:inline-flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 9px;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;font-family:var(--f-display);font-weight:500;font-size:19px;letter-spacing:-.01em;color:var(--ink)}
+.ws-btn:hover,.ws-btn[aria-expanded="true"]{border-color:var(--line);background:var(--surface)}
+.ws-btn .sw,.ws-menu .sw{flex:none;width:10px;height:10px;border-radius:50%;background:var(--solid)}
+.ws-name,.ws-menu .ws-mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-name{max-width:24ch}
+.ws-btn .chev{flex:none;color:var(--ink-2)}
+.ws-bar{position:fixed;inset:0 0 auto;height:3px;z-index:30;background:var(--solid);pointer-events:none}
+.ws-menu{width:250px}
+.ws-menu .n{margin-left:auto;padding-left:8px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.ws-menu .mi-svg{flex:none;color:var(--ink-2)}
+.wm-we{display:flex;align-items:center;gap:6px;padding:0 4px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;cursor:pointer}
+.wm-we input{margin:0;accent-color:var(--ink)}
+.wm-new{display:flex;gap:8px}
+.wm-new input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
+.wm-new input:focus{outline:none;border-color:var(--ink)}
+/* below 1100 px the header has no room for both: the space's name takes the place of "Ancrage" */
+@media (max-width:1099.98px){
+  .brand{min-width:0}
+  .brand:has(.ws-btn:not([hidden])) .logo,.ws-sep{display:none}
+  .ws-name{max-width:18ch}
+}
+@media (max-width:599.98px){ .ws-btn{font-size:18px;padding:0 6px} }
 .follow-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:10;max-width:calc(100vw - 32px)}
@@ -641,6 +677,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 </style>
 </head><body>
 
+<div class="ws-bar hue" id="ws-bar" hidden></div> <!-- the space's colour along the top of the window, from 2 spaces on -->
 <div class="app">
   <header class="top">
     <div class="brand">
@@ -654,6 +691,12 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         </g>
       </svg>
       <span class="logo">Ancrage</span>
+      <!-- the space shown, from 2 spaces on: opens the list of spaces -->
+      <span class="ws-sep" aria-hidden="true" hidden>/</span>
+      <button type="button" class="ws-btn hue" id="ws-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ws-menu" hidden>
+        <span class="sw" aria-hidden="true"></span><span class="ws-name"></span>
+        <svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
     <nav class="week" aria-label="Navigation">
       <div class="week-label">
@@ -792,9 +835,17 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <dl class="info" id="ed-info" aria-label="Historique"></dl>
     <div class="ed-actions">
       <button class="danger" type="button" id="ed-delete">Supprimer</button>
-      <button class="ghost follow-btn" type="button" id="ed-follow" hidden>
-        <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Créer une relance
-      </button>
+      <span class="ed-actions-r">
+        <span class="mv" id="ed-mv" hidden> <!-- from 2 spaces on -->
+          <button class="ghost mv-btn" type="button" id="ed-move" aria-haspopup="menu" aria-expanded="false" aria-controls="ed-mv-pop">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Déplacer vers…
+          </button>
+          <div class="pp-pop mv-pop" id="ed-mv-pop" role="menu" aria-label="Déplacer vers l’espace" hidden></div>
+        </span>
+        <button class="ghost follow-btn" type="button" id="ed-follow" hidden>
+          <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Créer une relance
+        </button>
+      </span>
     </div>
   </form>
 </dialog>
@@ -806,6 +857,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V3M5 5.7l3-3 3 3M3 11v1.5c0 .6.4 1 1 1h8c.6 0 1-.4 1-1V11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Importer des tâches…</button>
   <button type="button" role="menuitem" data-act="tags">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h10M2 10h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="10" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg>Gérer les tags</button>
+  <button type="button" role="menuitem" data-act="spaces">
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Gérer les espaces</button>
   <button type="button" role="menuitem" data-act="help" class="mi-help">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>Aide</button>
   <button type="button" role="menuitem" data-act="account" hidden>
@@ -827,6 +880,11 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
     </div>
+    <fieldset class="ex-opts" id="ex-spaces" hidden> <!-- from 2 spaces on -->
+      <legend class="sr-only">Espaces à exporter</legend>
+      <label class="ex-opt"><input type="radio" name="ex-space" value="one" checked><span><b id="ex-space-name">Cet espace</b><small>L’espace affiché seulement</small></span></label>
+      <label class="ex-opt"><input type="radio" name="ex-space" value="all"><span><b>Tous les espaces</b><small id="ex-spaces-n"></small></span></label>
+    </fieldset>
     <fieldset class="ex-opts">
       <legend class="sr-only">Tâches à exporter</legend>
       <label class="ex-opt"><input type="radio" name="ex-scope" value="upcoming" checked><span><b>Tâches à venir</b><small>À faire, en cours et en attente · <span id="ex-n-upcoming">0</span></small></span></label>
@@ -872,6 +930,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
         <dt><span class="kbd">F</span></dt><dd>focus</dd>
         <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
+        <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
+        <dt><span class="kbd">1</span>…<span class="kbd">9</span></dt><dd>ouvrir l’espace 1 à 9</dd>
       </dl>
     </section>
     <section class="help-sec">
@@ -884,14 +944,24 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <dt>Deadline dépassée</dt><dd>pastille rouge, tant que la tâche n’est pas terminée</dd>
         <dt>Tâche récurrente</dt><dd>la suivante apparaît une fois celle-ci terminée ; deadline fixée à son jour prévu</dd>
         <dt>Tags anciens</dt><dd>plus utilisés aujourd’hui ni après</dd>
-        <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (menu ⋯) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
+        <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (menu ⋯, propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
+      </dl>
+    </section>
+    <section class="help-sec">
+      <h3>Espaces</h3>
+      <dl class="help-list">
+        <dt>Un espace</dt><dd>ses propres tâches, tags et répétitions ; la recherche, les filtres et les exemples restent dans l’espace affiché</dd>
+        <dt>Créer, gérer</dt><dd>menu ⋯ → Gérer les espaces : nom, couleur, week-end, suppression</dd>
+        <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
+        <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
+        <dt>Exporter, importer</dt><dd>l’espace affiché ou tous les espaces</dd>
       </dl>
     </section>
     <section class="help-sec">
       <h3>Compte</h3>
       <dl class="help-list">
         <dt>Sans compte</dt><dd>tâches enregistrées dans ce navigateur seulement</dd>
-        <dt>Se connecter</dt><dd>menu ⋯ → Se connecter avec Google : les mêmes tâches sur tous vos appareils</dd>
+        <dt>Se connecter</dt><dd>menu ⋯ → Se connecter avec Google : les mêmes espaces et tâches sur tous vos appareils</dd>
         <dt>Synchronisation</dt><dd>automatique ; la dernière modification l’emporte ; hors ligne, envoyée au retour du réseau</dd>
         <dt>Première connexion</dt><dd>compte vide : il reçoit les tâches de ce navigateur ; chacun les siennes : vous choisissez lesquelles garder</dd>
         <dt>Se déconnecter</dt><dd>les tâches restent dans ce navigateur</dd>
@@ -945,8 +1015,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <p class="tm-hint" id="im-msg" role="status" hidden></p>
     <fieldset class="ex-opts" id="im-modes" disabled>
       <legend class="sr-only">Mode d’import</legend>
-      <label class="ex-opt"><input type="radio" name="im-mode" value="add" checked><span><b>Ajouter à mes tâches</b><small id="im-add-note">Les tâches déjà présentes sont ignorées.</small></span></label>
-      <label class="ex-opt"><input type="radio" name="im-mode" value="replace"><span><b>Remplacer toutes mes tâches</b><small id="im-replace-note">Vos tâches et tags actuels sont supprimés.</small></span></label>
+      <label class="ex-opt"><input type="radio" name="im-mode" value="add" checked><span><b id="im-add-label">Ajouter à mes tâches</b><small id="im-add-note">Les tâches déjà présentes sont ignorées.</small></span></label>
+      <label class="ex-opt"><input type="radio" name="im-mode" value="replace"><span><b id="im-replace-label">Remplacer toutes mes tâches</b><small id="im-replace-note">Vos tâches et tags actuels sont supprimés.</small></span></label>
     </fieldset>
     <div class="ed-actions ed-actions-end">
       <button class="primary" type="submit" id="im-go" disabled>Importer</button>
@@ -999,6 +1069,26 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <p class="hint tm-intro">Renommez un tag en cliquant sur son nom, changez sa couleur avec la pastille, fusionnez deux tags ou supprimez-en un.</p>
     <p class="tm-hint" id="tm-hint" role="status" hidden></p>
     <ul class="tm-list" id="tm-list"></ul>
+  </div>
+</dialog>
+
+<div class="menu ws-menu" id="ws-menu" role="menu" aria-label="Espaces" hidden></div>
+
+<dialog id="wsmgr" aria-labelledby="wm-heading">
+  <div class="ed">
+    <div class="ed-head">
+      <h2 id="wm-heading">Gérer les espaces</h2>
+      <button class="icon-btn" type="button" id="wm-close" aria-label="Fermer" title="Fermer (Échap)">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <p class="hint tm-intro">Chaque espace a ses propres tâches et tags. Renommez un espace en cliquant sur son nom, changez sa couleur avec la pastille.</p>
+    <p class="tm-hint" id="wm-hint" role="status" hidden></p>
+    <ul class="tm-list" id="wm-list"></ul>
+    <form class="wm-new" id="wm-new">
+      <input id="wm-new-name" type="text" maxlength="40" placeholder="Nouvel espace" aria-label="Nom du nouvel espace" autocomplete="off">
+      <button class="primary" type="submit">Créer</button>
+    </form>
   </div>
 </dialog>
 
@@ -1210,9 +1300,17 @@ const AncrageCore = (() => {
     // 4 · a task in progress saved before its start was: the day counter starts now
     (d, env) => d.tasks.forEach(t => { if (t.state === 'doing' && !t.doingAt) t.doingAt = env.now; }),
     // 5 · copies merged item by item (see merge): deletions are remembered. Items saved before carry no date (mt): the oldest
-    d => { if (!d.gone || typeof d.gone !== 'object') d.gone = {}; }
+    d => { if (!d.gone || typeof d.gone !== 'object') d.gone = {}; },
+    // 6 · workspaces: the data so far becomes the first space (id MAIN on every device, so two devices migrating apart agree),
+    //     with the weekend setting of the browser that migrates it. From here on, steps take the whole data: { v, spaces, data, gone }
+    (d, env) => {
+      const s = { projects:d.projects, tasks:d.tasks, series:d.series, gone:d.gone };
+      if (d.sample) s.sample = true;
+      Object.keys(d).forEach(k => delete d[k]);
+      Object.assign(d, initial(!!env.showWe)); d.data[MAIN] = s;
+    }
   ];
-  const DATA_VERSION = MIGRATIONS.length;
+  const DATA_VERSION = MIGRATIONS.length, SPACES_V = 6;
 
   // Ids go into HTML attributes and CSS selectors as they are: only letters, digits, _ and - (the app's own ones always are)
   const safeId = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v.trim()) ? v.trim() : '';
@@ -1230,19 +1328,55 @@ const AncrageCore = (() => {
     d.series.forEach(r => { if (r.tpl) r.tpl.projectId = ref(pm, r.tpl.projectId); });
   }
 
+  /* ---------- workspaces: each one holds its own tags, tasks and rules, never mixed with another's ----------
+     Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
+     One space's data = { projects, tasks, series, gone, sample? }: what the rest of this script calls d. */
+  const MAIN = 'main';
+  const blank = () => ({ projects:[], tasks:[], series:[], gone:{} });
+  const isData = x => !!x && typeof x === 'object' && Array.isArray(x.tasks) && Array.isArray(x.projects);
+  const initial = we => ({ v:DATA_VERSION, spaces:[{ id:MAIN, name:'Principal', hue:HUES[0], we, created:0 }], data:{ [MAIN]:blank() }, gone:{} });
+  // no space left (each device deleted a different one): a new first space
+  function ensureSpace(r) {
+    if (r.spaces.length) return;
+    const f = initial(false); r.spaces = f.spaces; r.data = { [MAIN]:r.data[MAIN] || blank() }; delete r.gone['w:' + MAIN];
+  }
+  // spaces as they should be: one per id, a safe id (else a new one, its data following), a name, a colour; their data present
+  // (else empty); data of no space dropped
+  function fixSpaces(r, uid) {
+    const data = r.data && typeof r.data === 'object' ? r.data : {}, seen = new Set();
+    r.data = {};
+    r.spaces = r.spaces.filter(s => s && typeof s === 'object' && !seen.has(s.id) && seen.add(s.id)).map(s => {
+      const from = s.id;
+      if (safeId(from) !== from || from === '__proto__') s.id = uid();
+      s.name = typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 40) : 'Sans nom';
+      s.hue = Number.isFinite(s.hue) ? s.hue : Number(s.hue) || 0;
+      s.we = !!s.we;
+      if (!Number.isFinite(s.created)) s.created = 0;
+      r.data[s.id] = isData(data[from]) ? data[from] : blank();
+      return s;
+    });
+    if (!r.gone || typeof r.gone !== 'object') r.gone = {};
+    ensureSpace(r);
+  }
+
   // d: parsed saved data, brought to the current version in place.
-  // env: { now (ms), uid(), oldSamples() → { titles, tags } of the examples of step 3 }.
+  // env: { now (ms), uid(), oldSamples() → { titles, tags } of the examples of step 3, showWe (this browser's weekend setting, step 6) }.
   // Returns 'ok', 'newer' (saved by a newer Ancrage: untouched) or 'bad' (not Ancrage data).
   function migrate(d, env) {
-    if (!d || typeof d !== 'object' || !Array.isArray(d.tasks) || !Array.isArray(d.projects)) return 'bad';
+    if (!d || typeof d !== 'object') return 'bad';
     const v = Number.isInteger(d.v) && d.v > 0 ? d.v : 0;
     if (v > DATA_VERSION) return 'newer';
+    if (v < SPACES_V ? !isData(d) : !Array.isArray(d.spaces)) return 'bad';
     MIGRATIONS.slice(v).forEach(step => step(d, env));
     d.v = DATA_VERSION;
     // checks, not steps: on every load, whatever the version
-    if (!Array.isArray(d.series)) d.series = [];
-    fixIds(d, env.uid);
-    if (d.sample && !d.tasks.some(t => t.ex)) delete d.sample; // every example task deleted one by one: the banner goes too
+    fixSpaces(d, env.uid);
+    Object.values(d.data).forEach(s => {
+      if (!Array.isArray(s.series)) s.series = [];
+      if (!s.gone || typeof s.gone !== 'object') s.gone = {};
+      fixIds(s, env.uid);
+      if (s.sample && !s.tasks.some(t => t.ex)) delete s.sample; // every example task deleted one by one: the banner goes too
+    });
     return 'ok';
   }
 
@@ -1277,7 +1411,7 @@ const AncrageCore = (() => {
   function merge(a, b, now) {
     const gone = {};
     [a.gone, b.gone].forEach(g => Object.entries(g || {}).forEach(([k, t]) => { if (!(gone[k] >= t)) gone[k] = t; }));
-    const all = {}, out = { v:DATA_VERSION };
+    const all = {}, out = {};
     KINDS.forEach(([list, k]) => {
       const am = new Map(a[list].map(x => [x.id, x])), bm = new Map(b[list].map(x => [x.id, x]));
       all[list] = new Map([...new Set([...am.keys(), ...bm.keys()])].map(id => [id, newest(am.get(id), bm.get(id))]));
@@ -1308,14 +1442,98 @@ const AncrageCore = (() => {
     snapshot(other).forEach((_, key) => { if (!mine.has(key)) d.gone[key] = now; });
   }
 
+  /* The same for the whole data (every space): each space's settings (name, colour, weekend) carry their own date (mt) and merge
+     like an item; a deleted space leaves a tombstone ('w:id'); the items of a space present on both sides merge as above.
+     A space deleted on one side comes back, content included, when the other side changed it or anything in it after. */
+  function snapshotAll(r) {
+    return { spaces:new Map(r.spaces.map(s => [s.id, body(s)])), data:new Map(r.spaces.map(s => [s.id, snapshot(r.data[s.id])])) };
+  }
+  function stampAll(r, before, now) {
+    if (!r.gone) r.gone = {};
+    r.spaces.forEach(s => {
+      if (before.spaces.get(s.id) !== body(s)) { s.mt = now; delete r.gone['w:' + s.id]; }
+      stamp(r.data[s.id], before.data.get(s.id) || new Map(), now);
+    });
+    const ids = new Set(r.spaces.map(s => s.id));
+    before.spaces.forEach((_, id) => { if (!ids.has(id)) r.gone['w:' + id] = now; });
+  }
+  // latest change in a space: its settings, or any of its items
+  const lastChange = (s, d) => KINDS.reduce((m, [list]) => d[list].reduce((n, x) => Math.max(n, x.mt || 0), m), s.mt || 0);
+  function mergeAll(a, b, now) {
+    const gone = {};
+    [a.gone, b.gone].forEach(g => Object.entries(g || {}).forEach(([k, t]) => { if (!(gone[k] >= t)) gone[k] = t; }));
+    const am = new Map(a.spaces.map(s => [s.id, s])), bm = new Map(b.spaces.map(s => [s.id, s]));
+    const out = { v:DATA_VERSION, spaces:[], data:{}, gone };
+    new Set([...am.keys(), ...bm.keys()]).forEach(id => {
+      const s = newest(am.get(id), bm.get(id)), d = merge(a.data[id] || blank(), b.data[id] || blank(), now);
+      if (gone['w:' + id] >= lastChange(s, d)) return;
+      delete gone['w:' + id];
+      out.spaces.push(s); out.data[id] = d;
+    });
+    out.spaces.sort((x, y) => (x.created || 0) - (y.created || 0) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)); // the same order everywhere
+    Object.keys(gone).forEach(key => { if (gone[key] < now - GONE_DAYS * 864e5) delete gone[key]; });
+    ensureSpace(out);
+    return out;
+  }
+  function digestAll(r) {
+    return JSON.stringify(r.spaces.map(s => (s.mt || 0) + ' ' + body(s) + ' ' + digest(r.data[s.id])).sort());
+  }
+  // data as a new browser starts it (initial) and never changed since: signing in takes the account's copy instead of merging,
+  // else its empty first space would come back on the account once the tombstone of its deletion there has expired
+  const isPristine = r => r.spaces.length === 1 && r.spaces[0].id === MAIN && !r.spaces[0].mt && !Object.keys(r.gone || {}).length
+    && (d => d && !d.tasks.length && !d.projects.length && !d.series.length && !Object.keys(d.gone || {}).length)(r.data[MAIN]);
+  function dropOthersAll(r, other, now) {
+    other.spaces.forEach(s => {
+      if (!r.data[s.id]) r.gone['w:' + s.id] = now;
+      else dropOthers(r.data[s.id], other.data[s.id], now);
+    });
+  }
+
+  /* ---------- a task moved to another space ----------
+     from, to: two spaces' data. The task leaves `from` for `to` with new ids (a move = deleted here, created there); a recurring one
+     takes its rule and every occurrence along. Its tag follows: the tag of `to` with the same name, else a copy (its colour kept
+     unless a tag of `to` is too close to it); a tag added by hand (saved) makes that one saved too. Its manual order and its example
+     mark stay behind. Returns the moved tasks, t's first. */
+  function moveTask(from, to, t, uid) {
+    const copy = x => JSON.parse(JSON.stringify(x));
+    const rule = t.seriesId ? serie(from, t.seriesId) : null, tasks = rule ? seriesTasks(from, rule) : [t];
+    const tags = new Map(); // tag id in `from` → in `to`
+    const tagFor = id => {
+      if (!id) return null;
+      if (tags.has(id)) return tags.get(id);
+      const p = from.projects.find(q => q.id === id); if (!p) return null;
+      let q = to.projects.find(x => x.name.toLowerCase() === p.name.toLowerCase());
+      if (!q) {
+        const hues = to.projects.map(x => x.hue);
+        q = { id:uid(), name:p.name, hue:hues.every(h => hueGap(h, p.hue) >= HUE_NEAR) ? p.hue : pickHue(hues) };
+        to.projects.push(q);
+      }
+      if (p.saved) q.saved = true; // added by hand ("Ajouter un tag"): kept without tasks there too, as when merging tags
+      tags.set(id, q.id); return q.id;
+    };
+    const sid = rule ? uid() : null;
+    if (rule) { const { mt, ...r } = copy(rule); to.series.push({ ...r, id:sid, tpl:{ ...r.tpl, projectId:tagFor(r.tpl.projectId) } }); }
+    const moved = tasks.map(x => {
+      const { id, mt, ex, rank, ...rest } = copy(x), y = { ...rest, id:uid(), projectId:tagFor(x.projectId) };
+      if (rule) y.seriesId = sid;
+      return y;
+    });
+    from.tasks = from.tasks.filter(x => !tasks.includes(x));
+    if (rule) from.series = from.series.filter(s => s !== rule);
+    to.tasks.push(...moved);
+    const i = tasks.indexOf(t);
+    return [moved[i], ...moved.filter((_, j) => j !== i)];
+  }
+
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
-    DATA_VERSION, safeId, migrate,
-    snapshot, stamp, merge, digest, dropOthers };
+    DATA_VERSION, safeId, migrate, MAIN, blank, isData, initial,
+    snapshot, stamp, merge, digest, dropOthers,
+    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask };
 })();
 </script>
 
@@ -1325,9 +1543,11 @@ const AncrageCore = (() => {
   const STATES = { doing:'En cours', todo:'À faire', waiting:'En attente', done:'Terminé' };
   const ORDER = { doing:0, todo:1, waiting:2, done:3 };
   const DAYS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
-  // "Afficher le week-end" (menu ⋯, remembered in this browser). Off: Saturday and Sunday are left out of the views, of "today"
-  // and of new dates; a task already dated on a weekend keeps its date and shows on the Monday after
-  let showWe = false; try { showWe = localStorage.getItem(KEY + '.weekend') === '1'; } catch {}
+  // "Afficher le week-end" (menu ⋯, a setting of the space, so it follows the account). Off: Saturday and Sunday are left out of
+  // the views, of "today" and of new dates; a task already dated on a weekend keeps its date and shows on the Monday after.
+  // Before workspaces it was this browser's setting: the value the first space starts with (migrate, step 6)
+  let legacyWe = false; try { legacyWe = localStorage.getItem(KEY + '.weekend') === '1'; } catch {}
+  let showWe = legacyWe; // the current space's, once the data is loaded
   const FILTER_MAX = 6; // tag chips shown in the filter row before "+N"
   const RING = '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/>';
   const ICON = {
@@ -1363,7 +1583,7 @@ const AncrageCore = (() => {
   const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 
-  const empty = () => ({ v:DATA_VERSION, projects:[], tasks:[], series:[], gone:{} }); // first launch: nothing planned yet
+  const empty = () => C.initial(legacyWe); // first launch: one space, nothing planned yet
 
   function seed() {
     const projects = [
@@ -1434,7 +1654,7 @@ const AncrageCore = (() => {
 
   /* Saved data, from this browser, another tab or the account, always goes through migrate (AncrageCore): brought to the current version.
      Saved by a newer Ancrage (a tab or a device already updated): shown, but "frozen" — nothing saved over it until the page is reloaded. */
-  const migrateEnv = () => ({ now:Date.now(), uid, oldSamples:() => { const ex = seed(); return { titles:ex.tasks.map(t => t.title), tags:ex.projects.map(p => p.id) }; } });
+  const migrateEnv = () => ({ now:Date.now(), uid, showWe:legacyWe, oldSamples:() => { const ex = seed(); return { titles:ex.tasks.map(t => t.title), tags:ex.projects.map(p => p.id) }; } });
   let frozen = false;
   function load() {
     try {
@@ -1449,18 +1669,41 @@ const AncrageCore = (() => {
   }
   /* Every change this tab makes to the data ends with save(), the only place where it is written: made consistent first (tidy:
      next occurrences, rule templates, unused tags), what changed since the last save dated (stamp: tasks, tags and rules merge
-     one by one with the copies of other tabs and devices), then stored and sent to the account. Showing it (render) never changes it. */
+     one by one with the copies of other tabs and devices), then stored and sent to the account. Showing it (render) never changes it.
+     root = the whole data (every space); db = the current space's, which the rest of this script works on. */
   const save = () => {
     if (frozen) return; // this page is older than the data: saving would lose what it does not know about
-    C.tidy(db, ctx(), uid);
-    C.stamp(db, base, Date.now()); base = C.snapshot(db);
+    whole(); C.tidy(db, ctx(), uid);
+    C.stampAll(root, base, Date.now()); base = C.snapshotAll(root);
     store();
   };
   const store = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify(whole())); } catch {}
     window.ancrageData?.onSave?.(); // signed in: the account copy follows (module script at the end)
   };
-  const saveUi = () => { try { localStorage.setItem(KEY + '.ui', JSON.stringify({ filter:[...ui.filter], folded:ui.folded })); } catch {} };
+  // db put back in its place: "Annuler" replaces it with an older copy
+  const whole = () => { if (cur) root.data[cur] = db; return root; };
+
+  /* Remembered in this browser, per space: the tag filter and folded groups (.ui), the last tag given (.tag).
+     Saved before workspaces, for the one space there was: now the first one's */
+  function readUi() {
+    let u = null; try { u = JSON.parse(localStorage.getItem(KEY + '.ui')); } catch {}
+    return !u || typeof u !== 'object' ? {} : Array.isArray(u.filter) ? { [C.MAIN]:u } : u;
+  }
+  function saveUi() {
+    if (!cur) return;
+    const u = readUi(); u[cur] = { filter:[...ui.filter], folded:ui.folded }; // other tabs' spaces kept
+    try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
+  }
+  function loadUi() {
+    const u = cur && readUi()[cur];
+    ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
+    ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done };
+  }
+  function readTags() {
+    let v = null, m = null; try { v = localStorage.getItem(KEY + '.tag'); m = JSON.parse(v); } catch {}
+    return m && typeof m === 'object' ? m : v ? { [C.MAIN]:v } : {};
+  }
 
   /* Persistent storage: asks the browser not to clear the saved tasks by itself when disk space runs low.
      Chrome / Edge / Safari decide silently; Firefox shows a prompt, hence the request on the first click or key, never on load.
@@ -1486,13 +1729,19 @@ const AncrageCore = (() => {
   const firstAction = () => { removeEventListener('pointerdown', firstAction, true); removeEventListener('keydown', firstAction, true); askPersist(); };
   addEventListener('pointerdown', firstAction, true); addEventListener('keydown', firstAction, true);
 
-  let db = load();
-  let base = C.snapshot(db); // the data as last saved or taken in: save() dates what differs from it
+  let root = load(), cur = null, db = null;
+  // the space shown: id if it is there, else the first; its weekend setting (frozen, from a newer Ancrage: shown if it can be)
+  const spaceList = () => (Array.isArray(root.spaces) ? root.spaces : []).filter(s => C.isData(root.data?.[s.id]));
+  function pick(id) {
+    const list = spaceList(), s = list.find(x => x.id === id) || list[0];
+    cur = s?.id ?? null; db = s ? root.data[s.id] : C.blank(); showWe = !!s?.we;
+  }
+  const space = () => root.spaces?.find(s => s.id === cur) || null;
+  let lastSpace = null; try { lastSpace = localStorage.getItem(KEY + '.ws'); } catch {}
+  pick(lastSpace);
+  let base = frozen ? null : C.snapshotAll(root); // the data as last saved or taken in: save() dates what differs from it
   const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false } }; // "Adaptatif" is the default view on every load; groups start unfolded
-  try {
-    const u = JSON.parse(localStorage.getItem(KEY + '.ui'));
-    if (u) { ui.filter = new Set((u.filter || []).slice(0, 1)); ui.folded = { waiting:!!u.folded?.waiting, done:!!u.folded?.done }; }
-  } catch {}
+  loadUi();
 
   const proj = id => db.projects.find(p => p.id === id) || null;
   function projectFor(name) {
@@ -1817,7 +2066,7 @@ const AncrageCore = (() => {
 
   // Shows db and ui as they are: never changes the data (see save)
   function render() {
-    renderHeader(); renderFilters(); renderGrid(); renderAddControls();
+    renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#sample-note').hidden = !db.sample;
     $('#newer-note').hidden = !frozen;
@@ -1836,11 +2085,15 @@ const AncrageCore = (() => {
   /* ---------- inline quick add at the bottom of today / future columns: title + tag only (always "À faire") ---------- */
   const PLUS = '<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const inlineRow = () => `<li class="inline-add"><button type="button" class="ia-open body" data-act="ia"><span class="st">${PLUS}</span><span class="ia-lbl">Ajouter une tâche</span></button></li>`;
-  // tag last given to a task — created (detail dialog or inline row) or changed in the editor — remembered in this browser: the default for the next one
-  let lastTag = null; try { lastTag = localStorage.getItem(KEY + '.tag') || null; } catch {}
-  function rememberTag(id) { lastTag = id || null; try { localStorage.setItem(KEY + '.tag', lastTag || ''); } catch {} }
+  // tag last given to a task — created (detail dialog or inline row) or changed in the editor — remembered in this browser, per space: the default for the next one
+  const lastTag = () => (cur && readTags()[cur]) || null;
+  function rememberTag(id) {
+    if (!cur) return;
+    const m = readTags(); m[cur] = id || null;
+    try { localStorage.setItem(KEY + '.tag', JSON.stringify(m)); } catch {}
+  }
   // a tag filter in force wins over the last tag ("Sans tag" → no tag)
-  const defaultTag = () => { const [k] = ui.filter; return k === undefined ? lastTag : k === 'none' ? null : k; };
+  const defaultTag = () => { const [k] = ui.filter; return k === undefined ? lastTag() : k === 'none' ? null : k; };
   let inlineTag = null, inlinePP = null;
   function openInline(focus) {
     const date = ui.inlineDate;
@@ -2369,7 +2622,7 @@ const AncrageCore = (() => {
     if (typing !== edDue) syncEdDue(t);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
-    syncDateField(); renderInfo(t);
+    syncDateField(); renderInfo(t); syncEdMove();
   }
   function openEditor(t, byPointer = false) {
     editing = t; editorByPointer = byPointer;
@@ -2382,7 +2635,7 @@ const AncrageCore = (() => {
     edHint.hidden = true;
     syncDateField();
     fillRepeat($('#ed-repeat'), shownDate(t), repeatKey(serie(t.seriesId)));
-    renderInfo(t);
+    renderInfo(t); syncEdMove();
     editor.showModal(); // no auto-selection of the title
     $('#ed-close').focus();
   }
@@ -2450,6 +2703,48 @@ const AncrageCore = (() => {
   edForm.addEventListener('submit', e => { e.preventDefault(); editor.close(); });
   $('#ed-follow').onclick = () => { const t = editing; if (!t) return; editor.close(); openFollowUp(t); };
   $('#ed-delete').onclick = () => { const t = editing; if (!t) return; editor.close(); deleteTask(t); };
+
+  /* "Déplacer vers…" (from 2 spaces on): the task goes to another space, a recurring one with its rule and every occurrence,
+     its tag following (moveTask); "Annuler" brings back both spaces as they were */
+  const edMv = $('#ed-mv'), edMove = $('#ed-move'), edMvPop = $('#ed-mv-pop');
+  function syncEdMove() { edMv.hidden = spaceList().length < 2; closeMovePop(false); }
+  function openMovePop() {
+    const t = editing; if (!t) return;
+    const n = t.seriesId ? seriesTasks(serie(t.seriesId)).length : 0;
+    edMvPop.innerHTML = (t.seriesId ? `<p class="mv-note">Tâche récurrente : la répétition${n > 1 ? ` et ses ${n} occurrences suivent` : ' suit'}.</p>` : '')
+      + spaceList().filter(s => s.id !== cur).map(s => `<button type="button" role="menuitem" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span></button>`).join('');
+    edMvPop.hidden = false; edMove.setAttribute('aria-expanded', 'true');
+    edMvPop.querySelector('button')?.focus();
+  }
+  function closeMovePop(refocus) {
+    if (edMvPop.hidden) return;
+    edMvPop.hidden = true; edMove.setAttribute('aria-expanded', 'false');
+    if (refocus) edMove.focus();
+  }
+  edMove.onclick = () => edMvPop.hidden ? openMovePop() : closeMovePop(false);
+  edMvPop.addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'), t = editing; if (!b || !t) return;
+    editor.close(); moveToSpace(t, b.dataset.id);
+  });
+  edMvPop.addEventListener('keydown', e => {
+    const items = [...edMvPop.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMovePop(true); } // the list closes, not the detail
+  });
+  editor.addEventListener('pointerdown', e => { if (!edMvPop.hidden && !e.target.closest('#ed-mv')) closeMovePop(false); });
+  editor.addEventListener('close', () => closeMovePop(false));
+  function moveToSpace(t, id) {
+    const to = spaceList().find(s => s.id === id);
+    if (!to || to.id === cur || !db.tasks.includes(t)) return;
+    const before = structuredClone(whole());
+    const moved = C.moveTask(db, root.data[to.id], t, uid);
+    save(); render();
+    const more = moved.length - 1;
+    toast(`Déplacée vers « ${to.name} »${more ? ` avec ${more} autre${more > 1 ? 's' : ''} occurrence${more > 1 ? 's' : ''}` : ''}`, 'Annuler', () => {
+      root = before; repick(); save(); render();
+    });
+  }
   function deleteTask(t) {
     const idx = db.tasks.indexOf(t), p = proj(t.projectId);
     if (idx < 0) return;
@@ -2531,7 +2826,7 @@ const AncrageCore = (() => {
       db.series.forEach(s => { if (s.tpl.projectId === p.id) s.tpl.projectId = tgt ? tgt.id : null; });
       if (ui.filter.has(p.id)) { ui.filter.clear(); if (tgt) ui.filter.add(tgt.id); } // a filter on the old tag follows it
       if (inlineTag === p.id) inlineTag = tgt ? tgt.id : null;
-      if (lastTag === p.id) rememberTag(tgt ? tgt.id : null);
+      if (lastTag() === p.id) rememberTag(tgt ? tgt.id : null);
       if (tgt && p.saved) tgt.saved = true;
       db.projects = db.projects.filter(q => q !== p);
       tmPending = null;
@@ -2585,6 +2880,7 @@ const AncrageCore = (() => {
     if (b.dataset.act === 'export') openExporter();
     else if (b.dataset.act === 'import') openImporter();
     else if (b.dataset.act === 'tags') openTagMgr();
+    else if (b.dataset.act === 'spaces') openWsMgr();
     else if (b.dataset.act === 'theme') toggleTheme();
     else if (b.dataset.act === 'weekend') setWeekend(!showWe);
     else if (b.dataset.act === 'help') { $('#help').showModal(); $('#help-close').focus(); }
@@ -2611,14 +2907,15 @@ const AncrageCore = (() => {
   $('#theme-toggle').onclick = toggleTheme;
   syncTheme();
 
-  /* ---------- weekend shown or hidden: off by default, remembered in this browser; the navigation comes back to today ---------- */
+  /* ---------- weekend shown or hidden: off by default, a setting of the space; the navigation comes back to today ---------- */
   function syncWeekend() {
     appMenu.querySelector('[data-act="weekend"]').setAttribute('aria-checked', String(showWe));
     $('.views [data-view="week"]').title = showWe ? 'Du lundi au dimanche, semaine par semaine' : 'Du lundi au vendredi, semaine par semaine';
   }
-  function setWeekend(on, store = true) {
+  // saved with the space (one coming with the data of another tab or device: takeData)
+  function setWeekend(on) {
     showWe = on;
-    if (store) try { localStorage.setItem(KEY + '.weekend', on ? '1' : '0'); } catch {}
+    if (space()) { space().we = on; save(); }
     ui.roll = 0; ui.week = defaultWeek(); addDate = null;
     syncWeekend(); render();
   }
@@ -2642,52 +2939,77 @@ const AncrageCore = (() => {
   downloadsP.then(dl => { if (dl || canFallback) appMenu.querySelector('[data-act="export"]').hidden = false; }); // no way to save here: no menu entry
   const exporter = $('#exporter'), exForm = $('#ex-form'), exMsg = $('#ex-msg');
   const exScope = () => exForm.querySelector('input[name="ex-scope"]:checked').value;
-  const exTasks = scope => db.tasks.filter(t => scope === 'all' || t.state !== 'done');
-  function openExporter() {
-    $('#ex-n-upcoming').textContent = plural(exTasks('upcoming').length);
-    $('#ex-n-all').textContent = plural(exTasks('all').length);
-    exMsg.hidden = true; $('#ex-go').disabled = false;
-    exporter.showModal(); exForm.querySelector('input[name="ex-scope"]:checked').focus();
+  /* the space shown (format 2), or from 2 spaces on every space (format 3: { spaces:[{ name, hue, weekend, tags, tasks, series }] }) */
+  const exEvery = () => !$('#ex-spaces').hidden && exForm.querySelector('input[name="ex-space"]:checked').value === 'all';
+  const exSpaces = () => exEvery() ? spaceList() : [space()];
+  const exTasks = (scope, s) => root.data[s.id].tasks.filter(t => scope === 'all' || t.state !== 'done');
+  const exCount = scope => exSpaces().reduce((n, s) => n + exTasks(scope, s).length, 0);
+  function syncExporter() {
+    $('#ex-n-upcoming').textContent = plural(exCount('upcoming'));
+    $('#ex-n-all').textContent = plural(exCount('all'));
   }
+  function openExporter() {
+    const list = spaceList();
+    $('#ex-spaces').hidden = list.length < 2;
+    exForm.querySelector('input[name="ex-space"][value="one"]').checked = true;
+    $('#ex-space-name').textContent = `« ${space()?.name || ''} »`;
+    $('#ex-spaces-n').textContent = `${list.length} espaces · ${list.map(s => s.name).join(', ')}`;
+    syncExporter();
+    exMsg.hidden = true; $('#ex-go').disabled = false;
+    exporter.showModal(); exForm.querySelector(list.length > 1 ? 'input[name="ex-space"]:checked' : 'input[name="ex-scope"]:checked').focus();
+  }
+  exForm.querySelectorAll('input[name="ex-space"]').forEach(r => r.addEventListener('change', syncExporter));
   const plural = n => `${n} tâche${n > 1 ? 's' : ''}`;
   const isoTime = ms => ms ? new Date(ms).toISOString() : null;
-  function exportJson(scope) {
-    const tasks = [...exTasks(scope)].sort((a, b) => shownDate(a).localeCompare(shownDate(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
-    const used = new Set(tasks.map(t => t.projectId));
-    return JSON.stringify({
-      app:'Ancrage', format:2, exportedAt:new Date().toISOString(),
-      scope: scope === 'all' ? 'toutes' : 'a-venir',
-      tags: db.projects.filter(p => scope === 'all' || used.has(p.id)).map(p => ({ id:p.id, name:p.name, hue:p.hue })),
+  // one space's tags, tasks and rules; its tasks' days as that space shows them (its own weekend setting)
+  function exportSpace(s, scope) {
+    const d = root.data[s.id], c = { ...ctx(), showWe:s.we }, day = t => C.shownDate(t, c);
+    const tasks = [...exTasks(scope, s)].sort((a, b) => day(a).localeCompare(day(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
+    const used = new Set(tasks.map(t => t.projectId)), tagName = id => d.projects.find(p => p.id === id)?.name || null;
+    return {
+      tags: d.projects.filter(p => scope === 'all' || used.has(p.id)).map(p => ({ id:p.id, name:p.name, hue:p.hue })),
       tasks: tasks.map(t => ({
         id:t.id, title:t.title, state:t.state, stateLabel:STATES[t.state],
-        date:shownDate(t), tagId:t.projectId || null, tag:proj(t.projectId)?.name || null, note:t.note || null, due:t.due || null,
+        date:day(t), tagId:t.projectId || null, tag:tagName(t.projectId), note:t.note || null, due:t.due || null,
         seriesId:t.seriesId || null, occ:t.occ || null,
         createdAt:isoTime(t.createdAt || (t.created > 1e12 ? t.created : null)),
         doingSince: t.state === 'doing' ? isoTime(t.doingAt) : null,
         waitingSince: t.state === 'waiting' ? (t.waitingSince || t.date) : null,
         doneAt: t.state === 'done' ? isoTime(t.doneAt) : null
       })),
-      series: db.series.filter(s => scope === 'all' || tasks.some(t => t.seriesId === s.id))
-        .map(s => ({ id:s.id, every:s.every, unit:s.unit, start:s.start, last:s.last, title:s.tpl.title, tagId:s.tpl.projectId || null, note:s.tpl.note || null, dueIn:s.tpl.dueIn ?? null }))
-    }, null, 2);
+      series: d.series.filter(r => scope === 'all' || tasks.some(t => t.seriesId === r.id))
+        .map(r => ({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last, title:r.tpl.title, tagId:r.tpl.projectId || null, note:r.tpl.note || null, dueIn:r.tpl.dueIn ?? null }))
+    };
+  }
+  function exportJson(scope) {
+    const head = { app:'Ancrage', format:exEvery() ? 3 : 2, exportedAt:new Date().toISOString(), scope: scope === 'all' ? 'toutes' : 'a-venir' };
+    return JSON.stringify(exEvery()
+      ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, ...exportSpace(s, scope) })) }
+      : { ...head, space:space().name, ...exportSpace(space(), scope) }, null, 2);
+  }
+  // 2026-10-02-perso.json (the space); every space: 2026-10-02-ney-mathieu.json (the account's address before @), signed out: …-ancrage.json
+  function exportName() {
+    const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const who = exEvery() ? slug((window.ancrageData.account || '').split('@')[0]) || 'ancrage' : slug(space().name) || 'espace';
+    return `${todayIso()}-${who}.json`;
   }
   const EX_ERR = { declined:'Export annulé.', rate_limited:'Une demande d’enregistrement est déjà ouverte : répondez-y, puis réessayez.', too_large:'Le fichier est trop volumineux pour être enregistré ici.' };
   exForm.addEventListener('submit', async e => {
     e.preventDefault();
-    const scope = exScope(), data = exportJson(scope);
-    const filename = `ancrage-${todayIso()}.json`;
+    const scope = exScope(), data = exportJson(scope), n = exSpaces().length;
+    const filename = exportName(), done = `Export : ${plural(exCount(scope))}${n > 1 ? ` · ${n} espaces` : ''}`;
     const say = m => { exMsg.textContent = m; exMsg.hidden = false; };
     const dl = await downloadsP;
     if (!dl) {
       if (!canFallback) { say('L’export n’est pas disponible ici.'); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type:'application/json' })); a.download = filename;
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      exporter.close(); toast(`Export : ${plural(exTasks(scope).length)}`); return;
+      exporter.close(); toast(done); return;
     }
     $('#ex-go').disabled = true; say('Confirmez l’enregistrement du fichier…');
     try {
       await dl.save({ filename, data });
-      exporter.close(); toast(`Export : ${plural(exTasks(scope).length)}`);
+      exporter.close(); toast(done);
     } catch (err) {
       say(EX_ERR[err?.code] || 'L’export n’est pas disponible ici.');
     } finally { $('#ex-go').disabled = false; }
@@ -2710,12 +3032,23 @@ const AncrageCore = (() => {
   const toMs = v => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(n) ? n : null; };
   const noteStr = v => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, 2000) : ''; // keeps line breaks
   const str = (v, max) => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+  /* A file of one space (format 2, or older: a bare array of tasks) → { tags, tasks, series };
+     of every space (format 3) → { spaces:[{ name, hue, we, tags, tasks, series }] } */
   function parseImport(text) {
     let j; try { j = JSON.parse(text); } catch { return { error:'Ce fichier n’est pas un JSON valide.' }; }
+    if (Array.isArray(j?.spaces)) {
+      const spaces = j.spaces.filter(s => s && typeof s === 'object').map(s => ({ name:str(s.name, 40) || 'Sans nom', hue:Number(s.hue), we:!!s.weekend, ...parseSpace(s, true) }));
+      if (!spaces.length) return { error:'Ce fichier ne contient aucun espace.' };
+      return { spaces };
+    }
+    return parseSpace(j);
+  }
+  // several: a space of a format 3 file, which may be empty
+  function parseSpace(j, several) {
     const rawTasks = Array.isArray(j) ? j : Array.isArray(j?.tasks) ? j.tasks : null;
-    if (!rawTasks) return { error:'Aucune liste de tâches trouvée dans ce fichier.' };
+    if (!rawTasks && !several) return { error:'Aucune liste de tâches trouvée dans ce fichier.' };
     const tags = (Array.isArray(j?.tags) ? j.tags : []).map(g => ({ id:safeId(g?.id), name:str(g?.name, 40), hue:Number(g?.hue) })).filter(g => g.name);
-    const tasks = rawTasks.map(t => {
+    const tasks = (rawTasks || []).map(t => {
       const title = str(t?.title, 160); if (!title) return null;
       const state = STATES[t.state] ? t.state : 'todo';
       return { id:safeId(t.id), title, state, date:isDay(t.date) ? t.date : anchorDay(), // a weekend date is kept (shown on the Monday after while the weekend is hidden)
@@ -2724,7 +3057,7 @@ const AncrageCore = (() => {
         waitingSince:isDay(t.waitingSince) ? t.waitingSince : null,
         seriesId:safeId(t.seriesId), occ:isDay(t.occ) ? t.occ : null };
     }).filter(Boolean);
-    if (!tasks.length) return { error:'Ce fichier ne contient aucune tâche avec un intitulé.' };
+    if (!tasks.length && !several) return { error:'Ce fichier ne contient aucune tâche avec un intitulé.' };
     const series = (Array.isArray(j?.series) ? j.series : []).map(r => ({
       id:safeId(r?.id), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:['month', 'first', 'last'].includes(r?.unit) ? r.unit : 'week',
       start:isDay(r?.start) ? r.start : null, last:isDay(r?.last) ? r.last : null,
@@ -2732,18 +3065,36 @@ const AncrageCore = (() => {
     })).filter(r => r.id && r.start && r.title);
     return { tags, tasks, series };
   }
+  // where a file's spaces go: one space → the space shown; every space (format 3) → the space of the same name, else a new one
+  const sameSpace = name => spaceList().find(s => s.name.toLowerCase() === name.toLowerCase());
+  const imTarget = f => imData.spaces ? sameSpace(f.name) : space();
+  const imDup = f => { const s = imTarget(f), ids = new Set(s ? root.data[s.id].tasks.map(t => t.id) : []); return f.tasks.filter(t => t.id && ids.has(t.id)).length; };
   function imPreview() {
     if (!imData) return;
-    const c = { doing:0, todo:0, waiting:0, done:0 }; imData.tasks.forEach(t => c[t.state]++);
-    const parts = [c.doing && `${c.doing} en cours`, c.todo && `${c.todo} à faire`, c.waiting && `${c.waiting} en attente`, c.done && `${c.done} terminée${c.done > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-    const ids = new Set(db.tasks.map(t => t.id)), dup = imData.tasks.filter(t => t.id && ids.has(t.id)).length;
-    const nTags = new Set(imData.tasks.map(t => t.tagId || t.tag).filter(Boolean)).size;
-    imSay(`${plural(imData.tasks.length)} trouvée${imData.tasks.length > 1 ? 's' : ''} (${parts})${nTags ? ` · ${nTags} tag${nTags > 1 ? 's' : ''}` : ''}.`);
-    $('#im-add-note').textContent = dup ? `${plural(dup)} déjà présente${dup > 1 ? 's' : ''} ser${dup > 1 ? 'ont' : 'a'} ignorée${dup > 1 ? 's' : ''}.` : 'Les tâches déjà présentes sont ignorées.';
-    $('#im-replace-note').textContent = db.tasks.length ? `Vos ${plural(db.tasks.length)} actuelles et leurs tags sont supprimés.` : 'Vos tâches et tags actuels sont supprimés.';
-    const add = imMode() === 'add', n = add ? imData.tasks.length - dup : imData.tasks.length;
-    $('#im-go').textContent = !n ? 'Rien de nouveau à importer' : add ? `Importer ${plural(n)}` : `Remplacer par ${plural(n)}`;
-    $('#im-go').disabled = !n;
+    const parts = imData.spaces || [imData], all = parts.flatMap(f => f.tasks), dup = parts.reduce((n, f) => n + imDup(f), 0);
+    const c = { doing:0, todo:0, waiting:0, done:0 }; all.forEach(t => c[t.state]++);
+    const states = [c.doing && `${c.doing} en cours`, c.todo && `${c.todo} à faire`, c.waiting && `${c.waiting} en attente`, c.done && `${c.done} terminée${c.done > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    const skipped = dup ? `${plural(dup)} déjà présente${dup > 1 ? 's' : ''} ser${dup > 1 ? 'ont' : 'a'} ignorée${dup > 1 ? 's' : ''}.` : 'Les tâches déjà présentes sont ignorées.';
+    const many = spaceList().length > 1, here = `« ${space().name} »`;
+    if (imData.spaces) {
+      const k = parts.length, created = parts.filter(f => !sameSpace(f.name)).map(f => `« ${f.name} »`);
+      imSay(`${plural(all.length)} trouvée${all.length > 1 ? 's' : ''}${states ? ` (${states})` : ''} dans ${k} espace${k > 1 ? 's' : ''} : ${parts.map(f => `${f.name} (${f.tasks.length})`).join(', ')}.`);
+      $('#im-add-label').textContent = 'Ajouter aux espaces du même nom';
+      $('#im-add-note').textContent = (created.length ? `${created.join(', ')} ser${created.length > 1 ? 'ont' : 'a'} créé${created.length > 1 ? 's' : ''}. ` : '') + skipped;
+      $('#im-replace-label').textContent = 'Remplacer tous mes espaces';
+      const mine = spaceList(), n = mine.reduce((m, s) => m + root.data[s.id].tasks.length, 0);
+      $('#im-replace-note').textContent = `Vos ${mine.length > 1 ? `${mine.length} espaces` : 'espace'}, ${n ? `leurs ${plural(n)} et ` : ''}leurs tags sont remplacés par ceux du fichier.`;
+    } else {
+      const nTags = new Set(all.map(t => t.tagId || t.tag).filter(Boolean)).size;
+      imSay(`${plural(all.length)} trouvée${all.length > 1 ? 's' : ''} (${states})${nTags ? ` · ${nTags} tag${nTags > 1 ? 's' : ''}` : ''}.`);
+      $('#im-add-label').textContent = many ? `Ajouter aux tâches de ${here}` : 'Ajouter à mes tâches';
+      $('#im-add-note').textContent = skipped;
+      $('#im-replace-label').textContent = many ? `Remplacer les tâches de ${here}` : 'Remplacer toutes mes tâches';
+      $('#im-replace-note').textContent = (db.tasks.length ? `Vos ${plural(db.tasks.length)} actuelles et leurs tags sont supprimés.` : 'Vos tâches et tags actuels sont supprimés.') + (many ? ' Les autres espaces ne changent pas.' : '');
+    }
+    const add = imMode() === 'add', n = add ? all.length - dup : all.length;
+    $('#im-go').textContent = !n && add ? 'Rien de nouveau à importer' : add ? `Importer ${plural(n)}` : `Remplacer par ${plural(n)}`;
+    $('#im-go').disabled = !n && (add || !imData.spaces); // replacing every space with empty ones is still a choice
   }
   function readImportFile(file) {
     if (!file) return;
@@ -2761,47 +3112,80 @@ const AncrageCore = (() => {
   ['dragenter', 'dragover'].forEach(ev => imDrop.addEventListener(ev, e => { e.preventDefault(); imDrop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => imDrop.addEventListener(ev, () => imDrop.classList.remove('over')));
   imDrop.addEventListener('drop', e => { e.preventDefault(); readImportFile(e.dataTransfer.files[0]); });
-  imForm.addEventListener('submit', e => {
-    e.preventDefault(); if (!imData) return;
-    const before = JSON.parse(JSON.stringify(db)), replace = imMode() === 'replace';
-    if (replace) { db.tasks = []; db.projects = []; db.series = []; ui.filter.clear(); }
+  // one space of the file ({ tags, tasks, series }) into a space's data d, emptied first (replace); { added, skipped }
+  function importInto(d, f, replace) {
+    if (replace) { d.tasks = []; d.projects = []; d.series = []; }
+    const serieIn = id => d.series.find(s => s.id === id) || null;
     // tags: same id, else same name, else a new tag (its colour kept unless an active tag already has it)
     const tagMap = new Map();
     const tagFor = (id, name) => {
       if (id && tagMap.has(id)) return tagMap.get(id);
-      const g = imData.tags.find(x => x.id && x.id === id) || (name ? { id, name, hue:NaN } : null);
+      const g = f.tags.find(x => x.id && x.id === id) || (name ? { id, name, hue:NaN } : null);
       if (!g) return null;
-      let p = (g.id && proj(g.id)) || db.projects.find(q => q.name.toLowerCase() === g.name.toLowerCase());
+      let p = (g.id && d.projects.find(q => q.id === g.id)) || d.projects.find(q => q.name.toLowerCase() === g.name.toLowerCase());
       if (!p) {
-        const taken = db.projects.filter(isActiveTag).map(q => q.hue);
+        const taken = (d === db ? d.projects.filter(isActiveTag) : d.projects).map(q => q.hue); // another space: its tags are not dated here
         const hue = Number.isFinite(g.hue) && taken.every(h => hueGap(h, g.hue) >= HUE_NEAR) ? g.hue : pickHue(taken);
-        p = { id:g.id || uid(), name:g.name, hue }; db.projects.push(p);
+        p = { id:g.id || uid(), name:g.name, hue }; d.projects.push(p);
       }
       if (id) tagMap.set(id, p.id);
       return p.id;
     };
     // rules: an unknown one is added (a rule already here is kept as it is)
-    (imData.series || []).forEach(r => {
-      if (serie(r.id)) return;
-      db.series.push({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last || r.start, tpl:{ title:r.title, projectId:tagFor(r.tagId, null), note:r.note, ...(r.dueIn != null ? { dueIn:r.dueIn } : {}) } });
+    (f.series || []).forEach(r => {
+      if (serieIn(r.id)) return;
+      d.series.push({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last || r.start, tpl:{ title:r.title, projectId:tagFor(r.tagId, null), note:r.note, ...(r.dueIn != null ? { dueIn:r.dueIn } : {}) } });
     });
-    const ids = new Set(db.tasks.map(t => t.id)); let added = 0, skipped = 0;
-    imData.tasks.forEach(t => {
+    const ids = new Set(d.tasks.map(t => t.id)); let added = 0, skipped = 0;
+    f.tasks.forEach(t => {
       if (t.id && ids.has(t.id)) { skipped++; return; }
       const id = t.id || uid(); ids.add(id);
       const x = { id, title:t.title, projectId:tagFor(t.tagId, t.tag), state:t.state, date:t.date, created:Date.now() + added, createdAt:t.createdAt || Date.now() };
       if (t.note) x.note = t.note;
       if (t.due) x.due = t.due;
-      const sr = t.seriesId && t.occ && serie(t.seriesId);
+      const sr = t.seriesId && t.occ && serieIn(t.seriesId);
       if (sr) { x.seriesId = sr.id; x.occ = t.occ; if (t.occ > sr.last) sr.last = t.occ; }
       if (t.state === 'doing') x.doingAt = t.doingAt || Date.now();
       if (t.state === 'waiting') x.waitingSince = t.waitingSince || t.date;
       if (t.state === 'done' && t.doneAt) x.doneAt = t.doneAt;
-      db.tasks.push(x); added++;
+      d.tasks.push(x); added++;
     });
-    save(); saveUi(); importer.close(); render();
-    toast(`${plural(added)} importée${added > 1 ? 's' : ''}${skipped ? ` · ${skipped} ignorée${skipped > 1 ? 's' : ''}` : ''}`, 'Annuler', () => { db = before; save(); render(); });
+    return { added, skipped };
+  }
+  /* every space of a file (format 3): each into the space of the same name, created if missing. Replacing: those spaces take the
+     file's name, colour and weekend, and every other space is deleted. The space shown stays, unless it was deleted */
+  function importSpaces(spaces, replace) {
+    let added = 0, skipped = 0;
+    const done = new Set();
+    spaces.forEach((f, i) => {
+      let s = sameSpace(f.name);
+      if (!s) s = addSpace(f.name, f.hue, f.we, i);
+      else if (replace && !done.has(s.id)) Object.assign(s, { name:f.name, hue:Number.isFinite(f.hue) ? f.hue : s.hue, we:f.we });
+      const r = importInto(root.data[s.id], f, replace && !done.has(s.id)); // two spaces of the file with the same name: both kept
+      done.add(s.id); added += r.added; skipped += r.skipped;
+    });
+    if (replace) { root.spaces.filter(s => !done.has(s.id)).forEach(s => delete root.data[s.id]); root.spaces = root.spaces.filter(s => done.has(s.id)); }
+    return { added, skipped, spaces:done.size };
+  }
+  imForm.addEventListener('submit', e => {
+    e.preventDefault(); if (!imData) return;
+    const before = structuredClone(whole()), replace = imMode() === 'replace', shown = cur;
+    const r = imData.spaces ? importSpaces(imData.spaces, replace) : importInto(db, imData, replace);
+    if (replace) ui.filter.clear();
+    importer.close(); repick();
+    save(); saveUi(); render();
+    const where = r.spaces > 1 ? ` dans ${r.spaces} espaces` : '';
+    toast(`${plural(r.added)} importée${r.added > 1 ? 's' : ''}${where}${r.skipped ? ` · ${r.skipped} ignorée${r.skipped > 1 ? 's' : ''}` : ''}`, 'Annuler', () => {
+      root = before; repick(shown); save(); render(); // back to the space shown before the import
+    });
   });
+  // root changed here: space id shown (another one if it is gone), its weekend setting perhaps changed
+  function repick(id = cur) {
+    const was = cur, we = showWe;
+    pick(id);
+    if (cur !== was) enterSpace();
+    else if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
+  }
   $('#im-close').onclick = () => importer.close();
   importer.addEventListener('click', e => { if (e.target === importer) importer.close(); });
 
@@ -2990,10 +3374,169 @@ const AncrageCore = (() => {
   srList.addEventListener('click', e => { const o = e.target.closest('.sr-opt'); if (o) jumpTo(srRows[+o.dataset.i].t, e.shiftKey); });
   srList.addEventListener('mousemove', e => { const o = e.target.closest('.sr-opt'); if (o && +o.dataset.i !== srAt) { srAt = +o.dataset.i; syncActive(false); } });
 
+  /* ---------- workspaces: the space shown (next to the logo, from 2 spaces on), the list to switch, the manager ---------- */
+  const wsBtn = $('#ws-btn'), wsMenu = $('#ws-menu'), wsMgr = $('#wsmgr'), wmList = $('#wm-list'), wmHint = $('#wm-hint');
+  const LAYERS = '<svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const openCount = id => root.data[id].tasks.filter(t => t.state !== 'done').length;
+  const spaceName = v => v.trim().replace(/\s+/g, ' ').slice(0, 40);
+  function renderSpace() {
+    const s = space(), many = spaceList().length > 1 && !!s;
+    wsBtn.hidden = $('.ws-sep').hidden = $('#ws-bar').hidden = !many;
+    document.title = many ? `${s.name} · Ancrage` : 'Ancrage';
+    if (!many) { closeWsMenu(false); return; }
+    wsBtn.style.cssText = $('#ws-bar').style.cssText = `--h:${s.hue};--cm:1`;
+    wsBtn.querySelector('.ws-name').textContent = s.name;
+    wsBtn.title = 'Changer d’espace (W)'; wsBtn.setAttribute('aria-label', `Espace ${s.name} : changer d’espace`);
+  }
+
+  // another space on screen (picked): what belonged to the space left is closed (its "Annuler" too); its own filter, weekend and today
+  function enterSpace() {
+    toastEl.hidden = true; clearTimeout(toastTimer);
+    closeMenu(false); closeAppMenu(false); closeWsMenu(false);
+    [editor, creator, tagMgr, search, exporter, importer].forEach(d => { if (d.open) d.close(); });
+    ui.inlineDate = null; ui.inlineDraft = ''; inlinePP?.destroy(); inlinePP = null;
+    loadUi(); ui.moreOpen = false; ui.focus = false; ui.flash = null; ui.roll = 0; ui.week = defaultWeek(); addDate = null;
+    fixHueClashes(); syncWeekend();
+  }
+  function openSpace(id) {
+    if (id === cur || !spaceList().some(s => s.id === id)) return;
+    pick(id); try { localStorage.setItem(KEY + '.ws', cur); } catch {}
+    enterSpace();
+    if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence since this space was last shown
+    render();
+  }
+  // a new empty space, last in the list (i: rank among several created at once); its colour kept if free, else a free one
+  function addSpace(name, hue, we = false, i = 0) {
+    const taken = spaceList().map(x => x.hue);
+    const s = { id:uid(), name, hue:Number.isFinite(hue) && taken.every(h => hueGap(h, hue) >= HUE_NEAR) ? hue : pickHue(taken), we, created:Date.now() + i };
+    root.spaces.push(s); root.data[s.id] = C.blank();
+    return s;
+  }
+  function createSpace(name) { openSpace(addSpace(name).id); save(); }
+  // its tasks, tags and rules go with it; the space shown moves to another one first. Never the last space (no button for it)
+  function deleteSpace(s) {
+    if (s.id === cur) openSpace(spaceList().find(x => x !== s).id);
+    root.spaces = root.spaces.filter(x => x !== s); delete root.data[s.id];
+    const u = readUi(), m = readTags(); delete u[s.id]; delete m[s.id]; // this browser's settings for it
+    try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); localStorage.setItem(KEY + '.tag', JSON.stringify(m)); } catch {}
+    save(); render();
+  }
+
+  // the list of spaces (W): open tasks of each, the one shown checked; 1…9 open the first nine directly
+  function openWsMenu() {
+    wsMenu.innerHTML = spaceList().map((s, i) => `<button type="button" role="menuitemradio" aria-checked="${s.id === cur}" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"${i < 9 ? ` title="Ouvrir (${i + 1})"` : ''}><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span><span class="n" title="Tâches à venir">${openCount(s.id)}</span></button>`).join('')
+      + `<hr><button type="button" role="menuitem" data-act="new"><span class="mi-svg">${PLUS}</span>Nouvel espace</button>`
+      + `<button type="button" role="menuitem" data-act="manage">${LAYERS}Gérer les espaces</button>`;
+    wsMenu.hidden = false; wsBtn.setAttribute('aria-expanded', 'true');
+    const r = wsBtn.getBoundingClientRect();
+    wsMenu.style.top = (r.bottom + 6) + 'px';
+    wsMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - wsMenu.offsetWidth - 8)) + 'px';
+    wsMenu.querySelector('[aria-checked="true"]')?.focus();
+  }
+  function closeWsMenu(refocus) {
+    if (wsMenu.hidden) return;
+    wsMenu.hidden = true; wsBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) wsBtn.focus();
+  }
+  wsBtn.onclick = () => wsMenu.hidden ? openWsMenu() : closeWsMenu(false);
+  wsMenu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    closeWsMenu(false);
+    if (b.dataset.id) openSpace(b.dataset.id); else openWsMgr(b.dataset.act === 'new');
+  });
+  // the digit keys, whatever the layout (on AZERTY, 1 is typed with Shift): the nth space
+  const digitSpace = e => /^(Digit|Numpad)[1-9]$/.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey ? spaceList()[e.code.slice(-1) - 1] : null;
+  wsMenu.addEventListener('keydown', e => {
+    const items = [...wsMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement), s = digitSpace(e);
+    if (s) { e.preventDefault(); closeWsMenu(false); openSpace(s.id); } // W then 2: the second space
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeWsMenu(true); }
+    else if (e.key === 'Tab') closeWsMenu(false);
+  });
+  document.addEventListener('pointerdown', e => { if (!wsMenu.hidden && !wsMenu.contains(e.target) && !wsBtn.contains(e.target)) closeWsMenu(false); });
+
+  /* manager (⋯ menu, or the bottom of the list): rename, colour, weekend, delete (confirmed inside the dialog), create */
+  let wmColor = null, wmPending = null; // row whose palette is open · space whose deletion awaits confirmation
+  const wmRow = id => `.tm-row[data-id="${id}"]`;
+  function openWsMgr(focusNew) {
+    wmColor = wmPending = null; wmHint.hidden = true;
+    renderWsMgr(); wsMgr.showModal(); (focusNew ? $('#wm-new-name') : $('#wm-close')).focus();
+  }
+  function renderWsMgr(focusSel) {
+    const list = spaceList();
+    wmList.innerHTML = list.map(s => {
+      const n = root.data[s.id].tasks.length, open = openCount(s.id), nm = esc(s.name);
+      const meta = (n ? `${plural(n)}, dont ${open} à venir` : 'aucune tâche') + (s.id === cur ? ' · affiché' : '');
+      let extra = '';
+      if (wmColor === s.id) {
+        const taken = list.filter(q => q !== s);
+        extra += `<div class="tm-pal" role="group" aria-label="Couleur de ${nm}">${HUES.map(h => {
+          const who = taken.find(q => hueGap(q.hue, h) < HUE_NEAR);
+          return `<button type="button" class="tm-hue hue${who ? ' taken' : ''}" style="--h:${h};--cm:1" data-act="hue" data-hue="${h}" aria-pressed="${hueGap(s.hue, h) < 1}" title="${who ? `Déjà utilisée par « ${esc(who.name)} »` : 'Couleur libre'}" aria-label="Couleur ${HUES.indexOf(h) + 1}${who ? `, déjà utilisée par ${esc(who.name)}` : ''}"></button>`;
+        }).join('')}</div>`;
+      }
+      if (wmPending === s.id) {
+        const what = n > 1 ? `Ses ${n} tâches, ses tags et ses répétitions` : n ? 'Sa tâche, ses tags et ses répétitions' : root.data[s.id].projects.length ? 'Ses tags' : '';
+        const msg = `Supprimer « ${nm} » ? ${what ? what + ' seront supprimés.' : 'Il est vide.'}`;
+        extra += `<div class="tm-confirm"><span>${msg}</span><button type="button" class="ghost" data-act="cancel">Annuler</button><button type="button" class="danger tm-ok" data-act="confirm">Supprimer</button></div>`;
+      }
+      return `<li class="tm-row hue" style="--h:${s.hue};--cm:1" data-id="${s.id}">
+        <button type="button" class="tm-sw" data-act="color" aria-expanded="${wmColor === s.id}" title="Changer la couleur" aria-label="Couleur de ${nm}"><span class="sw"></span></button>
+        <div class="tm-main"><input class="tm-name" type="text" maxlength="40" value="${nm}" aria-label="Nom de l’espace"><span class="tm-meta">${meta}</span></div>
+        <label class="wm-we" title="Afficher le samedi et le dimanche dans cet espace"><input type="checkbox" data-act="we"${s.we ? ' checked' : ''}>Week-end</label>
+        ${list.length > 1 ? `<button type="button" class="tm-del" data-act="del" title="Supprimer l’espace" aria-label="Supprimer l’espace « ${nm} »">${XICON}</button>` : '<span></span>'}
+        ${extra}
+      </li>`;
+    }).join('');
+    if (focusSel) wsMgr.querySelector(focusSel)?.focus();
+  }
+  function wmSay(msg) { wmHint.textContent = msg; wmHint.hidden = !msg; }
+  const wmFind = el => spaceList().find(s => s.id === el.closest('.tm-row')?.dataset.id);
+  wmList.addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const s = wmFind(b); if (!s) return;
+    const act = b.dataset.act;
+    wmSay(''); // a message about an earlier action
+    if (act === 'color') { wmColor = wmColor === s.id ? null : s.id; wmPending = null; renderWsMgr(`${wmRow(s.id)} .tm-sw`); }
+    else if (act === 'hue') { s.hue = Number(b.dataset.hue); save(); render(); renderWsMgr(`${wmRow(s.id)} .tm-hue[data-hue="${s.hue}"]`); }
+    else if (act === 'del') { wmPending = s.id; wmColor = null; renderWsMgr(`${wmRow(s.id)} .tm-ok`); }
+    else if (act === 'cancel') { wmPending = null; renderWsMgr(`${wmRow(s.id)} .tm-del`); }
+    else if (act === 'confirm') { wmPending = null; deleteSpace(s); wmSay(`« ${s.name} » a été supprimé.`); renderWsMgr('#wm-new-name'); }
+  });
+  wmList.addEventListener('change', e => {
+    const s = wmFind(e.target); if (!s) return;
+    wmSay('');
+    if (e.target.dataset.act === 'we') {
+      if (s.id === cur) setWeekend(e.target.checked); else { s.we = e.target.checked; save(); }
+    } else if (e.target.classList.contains('tm-name')) {
+      const v = spaceName(e.target.value), dup = spaceList().find(q => q !== s && q.name.toLowerCase() === v.toLowerCase());
+      if (!v || dup) { e.target.value = s.name; if (dup) wmSay(`Un espace « ${dup.name} » existe déjà.`); return; }
+      if (v === s.name) return;
+      // the list is not rebuilt here: this runs on blur, and rebuilding would swallow the click that caused it
+      e.target.value = s.name = v; save(); render();
+    }
+  });
+  wmList.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('tm-name')) { e.preventDefault(); e.target.blur(); } });
+  $('#wm-new').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = $('#wm-new-name'), v = spaceName(input.value);
+    if (!v) { input.focus(); return; }
+    const dup = spaceList().find(q => q.name.toLowerCase() === v.toLowerCase());
+    if (dup) { wmSay(`Un espace « ${dup.name} » existe déjà.`); input.focus(); return; }
+    createSpace(v); input.value = '';
+    wmSay(`Espace « ${v} » créé : c’est lui qui est affiché.`); renderWsMgr();
+  });
+  $('#wm-close').onclick = () => wsMgr.close();
+  wsMgr.addEventListener('click', e => { if (e.target === wsMgr) wsMgr.close(); });
+  wsMgr.addEventListener('close', () => { wmColor = wmPending = null; wmHint.hidden = true; });
+
   /* shortcuts */
   document.addEventListener('keydown', e => {
-    if (editor.open || creator.open || tagMgr.open || exporter.open || importer.open || $('#help').open || search.open || !appMenu.hidden || !menu.hidden || addPP.isOpen() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
+    if (editor.open || creator.open || tagMgr.open || wsMgr.open || exporter.open || importer.open || $('#help').open || search.open || !appMenu.hidden || !menu.hidden || !wsMenu.hidden || addPP.isOpen() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
     if (e.key === 'a' || e.key === 'A') { e.preventDefault(); openCreator(); }
+    else if ((e.key === 'w' || e.key === 'W') && !wsBtn.hidden) { e.preventDefault(); openWsMenu(); }
+    else if (digitSpace(e) && !wsBtn.hidden) { e.preventDefault(); openSpace(digitSpace(e).id); }
     else if (e.key === 's' || e.key === 'S') { e.preventDefault(); openSearch(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveTaskFocus(e.key === 'ArrowDown' ? 1 : -1); }
     else if (e.key === 'ArrowLeft') { if (!moveTaskColumn(-1)) $('#prev').click(); }
@@ -3010,7 +3553,6 @@ const AncrageCore = (() => {
   /* ---------- another tab of Ancrage saved: this tab takes its data, so it never writes an old copy over it ---------- */
   addEventListener('storage', e => {
     if (e.key === KEY + '.theme') { document.documentElement.dataset.theme = e.newValue === 'dark' ? 'dark' : 'light'; syncTheme(); return; }
-    if (e.key === KEY + '.weekend') { if ((e.newValue === '1') !== showWe) setWeekend(e.newValue === '1', false); return; }
     if (e.key !== KEY || !e.newValue) return;
     if (takeData(e.newValue, 'dans un autre onglet').extra) store(); // changes of this tab the other one missed: they go back to it
   });
@@ -3018,21 +3560,30 @@ const AncrageCore = (() => {
   /* Data saved elsewhere (another tab, or the account from another device) merged into this tab's (replace: taken as it is),
      without saving it back. Returns false when not taken, else { extra }: true when this tab holds changes the incoming copy lacks. */
   function takeData(json, where, replace = false) {
-    if (json === JSON.stringify(db)) return { extra:false };
+    if (frozen) return false; // this page saves nothing any more: it keeps what it shows
+    if (json === JSON.stringify(whole())) return { extra:false };
     let d; try { d = JSON.parse(json); } catch { return false; }
     const res = C.migrate(d, migrateEnv()); // a copy saved by an older version is brought up to date
     if (res === 'newer') { freeze(); return false; }
     if (res !== 'ok') return false;
-    const merged = replace ? d : C.merge(db, d, Date.now()), extra = C.digest(merged) !== C.digest(d);
-    if (C.digest(merged) === C.digest(db)) return { extra }; // nothing new for this tab
-    db = merged; base = C.snapshot(db);
+    const merged = replace ? d : C.mergeAll(root, d, Date.now()), extra = C.digestAll(merged) !== C.digestAll(d);
+    if (C.digestAll(merged) === C.digestAll(root)) return { extra }; // nothing new for this tab
+    root = merged; base = C.snapshotAll(root);
+    const was = cur, we = showWe;
+    pick(cur); // the same space, unless it was deleted there: then the first one
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
-    if (editing) {
-      const t = db.tasks.find(x => x.id === editing.id);
-      if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée ' + where); }
+    if (cur !== was) { enterSpace(); if (!replace) toast('Espace supprimé ' + where); } // replaced: the person's choice, nothing deleted there
+    else {
+      if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
+      if (editing) {
+        const t = db.tasks.find(x => x.id === editing.id);
+        if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée ' + where); }
+      }
     }
     if (tagMgr.open && !document.activeElement?.matches('.tm-name')) renderTagMgr();
+    closeWsMenu(false);
+    if (wsMgr.open && !document.activeElement?.matches('.tm-name')) renderWsMgr();
     if (search.open) runSearch(true);
     if (grid.querySelector('.t-edit')) return { extra }; // a title being edited in place: its end re-renders (and saves onto the new data)
     render(); // not saved back, so no recurring occurrence created here: the tab that saved creates it (both doing so would make two)
@@ -3047,17 +3598,25 @@ const AncrageCore = (() => {
 
   /* ---------- bridge for the account sync (module script below): the data as JSON, the account's copy merged in, the footer state ---------- */
   const parseCopy = json => { try { const d = JSON.parse(json); return C.migrate(d, migrateEnv()) === 'ok' ? d : null; } catch { return null; } };
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} }; // so a reload (or another tab) shows it
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(whole())); } catch {} }; // so a reload (or another tab) shows it
   window.ancrageData = {
-    json: () => JSON.stringify(db),
+    json: () => JSON.stringify(whole()),
+    // what a copy holds, every space together: { tasks, open, spaces } (null: not Ancrage data)
+    count(json) {
+      const d = parseCopy(json); if (!d) return null;
+      const tasks = d.spaces.flatMap(s => d.data[s.id].tasks);
+      return { tasks:tasks.length, open:tasks.filter(t => t.state !== 'done').length, spaces:d.spaces.length };
+    },
     // the account's copy merged into this tab's: false when not taken, else { extra } (this tab has changes the account lacks)
     take(json) { const r = takeData(json, 'sur un autre appareil'); if (r) keep(); return r; },
     // the account's copy instead of this tab's ("Celles du compte" when signing in)
     replace(json) { const r = takeData(json, 'sur un autre appareil', true); if (r) keep(); return r; },
     // what to write to the account: this tab's data merged with its current copy (null: not Ancrage data)
-    merged(json) { const d = parseCopy(json); return d && JSON.stringify(C.merge(db, d, Date.now())); },
-    // "Celles de ce navigateur" when signing in: the account's other tasks, tags and rules are deleted
-    dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthers(db, d, Date.now()); keep(); } },
+    merged(json) { const d = parseCopy(json); return d && JSON.stringify(C.mergeAll(whole(), d, Date.now())); },
+    // this browser's data never changed since it started empty (AncrageCore.isPristine)
+    pristine: () => C.isPristine(whole()),
+    // "Celles de ce navigateur" when signing in: the account's other spaces, tasks, tags and rules are deleted
+    dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthersAll(whole(), d, Date.now()); keep(); } },
     // the account's copy saved by a newer Ancrage: nothing may be sent over it
     newer: json => { try { const v = JSON.parse(json)?.v; return Number.isInteger(v) && v > DATA_VERSION; } catch { return false; } },
     freeze: () => freeze(),
@@ -3065,6 +3624,7 @@ const AncrageCore = (() => {
     status(text, tip = '') { cloudStore = text ? [text, tip] : null; paintStore(); },
     toast: msg => toast(msg),
     onSave: null,
+    account: null, // address of the account signed in (module script), for the name of an export of every space
   };
 
   fixHueClashes();
@@ -3141,12 +3701,12 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   };
   addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); }); // app sent to the background (phone): no waiting
 
-  const parse = json => { try { const d = JSON.parse(json); return d && Array.isArray(d.tasks) ? d : null; } catch { return null; } };
-  const isEmpty = json => { const d = parse(json); return !d || !d.tasks.length; };
+  const isEmpty = json => !data.count(json)?.tasks;
   function summary(json, rev) {
-    const d = parse(json), n = d.tasks.length, open = d.tasks.filter(t => t.state !== 'done').length;
+    const { tasks:n, open, spaces } = data.count(json) || { tasks:0, open:0, spaces:1 };
+    const where = spaces > 1 ? ` dans ${spaces} espaces` : '';
     const when = rev ? ' · modifiées le ' + new Date(rev).toLocaleString('fr-FR', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' }) : '';
-    return `${n} tâche${n > 1 ? 's' : ''}, dont ${open} à venir${when}`;
+    return `${n} tâche${n > 1 ? 's' : ''}${where}, dont ${open} à venir${when}`;
   }
   function ask(local, remote) {
     document.getElementById('sc-local').textContent = summary(local);
@@ -3174,7 +3734,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
     }
     ready = true; writeSync({ uid });
     if (!remote) return push();                                           // new account: this browser's tasks go up
-    if (keep === 'cloud') { data.replace(remote.json); state('ok'); return; }
+    if (keep === 'cloud' || data.pristine()) { data.replace(remote.json); state('ok'); return; } // nothing of its own here: the account's as it is
     if (keep === 'local') { data.dropOthers(remote.json); return push(true); }
     if (data.take(remote.json)?.extra) return push();                     // this browser has changes the account lacks
     state('ok');
@@ -3195,7 +3755,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
   A.onAuthStateChanged(auth, u => {
     unsub?.(); unsub = null; ref = null; ready = false; asking = false; clearTimeout(timer); timer = null;
     if (dlg.open) dlg.close();
-    user = u;
+    user = u; data.account = u ? u.email || u.displayName || null : null;
     item.hidden = false;
     label.textContent = u ? 'Se déconnecter' : 'Se connecter avec Google';
     item.title = u ? 'Connecté : ' + (u.email || u.displayName || '') : 'Retrouver ses tâches sur tous ses appareils';
