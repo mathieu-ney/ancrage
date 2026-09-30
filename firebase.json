@@ -9,6 +9,7 @@
       "firestore.rules",
       "README.md",
       "package.json",
+      "skills-lock.json",
       "test",
       "test/**",
       ".firebaserc",
