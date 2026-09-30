@@ -82,7 +82,7 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 
 ## Fonctionnalités
 
-- Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi)
+- Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi) ; la dernière choisie est retenue pour chaque espace, dans ce navigateur
 - Espaces de travail : chacun ses tâches, tags et répétitions (voir plus haut)
 - Réglage « Afficher le week-end » (menu ⋯, propre à chaque espace) : samedi et dimanche dans les deux vues, comme les autres jours. Désactivé, les tâches datées d'un week-end gardent leur date et s'affichent le lundi suivant ; le samedi et le dimanche, c'est le lundi qui tient lieu d'aujourd'hui (colonne surlignée, progression, focus)
 - États : à faire, en cours, en attente, terminé ; compteurs de jours

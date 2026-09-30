@@ -1685,21 +1685,22 @@ const AncrageCore = (() => {
   // db put back in its place: "Annuler" replaces it with an older copy
   const whole = () => { if (cur) root.data[cur] = db; return root; };
 
-  /* Remembered in this browser, per space: the tag filter and folded groups (.ui), the last tag given (.tag).
+  /* Remembered in this browser, per space: the tag filter, folded groups and the view last picked with its buttons (.ui), the last tag given (.tag).
      Saved before workspaces, for the one space there was: now the first one's */
   function readUi() {
     let u = null; try { u = JSON.parse(localStorage.getItem(KEY + '.ui')); } catch {}
     return !u || typeof u !== 'object' ? {} : Array.isArray(u.filter) ? { [C.MAIN]:u } : u;
   }
-  function saveUi() {
+  function saveUi(extra) { // extra: { view } when picked; a week opened by a search result or a date is not remembered
     if (!cur) return;
-    const u = readUi(); u[cur] = { filter:[...ui.filter], folded:ui.folded }; // other tabs' spaces kept
+    const u = readUi(); u[cur] = { ...u[cur], filter:[...ui.filter], folded:ui.folded, ...extra }; // other tabs' spaces kept
     try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
   }
   function loadUi() {
     const u = cur && readUi()[cur];
     ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
     ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done };
+    ui.view = u?.view === 'week' ? 'week' : 'rolling';
   }
   function readTags() {
     let v = null, m = null; try { v = localStorage.getItem(KEY + '.tag'); m = JSON.parse(v); } catch {}
@@ -1741,7 +1742,7 @@ const AncrageCore = (() => {
   let lastSpace = null; try { lastSpace = localStorage.getItem(KEY + '.ws'); } catch {}
   pick(lastSpace);
   let base = frozen ? null : C.snapshotAll(root); // the data as last saved or taken in: save() dates what differs from it
-  const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false } }; // "Adaptatif" is the default view on every load; groups start unfolded
+  const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false } }; // view, filter and folded groups: the space's own (loadUi), "Adaptatif" and unfolded until picked
   loadUi();
 
   const proj = id => db.projects.find(p => p.id === id) || null;
@@ -2486,7 +2487,7 @@ const AncrageCore = (() => {
   $('#today').onclick = () => { ui.roll = 0; ui.week = defaultWeek(); addDate = null; render(); };
   document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
     if (ui.view === b.dataset.view) return;
-    ui.view = b.dataset.view;
+    ui.view = b.dataset.view; saveUi({ view:ui.view });
     ui.roll = 0; ui.week = defaultWeek();
     addDate = null; render();
   }));
