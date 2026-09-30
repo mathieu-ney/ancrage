@@ -501,6 +501,21 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .ex-opt input{margin:3px 0 0;accent-color:var(--ink)}
 .ex-opt b{display:block;font-weight:600}
 .ex-opt small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+/* export: the space (pills), then the tasks (two cards side by side) */
+.ex-step{border:0;margin:0;padding:0;min-width:0}
+.ex-step + .ex-step{margin-top:6px}
+.ex-step legend{padding:0;margin-bottom:6px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--muted)}
+.ex-two{grid-template-columns:1fr 1fr}
+.ex-pills{display:flex;flex-wrap:wrap;gap:6px}
+.ex-pill{position:relative;display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:13px;color:var(--ink-2)}
+.ex-pill:hover{border-color:var(--line-2)}
+.ex-pill:has(input:checked){border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);color:var(--ink);font-weight:600}
+.ex-pill:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.ex-pill input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.ex-pill .sw{flex:none;width:10px;height:10px;border-radius:50%;background:var(--solid)}
+.ex-pill .sg-nm{min-width:0}
+.ex-pill .sg-cur{margin-left:-2px}
+@media (max-width:599.98px){ .ex-two{grid-template-columns:1fr} }
 /* help dialog: the footer's help, readable on every screen */
 #help{max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain} /* taller than the window: its content scrolls, the title and close button stay */
 #help .ed-head{position:sticky;top:0;z-index:1;margin:-20px -20px -8px;padding:20px 20px 8px;background:var(--surface)}
@@ -643,6 +658,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .sg-block{display:grid;gap:10px;align-content:start}
 .sg-block + .sg-block{padding-top:18px;border-top:1px solid var(--line)}
 .sg-block h3{margin:0;font-size:13px;font-weight:700;color:var(--ink)}
+#tm-title{scroll-margin-top:12px}
+#tm-title:focus{outline:none}
 .sg-intro{margin:0;font-size:13px;color:var(--ink-2)}
 .sg-intro b{color:var(--ink);font-weight:600}
 .sg-note{margin:0;font-size:12px;color:var(--muted)}
@@ -952,13 +969,13 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <span class="am-av" id="am-av" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.5c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
     <span class="am-txt"><b id="account-label">Se connecter avec Google</b><small id="am-sub">Vos tâches sur tous vos appareils</small></span></button>
   <hr class="am-acct-sep">
-  <button type="button" role="menuitemcheckbox" data-act="weekend" aria-checked="false">
-    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="8.6" y="8.6" width="3.2" height="3.2" rx=".8" fill="currentColor"/></svg>Afficher le week-end<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <button type="button" role="menuitemcheckbox" data-act="theme" aria-checked="false">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Mode sombre<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <button type="button" role="menuitem" data-act="help" class="mi-help">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>Aide</button>
   <hr>
+  <button type="button" role="menuitem" data-act="tags" aria-haspopup="dialog"> <!-- the tags of the space shown, in its settings page -->
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.6c0 .4.2.8.4 1l5.5 5.5c.4.4 1 .4 1.4 0l3.6-3.6c.4-.4.4-1 0-1.4L7.9 3.1c-.3-.3-.6-.4-1-.4H3.3c-.4 0-.8.4-.8.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="5.4" cy="5.6" r="1.1" fill="currentColor"/></svg>Gérer les tags</button>
   <button type="button" role="menuitem" data-act="settings" aria-haspopup="dialog">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="4.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="11.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Paramètres…<span class="kbd mi-kbd" aria-hidden="true">P</span></button>
 </div>
@@ -1016,7 +1033,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
           <p class="tm-hint" id="wm-hint" role="status" hidden></p>
           <div class="sg-block" id="sp-set"></div>
           <div class="sg-block">
-            <h3 id="tm-title">Tags</h3>
+            <h3 id="tm-title" tabindex="-1">Tags</h3> <!-- focusable: "Gérer les tags" (⋯, tag picker) lands here -->
             <p class="sg-note">Renommez un tag en cliquant sur son nom, changez sa couleur avec la pastille, fusionnez deux tags ou supprimez-en un.</p>
             <p class="tm-hint" id="tm-hint" role="status" hidden></p>
             <ul class="tm-list" id="tm-list"></ul>
@@ -1036,15 +1053,16 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <section class="sg-pane" role="tabpanel" id="sg-data" aria-labelledby="sg-t-data" hidden>
           <form class="sg-block" id="ex-form" hidden> <!-- shown once a way to save a file is known (downloadsP) -->
             <h3>Exporter</h3>
-            <fieldset class="ex-opts" id="ex-spaces" hidden> <!-- from 2 spaces on -->
-              <legend class="sr-only">Espaces à exporter</legend>
-              <label class="ex-opt"><input type="radio" name="ex-space" value="one" checked><span><b id="ex-space-name">Cet espace</b><small>L’espace affiché seulement</small></span></label>
-              <label class="ex-opt"><input type="radio" name="ex-space" value="all"><span><b>Tous les espaces</b><small id="ex-spaces-n"></small></span></label>
+            <fieldset class="ex-step" id="ex-spaces" hidden> <!-- from 2 spaces on -->
+              <legend>Espace</legend>
+              <div class="ex-pills" id="ex-space-list"></div> <!-- each space, then every space (renderExporter) -->
             </fieldset>
-            <fieldset class="ex-opts">
-              <legend class="sr-only">Tâches à exporter</legend>
+            <fieldset class="ex-step">
+              <legend>Tâches</legend>
+              <div class="ex-opts ex-two">
               <label class="ex-opt"><input type="radio" name="ex-scope" value="upcoming" checked><span><b>Tâches à venir</b><small>À faire, en cours et en attente · <span id="ex-n-upcoming">0</span></small></span></label>
               <label class="ex-opt"><input type="radio" name="ex-scope" value="all"><span><b>Toutes les tâches</b><small>Y compris les terminées · <span id="ex-n-all">0</span></small></span></label>
+              </div>
             </fieldset>
             <p class="sg-note">Fichier JSON avec, pour chaque tâche, son jour, son état, son tag, sa note, sa deadline et ses dates (création, début, attente, fin).</p>
             <p class="tm-hint" id="ex-msg" role="status" hidden></p>
@@ -1146,7 +1164,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <dt>Deadline dépassée</dt><dd>pastille rouge, tant que la tâche n’est pas terminée</dd>
         <dt>Tâche récurrente</dt><dd>la suivante apparaît une fois celle-ci terminée ; deadline fixée à son jour prévu</dd>
         <dt>Tags anciens</dt><dd>plus utilisés aujourd’hui ni après</dd>
-        <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (menu ⋯, propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
+        <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
       </dl>
     </section>
     <section class="help-sec">
@@ -1156,7 +1174,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tags, suppression</dd>
         <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
         <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
-        <dt>Exporter, importer</dt><dd>Paramètres → Données : l’espace affiché ou tous les espaces</dd>
+        <dt>Exporter, importer</dt><dd>Paramètres → Données : exporter un espace au choix ou tous ; importer dans l’espace affiché ou dans tous</dd>
       </dl>
     </section>
     <section class="help-sec">
@@ -1666,7 +1684,7 @@ const AncrageCore = (() => {
   const STATES = { doing:'En cours', todo:'À faire', waiting:'En attente', done:'Terminé' };
   const ORDER = { doing:0, todo:1, waiting:2, done:3 };
   const DAYS = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
-  // "Afficher le week-end" (menu ⋯, a setting of the space, so it follows the account). Off: Saturday and Sunday are left out of
+  // "Afficher le week-end" (the space's settings page, a setting of the space, so it follows the account). Off: Saturday and Sunday are left out of
   // the views, of "today" and of new dates; a task already dated on a weekend keeps its date and shows on the Monday after.
   // Before workspaces it was this browser's setting: the value the first space starts with (migrate, step 6)
   let legacyWe = false; try { legacyWe = localStorage.getItem(KEY + '.weekend') === '1'; } catch {}
@@ -2094,7 +2112,7 @@ const AncrageCore = (() => {
   let addDate = null;
   const addDayHint = $('#add-day-hint');
   const dayHint = msg => { addDayHint.textContent = msg; addDayHint.hidden = !msg; };
-  const WE_HINT = 'Le week-end n’est pas affiché : la tâche passera au lundi suivant (menu ⋯ → Afficher le week-end).';
+  const WE_HINT = 'Le week-end n’est pas affiché : la tâche passera au lundi suivant (Paramètres → l’espace → Afficher le week-end).';
   // Default day: first open (today or later) weekday of the displayed week, else today
   const defaultAddDate = () => weekDates().find(d => d >= todayIso()) || anchorDay();
   function setAddDate(d) {
@@ -2163,7 +2181,7 @@ const AncrageCore = (() => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.act === 'old') { showOld = !showOld; renderList(false); pop.querySelector('.pp-old').focus(); }
       else if (b.dataset.act === 'new') renderList(true);
-      else if (b.dataset.act === 'manage') { close(false); openSettings('ws'); } // the page of the space shown, with its tags
+      else if (b.dataset.act === 'manage') { close(false); openTags(); }
       else if (b.dataset.act === 'create') createTag();
       else if (b.classList.contains('pp-opt')) { set(b.dataset.id || null); close(false); onDone(value); }
     });
@@ -3016,10 +3034,10 @@ const AncrageCore = (() => {
     const b = e.target.closest('button'); if (!b) return;
     closeAppMenu(false);
     if (b.dataset.act === 'settings') openSettings();
+    else if (b.dataset.act === 'tags') openTags();
     // signed in: the account's section; signed out: straight to Google (the sign-in button's handler, in the account script)
     else if (b.dataset.act === 'account') window.ancrageData.account ? openSettings('account') : $('#sg-account-btn').click();
     else if (b.dataset.act === 'theme') toggleTheme();
-    else if (b.dataset.act === 'weekend') setWeekend(!showWe);
     else if (b.dataset.act === 'help') openHelp();
   });
   function openHelp() { $('#help').showModal(); $('#help-close').focus(); }
@@ -3062,7 +3080,6 @@ const AncrageCore = (() => {
 
   /* ---------- weekend shown or hidden: off by default, a setting of the space; the navigation comes back to today ---------- */
   function syncWeekend() {
-    appMenu.querySelector('[data-act="weekend"]').setAttribute('aria-checked', String(showWe));
     $('.views [data-view="week"]').title = showWe ? 'Du lundi au dimanche, semaine par semaine' : 'Du lundi au vendredi, semaine par semaine';
   }
   // saved with the space (one coming with the data of another tab or device: takeData)
@@ -3092,9 +3109,12 @@ const AncrageCore = (() => {
   const exForm = $('#ex-form'), exMsg = $('#ex-msg');
   downloadsP.then(dl => { if (dl || canFallback) exForm.hidden = false; }); // no way to save here: no export block
   const exScope = () => exForm.querySelector('input[name="ex-scope"]:checked').value;
-  /* the space shown (format 2), or from 2 spaces on every space (format 3: { spaces:[{ name, hue, weekend, tags, tasks, series }] }) */
-  const exEvery = () => !$('#ex-spaces').hidden && exForm.querySelector('input[name="ex-space"]:checked').value === 'all';
-  const exSpaces = () => exEvery() ? spaceList() : [space()];
+  /* one space, the one shown unless another is chosen (format 2), or from 2 spaces on every space
+     (format 3: { spaces:[{ name, hue, weekend, tags, tasks, series }] }) */
+  let exPick = null; // a space's id, 'all' (every space), or null: the space shown
+  const exEvery = () => exPick === 'all' && spaceList().length > 1;
+  const exSpace = () => spaceList().find(s => s.id === exPick) || space(); // chosen space deleted meanwhile: the one shown
+  const exSpaces = () => exEvery() ? spaceList() : [exSpace()];
   const exTasks = (scope, s) => root.data[s.id].tasks.filter(t => scope === 'all' || t.state !== 'done');
   const exCount = scope => exSpaces().reduce((n, s) => n + exTasks(scope, s).length, 0);
   function syncExporter() {
@@ -3103,15 +3123,16 @@ const AncrageCore = (() => {
   }
   // the spaces and counts as they are now (reset: the choices back to their defaults, as when the section is opened)
   function renderExporter(reset) {
-    const list = spaceList();
+    const list = spaceList(), box = $('#ex-space-list');
+    if (reset) { exPick = null; exForm.querySelector('input[name="ex-scope"][value="upcoming"]').checked = true; exMsg.hidden = true; $('#ex-go').disabled = false; }
+    const on = exEvery() ? 'all' : exSpace()?.id, had = box.contains(document.activeElement) && document.activeElement.value;
     $('#ex-spaces').hidden = list.length < 2;
-    if (reset || list.length < 2) exForm.querySelector('input[name="ex-space"][value="one"]').checked = true;
-    if (reset) { exForm.querySelector('input[name="ex-scope"][value="upcoming"]').checked = true; exMsg.hidden = true; $('#ex-go').disabled = false; }
-    $('#ex-space-name').textContent = `« ${space()?.name || ''} »`;
-    $('#ex-spaces-n').textContent = `${list.length} espaces · ${list.map(s => s.name).join(', ')}`;
+    box.innerHTML = list.map(s => `<label class="ex-pill hue" style="--h:${s.hue};--cm:1"><input type="radio" name="ex-space" value="${s.id}"${s.id === on ? ' checked' : ''}><span class="sw"></span><span class="sg-nm">${esc(s.name)}</span>${s.id === cur ? `<span class="sg-cur" title="Espace affiché">${EYE}</span><span class="sr-only">, affiché</span>` : ''}</label>`).join('')
+      + `<label class="ex-pill"><input type="radio" name="ex-space" value="all"${on === 'all' ? ' checked' : ''}><span class="sg-nm">Tous les espaces</span></label>`;
+    if (had) box.querySelector(`input[value="${had}"]`)?.focus(); // drawn again (a change from elsewhere): the focus stays
     syncExporter();
   }
-  exForm.querySelectorAll('input[name="ex-space"]').forEach(r => r.addEventListener('change', syncExporter));
+  $('#ex-space-list').addEventListener('change', e =>{ exPick = e.target.value; syncExporter(); });
   const plural = n => `${n} tâche${n > 1 ? 's' : ''}`;
   const isoTime = ms => ms ? new Date(ms).toISOString() : null;
   // one space's tags, tasks and rules; its tasks' days as that space shows them (its own weekend setting)
@@ -3138,12 +3159,12 @@ const AncrageCore = (() => {
     const head = { app:'Ancrage', format:exEvery() ? 3 : 2, exportedAt:new Date().toISOString(), scope: scope === 'all' ? 'toutes' : 'a-venir' };
     return JSON.stringify(exEvery()
       ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, ...exportSpace(s, scope) })) }
-      : { ...head, space:space().name, ...exportSpace(space(), scope) }, null, 2);
+      : { ...head, space:exSpace().name, ...exportSpace(exSpace(), scope) }, null, 2);
   }
   // 2026-10-02-perso.json (the space); every space: 2026-10-02-ney-mathieu.json (the account's address before @), signed out: …-ancrage.json
   function exportName() {
     const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const who = exEvery() ? slug((window.ancrageData.account || '').split('@')[0]) || 'ancrage' : slug(space().name) || 'espace';
+    const who = exEvery() ? slug((window.ancrageData.account || '').split('@')[0]) || 'ancrage' : slug(exSpace().name) || 'espace';
     return `${todayIso()}-${who}.json`;
   }
   const EX_ERR = { declined:'Export annulé.', rate_limited:'Une demande d’enregistrement est déjà ouverte : répondez-y, puis réessayez.', too_large:'Le fichier est trop volumineux pour être enregistré ici.' };
@@ -3745,6 +3766,11 @@ const AncrageCore = (() => {
     if (target) target.focus();
     else if (sgBox.dataset.level === 'nav' || !sgPhone()) sgNav.querySelector('[aria-selected="true"]').focus();
     else $('#sg-back').focus();
+  }
+  // "Gérer les tags" (⋯, tag picker): the page of the space shown, scrolled to its tags
+  function openTags() {
+    openSettings('ws', '#tm-title');
+    $('#tm-title').scrollIntoView({ block:'start' });
   }
   sgNav.addEventListener('click', e => {
     const t = e.target.closest('[role="tab"]'); if (!t) return;

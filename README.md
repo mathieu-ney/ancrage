@@ -23,14 +23,14 @@ Publier une nouvelle version (config dans `firebase.json` et `.firebaserc`) : au
 firebase deploy --only hosting
 ```
 
-Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sauvegarder ou les passer d'un navigateur à l'autre : Paramètres → Données → Exporter / Importer (JSON), l'espace affiché ou tous les espaces.
+Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sauvegarder ou les passer d'un navigateur à l'autre : Paramètres → Données → Exporter (JSON) un espace au choix ou tous les espaces ; Importer dans l'espace affiché ou, pour un fichier de tous les espaces, dans les espaces du même nom.
 
 ## Menu ⋯ et paramètres
 
-- **Menu ⋯** (accès rapide) : le compte (adresse et état de la synchronisation ; un clic ouvre Paramètres → Compte, ou la connexion Google sans compte), « Afficher le week-end » de l'espace affiché, mode sombre, Aide (sur téléphone), Paramètres.
+- **Menu ⋯** (accès rapide) : le compte (adresse et état de la synchronisation ; un clic ouvre Paramètres → Compte, ou la connexion Google sans compte), mode sombre, Aide (sur téléphone), « Gérer les tags » (la page de l'espace affiché dans les paramètres, ouverte sur ses tags), Paramètres.
 - **Paramètres** (`P`, ou menu ⋯) : une fenêtre en deux colonnes, les rubriques à gauche, la rubrique choisie à droite ; la dernière rubrique ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques en plein écran, puis la rubrique touchée (‹ pour revenir).
   - *Général* : thème clair ou sombre (propre au navigateur ; le bouton rond en bas à droite reste sur ordinateur), rappel des raccourcis.
-  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché.
+  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
   - *Données* : export, import (le fichier choisi, puis le mode), génération d'exemples.
   - *Compte* : connexion / déconnexion, état de l'enregistrement, suppression du compte (confirmée dans la rubrique).
 
@@ -93,7 +93,7 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 
 - Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi) ; la dernière choisie est retenue pour chaque espace, dans ce navigateur
 - Espaces de travail : chacun ses tâches, tags et répétitions (voir plus haut)
-- Réglage « Afficher le week-end » (menu ⋯, propre à chaque espace) : samedi et dimanche dans les deux vues, comme les autres jours. Désactivé, les tâches datées d'un week-end gardent leur date et s'affichent le lundi suivant ; le samedi et le dimanche, c'est le lundi qui tient lieu d'aujourd'hui (colonne surlignée, progression, focus)
+- Réglage « Afficher le week-end » (Paramètres, page de l'espace ; propre à chaque espace) : samedi et dimanche dans les deux vues, comme les autres jours. Désactivé, les tâches datées d'un week-end gardent leur date et s'affichent le lundi suivant ; le samedi et le dimanche, c'est le lundi qui tient lieu d'aujourd'hui (colonne surlignée, progression, focus)
 - États : à faire, en cours, en attente, terminé ; compteurs de jours
 - Deadline sur une tâche (n'importe quelle date), pastille rouge en cas de retard
 - Mode focus sur aujourd'hui, barre de progression, carte « Journée bouclée » quand tout est terminé
