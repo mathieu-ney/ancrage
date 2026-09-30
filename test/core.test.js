@@ -565,3 +565,56 @@ test('espaces : deux appareils s’accordent en un aller-retour', () => {
   assert.equal(C.digestAll(ma), C.digestAll(mb));      // a n'a rien de plus : rien à renvoyer
   assert.equal(names(ma), 'Travail · Perso');
 });
+
+/* ---------- déplacer une tâche vers un autre espace ---------- */
+test('déplacer : la tâche change d’espace avec un nouvel identifiant, son tag la suit', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso;
+  to.projects.push({ id:'m', name:'PERSO', hue:155 });              // même nom, à la casse près
+  from.tasks[0].rank = 3; from.tasks[0].ex = true; from.tasks[0].note = 'Note';
+  const [t] = C.moveTask(from, to, from.tasks[0], newId);
+  assert.deepEqual(from.tasks.map(x => x.id), ['tB', 'tC', 'tD']);
+  assert.notEqual(t.id, 'tA');
+  assert.deepEqual([t.title, t.note, t.projectId, t.rank, t.ex], ['A', 'Note', 'm', undefined, undefined]);
+  assert.equal(to.projects.length, 1);                                // tag réutilisé, pas recréé
+  assert.equal(to.tasks[0], t);
+});
+
+test('déplacer : un tag absent de l’autre espace y est créé, sa couleur gardée si elle est libre', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso;
+  C.moveTask(from, to, from.tasks[0], newId);
+  assert.deepEqual(copy(to.projects).map(p => [p.name, p.hue]), [['Perso', 255]]);
+  const r2 = twoSpaces();
+  r2.data.perso.projects.push({ id:'x', name:'Maison', hue:250 });  // trop proche de 255
+  C.moveTask(main(r2), r2.data.perso, main(r2).tasks[0], newId);
+  const p = r2.data.perso.projects.find(q => q.name === 'Perso');
+  assert.ok(C.hueGap(p.hue, 250) >= C.HUE_NEAR);
+  // sans tag : reste sans tag
+  const r3 = twoSpaces(); delete main(r3).tasks[0].projectId;
+  const [u] = C.moveTask(main(r3), r3.data.perso, main(r3).tasks[0], newId);
+  assert.equal(u.projectId, null); assert.equal(r3.data.perso.projects.length, 0);
+});
+
+test('déplacer : une tâche récurrente emporte sa règle et toutes ses occurrences', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso, c = hidden(TUE);
+  C.setRepeat(from, from.tasks[1], 'w1', c, () => 'rule');
+  C.applyState(from.tasks[1], 'done', c); C.syncSeries(from, c, () => 'next');
+  const next = from.tasks.find(t => t.id === 'next');
+  const moved = C.moveTask(from, to, next, newId);
+  assert.equal(moved.length, 2);
+  assert.equal(moved[0].occ, next.occ);                               // celle demandée d'abord
+  assert.deepEqual([from.series.length, from.tasks.length], [0, 3]);
+  const [s] = to.series;
+  assert.notEqual(s.id, 'rule');
+  assert.ok(to.tasks.every(t => t.seriesId === s.id));
+  assert.equal(s.tpl.projectId, to.projects[0].id);                   // le modèle prend le tag de l'autre espace
+  assert.equal(to.projects.length, 1);                                // un seul tag créé pour toute la série
+  assert.equal(C.syncSeries(to, c, newId), false);                    // l'occurrence ouverte est bien reconnue
+});
+
+test('déplacer : sur un autre appareil, la tâche quitte aussi l’espace d’origine', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  C.moveTask(main(a.d), a.d.data.perso, main(a.d).tasks[0], newId); saveAll(a, T0 + H);
+  const m = C.mergeAll(b.d, a.d, T0 + 2 * H);
+  assert.deepEqual(copy(main(m).tasks.map(t => t.title)), ['B', 'C', 'D']);
+  assert.deepEqual(copy(m.data.perso.tasks.map(t => t.title)), ['A']);
+});

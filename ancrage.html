@@ -451,6 +451,18 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .ed-actions-end{justify-content:flex-end}
 .states.states-3{grid-template-columns:repeat(3,1fr)}
 .ed-actions .spacer{flex:1}
+.ed-actions-r{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* "Déplacer vers…" (task detail, from 2 spaces on): the other spaces, in a list opening upwards */
+.mv{position:relative}
+.mv-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
+.mv-btn[aria-expanded="true"]{border-color:var(--ink)}
+.mv-pop{top:auto;bottom:calc(100% + 6px);left:auto;right:0;width:250px}
+.mv-pop button{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.mv-pop button:hover,.mv-pop button:focus-visible{background:var(--surface-2);outline:none}
+.mv-pop button:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mv-pop .sw{flex:none;width:10px;height:10px;border-radius:50%;background:var(--solid)}
+.mv-pop .ws-mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-note{margin:0;padding:6px 10px 4px;font-size:12px;color:var(--muted)}
 .field input:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed;opacity:.75}
 .field:has(input:disabled) > span{color:var(--muted)}
 .ed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:-4px}
@@ -586,12 +598,13 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .wm-new{display:flex;gap:8px}
 .wm-new input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
 .wm-new input:focus{outline:none;border-color:var(--ink)}
-/* phone: the space's name takes the place of "Ancrage" */
-@media (max-width:599.98px){
+/* below 1100 px the header has no room for both: the space's name takes the place of "Ancrage" */
+@media (max-width:1099.98px){
   .brand{min-width:0}
   .brand:has(.ws-btn:not([hidden])) .logo,.ws-sep{display:none}
-  .ws-btn{font-size:18px;padding:0 6px}
+  .ws-name{max-width:18ch}
 }
+@media (max-width:599.98px){ .ws-btn{font-size:18px;padding:0 6px} }
 .follow-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:10;max-width:calc(100vw - 32px)}
@@ -822,9 +835,17 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <dl class="info" id="ed-info" aria-label="Historique"></dl>
     <div class="ed-actions">
       <button class="danger" type="button" id="ed-delete">Supprimer</button>
-      <button class="ghost follow-btn" type="button" id="ed-follow" hidden>
-        <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Créer une relance
-      </button>
+      <span class="ed-actions-r">
+        <span class="mv" id="ed-mv" hidden> <!-- from 2 spaces on -->
+          <button class="ghost mv-btn" type="button" id="ed-move" aria-haspopup="menu" aria-expanded="false" aria-controls="ed-mv-pop">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Déplacer vers…
+          </button>
+          <div class="pp-pop mv-pop" id="ed-mv-pop" role="menu" aria-label="Déplacer vers l’espace" hidden></div>
+        </span>
+        <button class="ghost follow-btn" type="button" id="ed-follow" hidden>
+          <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Créer une relance
+        </button>
+      </span>
     </div>
   </form>
 </dialog>
@@ -1449,6 +1470,40 @@ const AncrageCore = (() => {
     });
   }
 
+  /* ---------- a task moved to another space ----------
+     from, to: two spaces' data. The task leaves `from` for `to` with new ids (a move = deleted here, created there); a recurring one
+     takes its rule and every occurrence along. Its tag follows: the tag of `to` with the same name, else a copy (its colour kept
+     unless a tag of `to` is too close to it). Its manual order and its example mark stay behind. Returns the moved tasks, t's first. */
+  function moveTask(from, to, t, uid) {
+    const copy = x => JSON.parse(JSON.stringify(x));
+    const rule = t.seriesId ? serie(from, t.seriesId) : null, tasks = rule ? seriesTasks(from, rule) : [t];
+    const tags = new Map(); // tag id in `from` → in `to`
+    const tagFor = id => {
+      if (!id) return null;
+      if (tags.has(id)) return tags.get(id);
+      const p = from.projects.find(q => q.id === id); if (!p) return null;
+      let q = to.projects.find(x => x.name.toLowerCase() === p.name.toLowerCase());
+      if (!q) {
+        const hues = to.projects.map(x => x.hue);
+        q = { id:uid(), name:p.name, hue:hues.every(h => hueGap(h, p.hue) >= HUE_NEAR) ? p.hue : pickHue(hues) };
+        to.projects.push(q);
+      }
+      tags.set(id, q.id); return q.id;
+    };
+    const sid = rule ? uid() : null;
+    if (rule) { const { mt, ...r } = copy(rule); to.series.push({ ...r, id:sid, tpl:{ ...r.tpl, projectId:tagFor(r.tpl.projectId) } }); }
+    const moved = tasks.map(x => {
+      const { id, mt, ex, rank, ...rest } = copy(x), y = { ...rest, id:uid(), projectId:tagFor(x.projectId) };
+      if (rule) y.seriesId = sid;
+      return y;
+    });
+    from.tasks = from.tasks.filter(x => !tasks.includes(x));
+    if (rule) from.series = from.series.filter(s => s !== rule);
+    to.tasks.push(...moved);
+    const i = tasks.indexOf(t);
+    return [moved[i], ...moved.filter((_, j) => j !== i)];
+  }
+
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
@@ -1457,7 +1512,7 @@ const AncrageCore = (() => {
     HUES, HUE_NEAR, hueGap, pickHue,
     DATA_VERSION, safeId, migrate, MAIN, blank, isData, initial,
     snapshot, stamp, merge, digest, dropOthers,
-    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll };
+    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, moveTask };
 })();
 </script>
 
@@ -2546,7 +2601,7 @@ const AncrageCore = (() => {
     if (typing !== edDue) syncEdDue(t);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
-    syncDateField(); renderInfo(t);
+    syncDateField(); renderInfo(t); syncEdMove();
   }
   function openEditor(t, byPointer = false) {
     editing = t; editorByPointer = byPointer;
@@ -2559,7 +2614,7 @@ const AncrageCore = (() => {
     edHint.hidden = true;
     syncDateField();
     fillRepeat($('#ed-repeat'), shownDate(t), repeatKey(serie(t.seriesId)));
-    renderInfo(t);
+    renderInfo(t); syncEdMove();
     editor.showModal(); // no auto-selection of the title
     $('#ed-close').focus();
   }
@@ -2627,6 +2682,48 @@ const AncrageCore = (() => {
   edForm.addEventListener('submit', e => { e.preventDefault(); editor.close(); });
   $('#ed-follow').onclick = () => { const t = editing; if (!t) return; editor.close(); openFollowUp(t); };
   $('#ed-delete').onclick = () => { const t = editing; if (!t) return; editor.close(); deleteTask(t); };
+
+  /* "Déplacer vers…" (from 2 spaces on): the task goes to another space, a recurring one with its rule and every occurrence,
+     its tag following (moveTask); "Annuler" brings back both spaces as they were */
+  const edMv = $('#ed-mv'), edMove = $('#ed-move'), edMvPop = $('#ed-mv-pop');
+  function syncEdMove() { edMv.hidden = spaceList().length < 2; closeMovePop(false); }
+  function openMovePop() {
+    const t = editing; if (!t) return;
+    const n = t.seriesId ? seriesTasks(serie(t.seriesId)).length : 0;
+    edMvPop.innerHTML = (t.seriesId ? `<p class="mv-note">Tâche récurrente : la répétition${n > 1 ? ` et ses ${n} occurrences suivent` : ' suit'}.</p>` : '')
+      + spaceList().filter(s => s.id !== cur).map(s => `<button type="button" role="menuitem" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span></button>`).join('');
+    edMvPop.hidden = false; edMove.setAttribute('aria-expanded', 'true');
+    edMvPop.querySelector('button')?.focus();
+  }
+  function closeMovePop(refocus) {
+    if (edMvPop.hidden) return;
+    edMvPop.hidden = true; edMove.setAttribute('aria-expanded', 'false');
+    if (refocus) edMove.focus();
+  }
+  edMove.onclick = () => edMvPop.hidden ? openMovePop() : closeMovePop(false);
+  edMvPop.addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'), t = editing; if (!b || !t) return;
+    editor.close(); moveToSpace(t, b.dataset.id);
+  });
+  edMvPop.addEventListener('keydown', e => {
+    const items = [...edMvPop.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMovePop(true); } // the list closes, not the detail
+  });
+  editor.addEventListener('pointerdown', e => { if (!edMvPop.hidden && !e.target.closest('#ed-mv')) closeMovePop(false); });
+  editor.addEventListener('close', () => closeMovePop(false));
+  function moveToSpace(t, id) {
+    const to = spaceList().find(s => s.id === id);
+    if (!to || to.id === cur || !db.tasks.includes(t)) return;
+    const before = structuredClone(whole());
+    const moved = C.moveTask(db, root.data[to.id], t, uid);
+    save(); render();
+    const more = moved.length - 1;
+    toast(`Déplacée vers « ${to.name} »${more ? ` avec ${more} autre${more > 1 ? 's' : ''} occurrence${more > 1 ? 's' : ''}` : ''}`, 'Annuler', () => {
+      root = before; pick(cur); save(); render();
+    });
+  }
   function deleteTask(t) {
     const idx = db.tasks.indexOf(t), p = proj(t.projectId);
     if (idx < 0) return;
