@@ -3236,9 +3236,12 @@ const AncrageCore = (() => {
     closeWsMenu(false);
     if (b.dataset.id) openSpace(b.dataset.id); else openWsMgr(b.dataset.act === 'new');
   });
+  // the digit keys, whatever the layout (on AZERTY, 1 is typed with Shift): the nth space
+  const digitSpace = e => /^(Digit|Numpad)[1-9]$/.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey ? spaceList()[e.code.slice(-1) - 1] : null;
   wsMenu.addEventListener('keydown', e => {
-    const items = [...wsMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    const items = [...wsMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement), s = digitSpace(e);
+    if (s) { e.preventDefault(); closeWsMenu(false); openSpace(s.id); } // W then 2: the second space
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
     else if (e.key === 'Escape') { e.preventDefault(); closeWsMenu(true); }
     else if (e.key === 'Tab') closeWsMenu(false);
@@ -3325,8 +3328,7 @@ const AncrageCore = (() => {
     if (editor.open || creator.open || tagMgr.open || wsMgr.open || exporter.open || importer.open || $('#help').open || search.open || !appMenu.hidden || !menu.hidden || !wsMenu.hidden || addPP.isOpen() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
     if (e.key === 'a' || e.key === 'A') { e.preventDefault(); openCreator(); }
     else if ((e.key === 'w' || e.key === 'W') && !wsBtn.hidden) { e.preventDefault(); openWsMenu(); }
-    // the digit keys, whatever the layout (on AZERTY, 1 is typed with Shift)
-    else if (/^(Digit|Numpad)[1-9]$/.test(e.code) && !wsBtn.hidden) { const s = spaceList()[e.code.slice(-1) - 1]; if (s) { e.preventDefault(); openSpace(s.id); } }
+    else if (digitSpace(e) && !wsBtn.hidden) { e.preventDefault(); openSpace(digitSpace(e).id); }
     else if (e.key === 's' || e.key === 'S') { e.preventDefault(); openSearch(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveTaskFocus(e.key === 'ArrowDown' ? 1 : -1); }
     else if (e.key === 'ArrowLeft') { if (!moveTaskColumn(-1)) $('#prev').click(); }
