@@ -569,6 +569,29 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .tm-confirm span{flex:1;min-width:180px}
 .tm-confirm .ghost,.tm-confirm .danger,.tm-confirm .primary{height:30px;padding:0 12px;font-size:12.5px}
 .tm-confirm .danger{border-color:currentColor}
+/* Workspaces: the space shown next to the logo (from 2 spaces on), its colour along the top of the window, its list, its manager */
+.ws-sep{font-family:var(--f-display);font-size:22px;font-weight:500;color:var(--line-2);margin-inline:-2px}
+.ws-btn{display:inline-flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 9px;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;font-family:var(--f-display);font-weight:500;font-size:19px;letter-spacing:-.01em;color:var(--ink)}
+.ws-btn:hover,.ws-btn[aria-expanded="true"]{border-color:var(--line);background:var(--surface)}
+.ws-btn .sw,.ws-menu .sw{flex:none;width:10px;height:10px;border-radius:50%;background:var(--solid)}
+.ws-name,.ws-menu .ws-mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-name{max-width:24ch}
+.ws-btn .chev{flex:none;color:var(--ink-2)}
+.ws-bar{position:fixed;inset:0 0 auto;height:3px;z-index:30;background:var(--solid);pointer-events:none}
+.ws-menu{width:250px}
+.ws-menu .n{margin-left:auto;padding-left:8px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.ws-menu .mi-svg{flex:none;color:var(--ink-2)}
+.wm-we{display:flex;align-items:center;gap:6px;padding:0 4px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;cursor:pointer}
+.wm-we input{margin:0;accent-color:var(--ink)}
+.wm-new{display:flex;gap:8px}
+.wm-new input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
+.wm-new input:focus{outline:none;border-color:var(--ink)}
+/* phone: the space's name takes the place of "Ancrage" */
+@media (max-width:599.98px){
+  .brand{min-width:0}
+  .brand:has(.ws-btn:not([hidden])) .logo,.ws-sep{display:none}
+  .ws-btn{font-size:18px;padding:0 6px}
+}
 .follow-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:10;max-width:calc(100vw - 32px)}
@@ -641,6 +664,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 </style>
 </head><body>
 
+<div class="ws-bar hue" id="ws-bar" hidden></div> <!-- the space's colour along the top of the window, from 2 spaces on -->
 <div class="app">
   <header class="top">
     <div class="brand">
@@ -654,6 +678,12 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         </g>
       </svg>
       <span class="logo">Ancrage</span>
+      <!-- the space shown, from 2 spaces on: opens the list of spaces -->
+      <span class="ws-sep" aria-hidden="true" hidden>/</span>
+      <button type="button" class="ws-btn hue" id="ws-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ws-menu" hidden>
+        <span class="sw" aria-hidden="true"></span><span class="ws-name"></span>
+        <svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
     <nav class="week" aria-label="Navigation">
       <div class="week-label">
@@ -806,6 +836,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V3M5 5.7l3-3 3 3M3 11v1.5c0 .6.4 1 1 1h8c.6 0 1-.4 1-1V11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Importer des tâches…</button>
   <button type="button" role="menuitem" data-act="tags">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h10M2 10h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="5" cy="4" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="10" r="1.8" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/></svg>Gérer les tags</button>
+  <button type="button" role="menuitem" data-act="spaces">
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Gérer les espaces</button>
   <button type="button" role="menuitem" data-act="help" class="mi-help">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>Aide</button>
   <button type="button" role="menuitem" data-act="account" hidden>
@@ -872,6 +904,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
         <dt><span class="kbd">F</span></dt><dd>focus</dd>
         <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
+        <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
+        <dt><span class="kbd">1</span>…<span class="kbd">9</span></dt><dd>ouvrir l’espace 1 à 9</dd>
       </dl>
     </section>
     <section class="help-sec">
@@ -999,6 +1033,26 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <p class="hint tm-intro">Renommez un tag en cliquant sur son nom, changez sa couleur avec la pastille, fusionnez deux tags ou supprimez-en un.</p>
     <p class="tm-hint" id="tm-hint" role="status" hidden></p>
     <ul class="tm-list" id="tm-list"></ul>
+  </div>
+</dialog>
+
+<div class="menu ws-menu" id="ws-menu" role="menu" aria-label="Espaces" hidden></div>
+
+<dialog id="wsmgr" aria-labelledby="wm-heading">
+  <div class="ed">
+    <div class="ed-head">
+      <h2 id="wm-heading">Gérer les espaces</h2>
+      <button class="icon-btn" type="button" id="wm-close" aria-label="Fermer" title="Fermer (Échap)">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <p class="hint tm-intro">Chaque espace a ses propres tâches et tags. Renommez un espace en cliquant sur son nom, changez sa couleur avec la pastille.</p>
+    <p class="tm-hint" id="wm-hint" role="status" hidden></p>
+    <ul class="tm-list" id="wm-list"></ul>
+    <form class="wm-new" id="wm-new">
+      <input id="wm-new-name" type="text" maxlength="40" placeholder="Nouvel espace" aria-label="Nom du nouvel espace" autocomplete="off">
+      <button class="primary" type="submit">Créer</button>
+    </form>
   </div>
 </dialog>
 
@@ -1601,9 +1655,9 @@ const AncrageCore = (() => {
 
   let root = load(), cur = null, db = null;
   // the space shown: id if it is there, else the first; its weekend setting (frozen, from a newer Ancrage: shown if it can be)
+  const spaceList = () => (Array.isArray(root.spaces) ? root.spaces : []).filter(s => C.isData(root.data?.[s.id]));
   function pick(id) {
-    const list = (Array.isArray(root.spaces) ? root.spaces : []).filter(s => C.isData(root.data?.[s.id]));
-    const s = list.find(x => x.id === id) || list[0];
+    const list = spaceList(), s = list.find(x => x.id === id) || list[0];
     cur = s?.id ?? null; db = s ? root.data[s.id] : C.blank(); showWe = !!s?.we;
   }
   const space = () => root.spaces?.find(s => s.id === cur) || null;
@@ -1936,7 +1990,7 @@ const AncrageCore = (() => {
 
   // Shows db and ui as they are: never changes the data (see save)
   function render() {
-    renderHeader(); renderFilters(); renderGrid(); renderAddControls();
+    renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#sample-note').hidden = !db.sample;
     $('#newer-note').hidden = !frozen;
@@ -2708,6 +2762,7 @@ const AncrageCore = (() => {
     if (b.dataset.act === 'export') openExporter();
     else if (b.dataset.act === 'import') openImporter();
     else if (b.dataset.act === 'tags') openTagMgr();
+    else if (b.dataset.act === 'spaces') openWsMgr();
     else if (b.dataset.act === 'theme') toggleTheme();
     else if (b.dataset.act === 'weekend') setWeekend(!showWe);
     else if (b.dataset.act === 'help') { $('#help').showModal(); $('#help-close').focus(); }
@@ -3114,10 +3169,164 @@ const AncrageCore = (() => {
   srList.addEventListener('click', e => { const o = e.target.closest('.sr-opt'); if (o) jumpTo(srRows[+o.dataset.i].t, e.shiftKey); });
   srList.addEventListener('mousemove', e => { const o = e.target.closest('.sr-opt'); if (o && +o.dataset.i !== srAt) { srAt = +o.dataset.i; syncActive(false); } });
 
+  /* ---------- workspaces: the space shown (next to the logo, from 2 spaces on), the list to switch, the manager ---------- */
+  const wsBtn = $('#ws-btn'), wsMenu = $('#ws-menu'), wsMgr = $('#wsmgr'), wmList = $('#wm-list'), wmHint = $('#wm-hint');
+  const LAYERS = '<svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const openCount = id => root.data[id].tasks.filter(t => t.state !== 'done').length;
+  const spaceName = v => v.trim().replace(/\s+/g, ' ').slice(0, 40);
+  function renderSpace() {
+    const s = space(), many = spaceList().length > 1 && !!s;
+    wsBtn.hidden = $('.ws-sep').hidden = $('#ws-bar').hidden = !many;
+    document.title = many ? `${s.name} · Ancrage` : 'Ancrage';
+    if (!many) { closeWsMenu(false); return; }
+    wsBtn.style.cssText = $('#ws-bar').style.cssText = `--h:${s.hue};--cm:1`;
+    wsBtn.querySelector('.ws-name').textContent = s.name;
+    wsBtn.title = 'Changer d’espace (W)'; wsBtn.setAttribute('aria-label', `Espace ${s.name} : changer d’espace`);
+  }
+
+  // another space on screen (picked): what belonged to the space left is closed (its "Annuler" too); its own filter, weekend and today
+  function enterSpace() {
+    toastEl.hidden = true; clearTimeout(toastTimer);
+    closeMenu(false); closeAppMenu(false); closeWsMenu(false);
+    [editor, creator, tagMgr, search, exporter, importer].forEach(d => { if (d.open) d.close(); });
+    ui.inlineDate = null; ui.inlineDraft = ''; inlinePP?.destroy(); inlinePP = null;
+    loadUi(); ui.moreOpen = false; ui.focus = false; ui.flash = null; ui.roll = 0; ui.week = defaultWeek(); addDate = null;
+    fixHueClashes(); syncWeekend();
+  }
+  function openSpace(id) {
+    if (id === cur || !spaceList().some(s => s.id === id)) return;
+    pick(id); try { localStorage.setItem(KEY + '.ws', cur); } catch {}
+    enterSpace();
+    if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence since this space was last shown
+    render();
+  }
+  function createSpace(name) {
+    const s = { id:uid(), name, hue:pickHue(spaceList().map(x => x.hue)), we:false, created:Date.now() };
+    root.spaces.push(s); root.data[s.id] = C.blank();
+    openSpace(s.id); save();
+  }
+  // its tasks, tags and rules go with it; the space shown moves to another one first. Never the last space (no button for it)
+  function deleteSpace(s) {
+    if (s.id === cur) openSpace(spaceList().find(x => x !== s).id);
+    root.spaces = root.spaces.filter(x => x !== s); delete root.data[s.id];
+    const u = readUi(), m = readTags(); delete u[s.id]; delete m[s.id]; // this browser's settings for it
+    try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); localStorage.setItem(KEY + '.tag', JSON.stringify(m)); } catch {}
+    save(); render();
+  }
+
+  // the list of spaces (W): open tasks of each, the one shown checked; 1…9 open the first nine directly
+  function openWsMenu() {
+    wsMenu.innerHTML = spaceList().map((s, i) => `<button type="button" role="menuitemradio" aria-checked="${s.id === cur}" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"${i < 9 ? ` title="Ouvrir (${i + 1})"` : ''}><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span><span class="n" title="Tâches à venir">${openCount(s.id)}</span></button>`).join('')
+      + `<hr><button type="button" role="menuitem" data-act="new"><span class="mi-svg">${PLUS}</span>Nouvel espace</button>`
+      + `<button type="button" role="menuitem" data-act="manage">${LAYERS}Gérer les espaces</button>`;
+    wsMenu.hidden = false; wsBtn.setAttribute('aria-expanded', 'true');
+    const r = wsBtn.getBoundingClientRect();
+    wsMenu.style.top = (r.bottom + 6) + 'px';
+    wsMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - wsMenu.offsetWidth - 8)) + 'px';
+    wsMenu.querySelector('[aria-checked="true"]')?.focus();
+  }
+  function closeWsMenu(refocus) {
+    if (wsMenu.hidden) return;
+    wsMenu.hidden = true; wsBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) wsBtn.focus();
+  }
+  wsBtn.onclick = () => wsMenu.hidden ? openWsMenu() : closeWsMenu(false);
+  wsMenu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    closeWsMenu(false);
+    if (b.dataset.id) openSpace(b.dataset.id); else openWsMgr(b.dataset.act === 'new');
+  });
+  wsMenu.addEventListener('keydown', e => {
+    const items = [...wsMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeWsMenu(true); }
+    else if (e.key === 'Tab') closeWsMenu(false);
+  });
+  document.addEventListener('pointerdown', e => { if (!wsMenu.hidden && !wsMenu.contains(e.target) && !wsBtn.contains(e.target)) closeWsMenu(false); });
+
+  /* manager (⋯ menu, or the bottom of the list): rename, colour, weekend, delete (confirmed inside the dialog), create */
+  let wmColor = null, wmPending = null; // row whose palette is open · space whose deletion awaits confirmation
+  const wmRow = id => `.tm-row[data-id="${id}"]`;
+  function openWsMgr(focusNew) {
+    wmColor = wmPending = null; wmHint.hidden = true;
+    renderWsMgr(); wsMgr.showModal(); (focusNew ? $('#wm-new-name') : $('#wm-close')).focus();
+  }
+  function renderWsMgr(focusSel) {
+    const list = spaceList();
+    wmList.innerHTML = list.map(s => {
+      const n = root.data[s.id].tasks.length, open = openCount(s.id), nm = esc(s.name);
+      const meta = (n ? `${plural(n)}, dont ${open} à venir` : 'aucune tâche') + (s.id === cur ? ' · affiché' : '');
+      let extra = '';
+      if (wmColor === s.id) {
+        const taken = list.filter(q => q !== s);
+        extra += `<div class="tm-pal" role="group" aria-label="Couleur de ${nm}">${HUES.map(h => {
+          const who = taken.find(q => hueGap(q.hue, h) < HUE_NEAR);
+          return `<button type="button" class="tm-hue hue${who ? ' taken' : ''}" style="--h:${h};--cm:1" data-act="hue" data-hue="${h}" aria-pressed="${hueGap(s.hue, h) < 1}" title="${who ? `Déjà utilisée par « ${esc(who.name)} »` : 'Couleur libre'}" aria-label="Couleur ${HUES.indexOf(h) + 1}${who ? `, déjà utilisée par ${esc(who.name)}` : ''}"></button>`;
+        }).join('')}</div>`;
+      }
+      if (wmPending === s.id) {
+        const what = n > 1 ? `Ses ${n} tâches, ses tags et ses répétitions` : n ? 'Sa tâche, ses tags et ses répétitions' : root.data[s.id].projects.length ? 'Ses tags' : '';
+        const msg = `Supprimer « ${nm} » ? ${what ? what + ' seront supprimés.' : 'Il est vide.'}`;
+        extra += `<div class="tm-confirm"><span>${msg}</span><button type="button" class="ghost" data-act="cancel">Annuler</button><button type="button" class="danger tm-ok" data-act="confirm">Supprimer</button></div>`;
+      }
+      return `<li class="tm-row hue" style="--h:${s.hue};--cm:1" data-id="${s.id}">
+        <button type="button" class="tm-sw" data-act="color" aria-expanded="${wmColor === s.id}" title="Changer la couleur" aria-label="Couleur de ${nm}"><span class="sw"></span></button>
+        <div class="tm-main"><input class="tm-name" type="text" maxlength="40" value="${nm}" aria-label="Nom de l’espace"><span class="tm-meta">${meta}</span></div>
+        <label class="wm-we" title="Afficher le samedi et le dimanche dans cet espace"><input type="checkbox" data-act="we"${s.we ? ' checked' : ''}>Week-end</label>
+        ${list.length > 1 ? `<button type="button" class="tm-del" data-act="del" title="Supprimer l’espace" aria-label="Supprimer l’espace « ${nm} »">${XICON}</button>` : '<span></span>'}
+        ${extra}
+      </li>`;
+    }).join('');
+    if (focusSel) wsMgr.querySelector(focusSel)?.focus();
+  }
+  function wmSay(msg) { wmHint.textContent = msg; wmHint.hidden = !msg; }
+  const wmFind = el => spaceList().find(s => s.id === el.closest('.tm-row')?.dataset.id);
+  wmList.addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const s = wmFind(b); if (!s) return;
+    const act = b.dataset.act;
+    wmSay(''); // a message about an earlier action
+    if (act === 'color') { wmColor = wmColor === s.id ? null : s.id; wmPending = null; renderWsMgr(`${wmRow(s.id)} .tm-sw`); }
+    else if (act === 'hue') { s.hue = Number(b.dataset.hue); save(); render(); renderWsMgr(`${wmRow(s.id)} .tm-hue[data-hue="${s.hue}"]`); }
+    else if (act === 'del') { wmPending = s.id; wmColor = null; renderWsMgr(`${wmRow(s.id)} .tm-ok`); }
+    else if (act === 'cancel') { wmPending = null; renderWsMgr(`${wmRow(s.id)} .tm-del`); }
+    else if (act === 'confirm') { wmPending = null; deleteSpace(s); wmSay(`« ${s.name} » a été supprimé.`); renderWsMgr('#wm-new-name'); }
+  });
+  wmList.addEventListener('change', e => {
+    const s = wmFind(e.target); if (!s) return;
+    wmSay('');
+    if (e.target.dataset.act === 'we') {
+      if (s.id === cur) setWeekend(e.target.checked); else { s.we = e.target.checked; save(); }
+    } else if (e.target.classList.contains('tm-name')) {
+      const v = spaceName(e.target.value), dup = spaceList().find(q => q !== s && q.name.toLowerCase() === v.toLowerCase());
+      if (!v || dup) { e.target.value = s.name; if (dup) wmSay(`Un espace « ${dup.name} » existe déjà.`); return; }
+      if (v === s.name) return;
+      // the list is not rebuilt here: this runs on blur, and rebuilding would swallow the click that caused it
+      e.target.value = s.name = v; save(); render();
+    }
+  });
+  wmList.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('tm-name')) { e.preventDefault(); e.target.blur(); } });
+  $('#wm-new').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = $('#wm-new-name'), v = spaceName(input.value);
+    if (!v) { input.focus(); return; }
+    const dup = spaceList().find(q => q.name.toLowerCase() === v.toLowerCase());
+    if (dup) { wmSay(`Un espace « ${dup.name} » existe déjà.`); input.focus(); return; }
+    createSpace(v); input.value = '';
+    wmSay(`Espace « ${v} » créé : c’est lui qui est affiché.`); renderWsMgr();
+  });
+  $('#wm-close').onclick = () => wsMgr.close();
+  wsMgr.addEventListener('click', e => { if (e.target === wsMgr) wsMgr.close(); });
+  wsMgr.addEventListener('close', () => { wmColor = wmPending = null; wmHint.hidden = true; });
+
   /* shortcuts */
   document.addEventListener('keydown', e => {
-    if (editor.open || creator.open || tagMgr.open || exporter.open || importer.open || $('#help').open || search.open || !appMenu.hidden || !menu.hidden || addPP.isOpen() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
+    if (editor.open || creator.open || tagMgr.open || wsMgr.open || exporter.open || importer.open || $('#help').open || search.open || !appMenu.hidden || !menu.hidden || !wsMenu.hidden || addPP.isOpen() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
     if (e.key === 'a' || e.key === 'A') { e.preventDefault(); openCreator(); }
+    else if ((e.key === 'w' || e.key === 'W') && !wsBtn.hidden) { e.preventDefault(); openWsMenu(); }
+    // the digit keys, whatever the layout (on AZERTY, 1 is typed with Shift)
+    else if (/^(Digit|Numpad)[1-9]$/.test(e.code) && !wsBtn.hidden) { const s = spaceList()[e.code.slice(-1) - 1]; if (s) { e.preventDefault(); openSpace(s.id); } }
     else if (e.key === 's' || e.key === 'S') { e.preventDefault(); openSearch(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveTaskFocus(e.key === 'ArrowDown' ? 1 : -1); }
     else if (e.key === 'ArrowLeft') { if (!moveTaskColumn(-1)) $('#prev').click(); }
@@ -3154,16 +3363,17 @@ const AncrageCore = (() => {
     pick(cur); // the same space, unless it was deleted there: then the first one
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
-    if (cur !== was || showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
-    if (cur !== was) {
-      loadUi(); ui.focus = false;
-      if (editor.open) editor.close();
-      toast('Espace supprimé ' + where);
-    } else if (editing) {
-      const t = db.tasks.find(x => x.id === editing.id);
-      if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée ' + where); }
+    if (cur !== was) { enterSpace(); toast('Espace supprimé ' + where); }
+    else {
+      if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
+      if (editing) {
+        const t = db.tasks.find(x => x.id === editing.id);
+        if (t) refreshEditor(t); else { editor.close(); toast('Tâche supprimée ' + where); }
+      }
     }
     if (tagMgr.open && !document.activeElement?.matches('.tm-name')) renderTagMgr();
+    closeWsMenu(false);
+    if (wsMgr.open && !document.activeElement?.matches('.tm-name')) renderWsMgr();
     if (search.open) runSearch(true);
     if (grid.querySelector('.t-edit')) return { extra }; // a title being edited in place: its end re-renders (and saves onto the new data)
     render(); // not saved back, so no recurring occurrence created here: the tab that saved creates it (both doing so would make two)
