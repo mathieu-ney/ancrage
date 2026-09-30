@@ -880,6 +880,11 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
     </div>
+    <fieldset class="ex-opts" id="ex-spaces" hidden> <!-- from 2 spaces on -->
+      <legend class="sr-only">Espaces à exporter</legend>
+      <label class="ex-opt"><input type="radio" name="ex-space" value="one" checked><span><b id="ex-space-name">Cet espace</b><small>L’espace affiché seulement</small></span></label>
+      <label class="ex-opt"><input type="radio" name="ex-space" value="all"><span><b>Tous les espaces</b><small id="ex-spaces-n"></small></span></label>
+    </fieldset>
     <fieldset class="ex-opts">
       <legend class="sr-only">Tâches à exporter</legend>
       <label class="ex-opt"><input type="radio" name="ex-scope" value="upcoming" checked><span><b>Tâches à venir</b><small>À faire, en cours et en attente · <span id="ex-n-upcoming">0</span></small></span></label>
@@ -1000,8 +1005,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <p class="tm-hint" id="im-msg" role="status" hidden></p>
     <fieldset class="ex-opts" id="im-modes" disabled>
       <legend class="sr-only">Mode d’import</legend>
-      <label class="ex-opt"><input type="radio" name="im-mode" value="add" checked><span><b>Ajouter à mes tâches</b><small id="im-add-note">Les tâches déjà présentes sont ignorées.</small></span></label>
-      <label class="ex-opt"><input type="radio" name="im-mode" value="replace"><span><b>Remplacer toutes mes tâches</b><small id="im-replace-note">Vos tâches et tags actuels sont supprimés.</small></span></label>
+      <label class="ex-opt"><input type="radio" name="im-mode" value="add" checked><span><b id="im-add-label">Ajouter à mes tâches</b><small id="im-add-note">Les tâches déjà présentes sont ignorées.</small></span></label>
+      <label class="ex-opt"><input type="radio" name="im-mode" value="replace"><span><b id="im-replace-label">Remplacer toutes mes tâches</b><small id="im-replace-note">Vos tâches et tags actuels sont supprimés.</small></span></label>
     </fieldset>
     <div class="ed-actions ed-actions-end">
       <button class="primary" type="submit" id="im-go" disabled>Importer</button>
@@ -2723,7 +2728,7 @@ const AncrageCore = (() => {
     save(); render();
     const more = moved.length - 1;
     toast(`Déplacée vers « ${to.name} »${more ? ` avec ${more} autre${more > 1 ? 's' : ''} occurrence${more > 1 ? 's' : ''}` : ''}`, 'Annuler', () => {
-      root = before; pick(cur); save(); render();
+      root = before; repick(); save(); render();
     });
   }
   function deleteTask(t) {
@@ -2920,52 +2925,76 @@ const AncrageCore = (() => {
   downloadsP.then(dl => { if (dl || canFallback) appMenu.querySelector('[data-act="export"]').hidden = false; }); // no way to save here: no menu entry
   const exporter = $('#exporter'), exForm = $('#ex-form'), exMsg = $('#ex-msg');
   const exScope = () => exForm.querySelector('input[name="ex-scope"]:checked').value;
-  const exTasks = scope => db.tasks.filter(t => scope === 'all' || t.state !== 'done');
-  function openExporter() {
-    $('#ex-n-upcoming').textContent = plural(exTasks('upcoming').length);
-    $('#ex-n-all').textContent = plural(exTasks('all').length);
-    exMsg.hidden = true; $('#ex-go').disabled = false;
-    exporter.showModal(); exForm.querySelector('input[name="ex-scope"]:checked').focus();
+  /* the space shown (format 2), or from 2 spaces on every space (format 3: { spaces:[{ name, hue, weekend, tags, tasks, series }] }) */
+  const exEvery = () => !$('#ex-spaces').hidden && exForm.querySelector('input[name="ex-space"]:checked').value === 'all';
+  const exSpaces = () => exEvery() ? spaceList() : [space()];
+  const exTasks = (scope, s) => root.data[s.id].tasks.filter(t => scope === 'all' || t.state !== 'done');
+  const exCount = scope => exSpaces().reduce((n, s) => n + exTasks(scope, s).length, 0);
+  function syncExporter() {
+    $('#ex-n-upcoming').textContent = plural(exCount('upcoming'));
+    $('#ex-n-all').textContent = plural(exCount('all'));
   }
+  function openExporter() {
+    const list = spaceList();
+    $('#ex-spaces').hidden = list.length < 2;
+    exForm.querySelector('input[name="ex-space"][value="one"]').checked = true;
+    $('#ex-space-name').textContent = `« ${space()?.name || ''} »`;
+    $('#ex-spaces-n').textContent = `${list.length} espaces · ${list.map(s => s.name).join(', ')}`;
+    syncExporter();
+    exMsg.hidden = true; $('#ex-go').disabled = false;
+    exporter.showModal(); exForm.querySelector(list.length > 1 ? 'input[name="ex-space"]:checked' : 'input[name="ex-scope"]:checked').focus();
+  }
+  exForm.querySelectorAll('input[name="ex-space"]').forEach(r => r.addEventListener('change', syncExporter));
   const plural = n => `${n} tâche${n > 1 ? 's' : ''}`;
   const isoTime = ms => ms ? new Date(ms).toISOString() : null;
-  function exportJson(scope) {
-    const tasks = [...exTasks(scope)].sort((a, b) => shownDate(a).localeCompare(shownDate(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
-    const used = new Set(tasks.map(t => t.projectId));
-    return JSON.stringify({
-      app:'Ancrage', format:2, exportedAt:new Date().toISOString(),
-      scope: scope === 'all' ? 'toutes' : 'a-venir',
-      tags: db.projects.filter(p => scope === 'all' || used.has(p.id)).map(p => ({ id:p.id, name:p.name, hue:p.hue })),
+  // one space's tags, tasks and rules; its tasks' days as that space shows them (its own weekend setting)
+  function exportSpace(s, scope) {
+    const d = root.data[s.id], c = { ...ctx(), showWe:s.we }, day = t => C.shownDate(t, c);
+    const tasks = [...exTasks(scope, s)].sort((a, b) => day(a).localeCompare(day(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
+    const used = new Set(tasks.map(t => t.projectId)), tagName = id => d.projects.find(p => p.id === id)?.name || null;
+    return {
+      tags: d.projects.filter(p => scope === 'all' || used.has(p.id)).map(p => ({ id:p.id, name:p.name, hue:p.hue })),
       tasks: tasks.map(t => ({
         id:t.id, title:t.title, state:t.state, stateLabel:STATES[t.state],
-        date:shownDate(t), tagId:t.projectId || null, tag:proj(t.projectId)?.name || null, note:t.note || null, due:t.due || null,
+        date:day(t), tagId:t.projectId || null, tag:tagName(t.projectId), note:t.note || null, due:t.due || null,
         seriesId:t.seriesId || null, occ:t.occ || null,
         createdAt:isoTime(t.createdAt || (t.created > 1e12 ? t.created : null)),
         doingSince: t.state === 'doing' ? isoTime(t.doingAt) : null,
         waitingSince: t.state === 'waiting' ? (t.waitingSince || t.date) : null,
         doneAt: t.state === 'done' ? isoTime(t.doneAt) : null
       })),
-      series: db.series.filter(s => scope === 'all' || tasks.some(t => t.seriesId === s.id))
-        .map(s => ({ id:s.id, every:s.every, unit:s.unit, start:s.start, last:s.last, title:s.tpl.title, tagId:s.tpl.projectId || null, note:s.tpl.note || null, dueIn:s.tpl.dueIn ?? null }))
-    }, null, 2);
+      series: d.series.filter(r => scope === 'all' || tasks.some(t => t.seriesId === r.id))
+        .map(r => ({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last, title:r.tpl.title, tagId:r.tpl.projectId || null, note:r.tpl.note || null, dueIn:r.tpl.dueIn ?? null }))
+    };
+  }
+  function exportJson(scope) {
+    const head = { app:'Ancrage', format:exEvery() ? 3 : 2, exportedAt:new Date().toISOString(), scope: scope === 'all' ? 'toutes' : 'a-venir' };
+    return JSON.stringify(exEvery()
+      ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, ...exportSpace(s, scope) })) }
+      : { ...head, space:space().name, ...exportSpace(space(), scope) }, null, 2);
+  }
+  // ancrage-2026-10-02.json; one space out of several: ancrage-perso-2026-10-02.json
+  function exportName() {
+    const slug = spaceList().length > 1 && !exEvery() ? space().name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
+    return `ancrage-${slug ? slug + '-' : ''}${todayIso()}.json`;
   }
   const EX_ERR = { declined:'Export annulé.', rate_limited:'Une demande d’enregistrement est déjà ouverte : répondez-y, puis réessayez.', too_large:'Le fichier est trop volumineux pour être enregistré ici.' };
   exForm.addEventListener('submit', async e => {
     e.preventDefault();
-    const scope = exScope(), data = exportJson(scope);
-    const filename = `ancrage-${todayIso()}.json`;
+    const scope = exScope(), data = exportJson(scope), n = exSpaces().length;
+    const filename = exportName(), done = `Export : ${plural(exCount(scope))}${n > 1 ? ` · ${n} espaces` : ''}`;
     const say = m => { exMsg.textContent = m; exMsg.hidden = false; };
     const dl = await downloadsP;
     if (!dl) {
       if (!canFallback) { say('L’export n’est pas disponible ici.'); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type:'application/json' })); a.download = filename;
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      exporter.close(); toast(`Export : ${plural(exTasks(scope).length)}`); return;
+      exporter.close(); toast(done); return;
     }
     $('#ex-go').disabled = true; say('Confirmez l’enregistrement du fichier…');
     try {
       await dl.save({ filename, data });
-      exporter.close(); toast(`Export : ${plural(exTasks(scope).length)}`);
+      exporter.close(); toast(done);
     } catch (err) {
       say(EX_ERR[err?.code] || 'L’export n’est pas disponible ici.');
     } finally { $('#ex-go').disabled = false; }
@@ -2988,12 +3017,23 @@ const AncrageCore = (() => {
   const toMs = v => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : Date.parse(v); return Number.isFinite(n) ? n : null; };
   const noteStr = v => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').trim().slice(0, 2000) : ''; // keeps line breaks
   const str = (v, max) => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '';
+  /* A file of one space (format 2, or older: a bare array of tasks) → { tags, tasks, series };
+     of every space (format 3) → { spaces:[{ name, hue, we, tags, tasks, series }] } */
   function parseImport(text) {
     let j; try { j = JSON.parse(text); } catch { return { error:'Ce fichier n’est pas un JSON valide.' }; }
+    if (Array.isArray(j?.spaces)) {
+      const spaces = j.spaces.filter(s => s && typeof s === 'object').map(s => ({ name:str(s.name, 40) || 'Sans nom', hue:Number(s.hue), we:!!s.weekend, ...parseSpace(s, true) }));
+      if (!spaces.length) return { error:'Ce fichier ne contient aucun espace.' };
+      return { spaces };
+    }
+    return parseSpace(j);
+  }
+  // several: a space of a format 3 file, which may be empty
+  function parseSpace(j, several) {
     const rawTasks = Array.isArray(j) ? j : Array.isArray(j?.tasks) ? j.tasks : null;
-    if (!rawTasks) return { error:'Aucune liste de tâches trouvée dans ce fichier.' };
+    if (!rawTasks && !several) return { error:'Aucune liste de tâches trouvée dans ce fichier.' };
     const tags = (Array.isArray(j?.tags) ? j.tags : []).map(g => ({ id:safeId(g?.id), name:str(g?.name, 40), hue:Number(g?.hue) })).filter(g => g.name);
-    const tasks = rawTasks.map(t => {
+    const tasks = (rawTasks || []).map(t => {
       const title = str(t?.title, 160); if (!title) return null;
       const state = STATES[t.state] ? t.state : 'todo';
       return { id:safeId(t.id), title, state, date:isDay(t.date) ? t.date : anchorDay(), // a weekend date is kept (shown on the Monday after while the weekend is hidden)
@@ -3002,7 +3042,7 @@ const AncrageCore = (() => {
         waitingSince:isDay(t.waitingSince) ? t.waitingSince : null,
         seriesId:safeId(t.seriesId), occ:isDay(t.occ) ? t.occ : null };
     }).filter(Boolean);
-    if (!tasks.length) return { error:'Ce fichier ne contient aucune tâche avec un intitulé.' };
+    if (!tasks.length && !several) return { error:'Ce fichier ne contient aucune tâche avec un intitulé.' };
     const series = (Array.isArray(j?.series) ? j.series : []).map(r => ({
       id:safeId(r?.id), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:['month', 'first', 'last'].includes(r?.unit) ? r.unit : 'week',
       start:isDay(r?.start) ? r.start : null, last:isDay(r?.last) ? r.last : null,
@@ -3010,18 +3050,36 @@ const AncrageCore = (() => {
     })).filter(r => r.id && r.start && r.title);
     return { tags, tasks, series };
   }
+  // where a file's spaces go: one space → the space shown; every space (format 3) → the space of the same name, else a new one
+  const sameSpace = name => spaceList().find(s => s.name.toLowerCase() === name.toLowerCase());
+  const imTarget = f => imData.spaces ? sameSpace(f.name) : space();
+  const imDup = f => { const s = imTarget(f), ids = new Set(s ? root.data[s.id].tasks.map(t => t.id) : []); return f.tasks.filter(t => t.id && ids.has(t.id)).length; };
   function imPreview() {
     if (!imData) return;
-    const c = { doing:0, todo:0, waiting:0, done:0 }; imData.tasks.forEach(t => c[t.state]++);
-    const parts = [c.doing && `${c.doing} en cours`, c.todo && `${c.todo} à faire`, c.waiting && `${c.waiting} en attente`, c.done && `${c.done} terminée${c.done > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-    const ids = new Set(db.tasks.map(t => t.id)), dup = imData.tasks.filter(t => t.id && ids.has(t.id)).length;
-    const nTags = new Set(imData.tasks.map(t => t.tagId || t.tag).filter(Boolean)).size;
-    imSay(`${plural(imData.tasks.length)} trouvée${imData.tasks.length > 1 ? 's' : ''} (${parts})${nTags ? ` · ${nTags} tag${nTags > 1 ? 's' : ''}` : ''}.`);
-    $('#im-add-note').textContent = dup ? `${plural(dup)} déjà présente${dup > 1 ? 's' : ''} ser${dup > 1 ? 'ont' : 'a'} ignorée${dup > 1 ? 's' : ''}.` : 'Les tâches déjà présentes sont ignorées.';
-    $('#im-replace-note').textContent = db.tasks.length ? `Vos ${plural(db.tasks.length)} actuelles et leurs tags sont supprimés.` : 'Vos tâches et tags actuels sont supprimés.';
-    const add = imMode() === 'add', n = add ? imData.tasks.length - dup : imData.tasks.length;
-    $('#im-go').textContent = !n ? 'Rien de nouveau à importer' : add ? `Importer ${plural(n)}` : `Remplacer par ${plural(n)}`;
-    $('#im-go').disabled = !n;
+    const parts = imData.spaces || [imData], all = parts.flatMap(f => f.tasks), dup = parts.reduce((n, f) => n + imDup(f), 0);
+    const c = { doing:0, todo:0, waiting:0, done:0 }; all.forEach(t => c[t.state]++);
+    const states = [c.doing && `${c.doing} en cours`, c.todo && `${c.todo} à faire`, c.waiting && `${c.waiting} en attente`, c.done && `${c.done} terminée${c.done > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+    const skipped = dup ? `${plural(dup)} déjà présente${dup > 1 ? 's' : ''} ser${dup > 1 ? 'ont' : 'a'} ignorée${dup > 1 ? 's' : ''}.` : 'Les tâches déjà présentes sont ignorées.';
+    const many = spaceList().length > 1, here = `« ${space().name} »`;
+    if (imData.spaces) {
+      const k = parts.length, created = parts.filter(f => !sameSpace(f.name)).map(f => `« ${f.name} »`);
+      imSay(`${plural(all.length)} trouvée${all.length > 1 ? 's' : ''}${states ? ` (${states})` : ''} dans ${k} espace${k > 1 ? 's' : ''} : ${parts.map(f => `${f.name} (${f.tasks.length})`).join(', ')}.`);
+      $('#im-add-label').textContent = 'Ajouter aux espaces du même nom';
+      $('#im-add-note').textContent = (created.length ? `${created.join(', ')} ser${created.length > 1 ? 'ont' : 'a'} créé${created.length > 1 ? 's' : ''}. ` : '') + skipped;
+      $('#im-replace-label').textContent = 'Remplacer tous mes espaces';
+      const mine = spaceList(), n = mine.reduce((m, s) => m + root.data[s.id].tasks.length, 0);
+      $('#im-replace-note').textContent = `Vos ${mine.length > 1 ? `${mine.length} espaces` : 'espace'}, ${n ? `leurs ${plural(n)} et ` : ''}leurs tags sont remplacés par ceux du fichier.`;
+    } else {
+      const nTags = new Set(all.map(t => t.tagId || t.tag).filter(Boolean)).size;
+      imSay(`${plural(all.length)} trouvée${all.length > 1 ? 's' : ''} (${states})${nTags ? ` · ${nTags} tag${nTags > 1 ? 's' : ''}` : ''}.`);
+      $('#im-add-label').textContent = many ? `Ajouter aux tâches de ${here}` : 'Ajouter à mes tâches';
+      $('#im-add-note').textContent = skipped;
+      $('#im-replace-label').textContent = many ? `Remplacer les tâches de ${here}` : 'Remplacer toutes mes tâches';
+      $('#im-replace-note').textContent = (db.tasks.length ? `Vos ${plural(db.tasks.length)} actuelles et leurs tags sont supprimés.` : 'Vos tâches et tags actuels sont supprimés.') + (many ? ' Les autres espaces ne changent pas.' : '');
+    }
+    const add = imMode() === 'add', n = add ? all.length - dup : all.length;
+    $('#im-go').textContent = !n && add ? 'Rien de nouveau à importer' : add ? `Importer ${plural(n)}` : `Remplacer par ${plural(n)}`;
+    $('#im-go').disabled = !n && (add || !imData.spaces); // replacing every space with empty ones is still a choice
   }
   function readImportFile(file) {
     if (!file) return;
@@ -3039,47 +3097,80 @@ const AncrageCore = (() => {
   ['dragenter', 'dragover'].forEach(ev => imDrop.addEventListener(ev, e => { e.preventDefault(); imDrop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => imDrop.addEventListener(ev, () => imDrop.classList.remove('over')));
   imDrop.addEventListener('drop', e => { e.preventDefault(); readImportFile(e.dataTransfer.files[0]); });
-  imForm.addEventListener('submit', e => {
-    e.preventDefault(); if (!imData) return;
-    const before = JSON.parse(JSON.stringify(db)), replace = imMode() === 'replace';
-    if (replace) { db.tasks = []; db.projects = []; db.series = []; ui.filter.clear(); }
+  // one space of the file ({ tags, tasks, series }) into a space's data d, emptied first (replace); { added, skipped }
+  function importInto(d, f, replace) {
+    if (replace) { d.tasks = []; d.projects = []; d.series = []; }
+    const serieIn = id => d.series.find(s => s.id === id) || null;
     // tags: same id, else same name, else a new tag (its colour kept unless an active tag already has it)
     const tagMap = new Map();
     const tagFor = (id, name) => {
       if (id && tagMap.has(id)) return tagMap.get(id);
-      const g = imData.tags.find(x => x.id && x.id === id) || (name ? { id, name, hue:NaN } : null);
+      const g = f.tags.find(x => x.id && x.id === id) || (name ? { id, name, hue:NaN } : null);
       if (!g) return null;
-      let p = (g.id && proj(g.id)) || db.projects.find(q => q.name.toLowerCase() === g.name.toLowerCase());
+      let p = (g.id && d.projects.find(q => q.id === g.id)) || d.projects.find(q => q.name.toLowerCase() === g.name.toLowerCase());
       if (!p) {
-        const taken = db.projects.filter(isActiveTag).map(q => q.hue);
+        const taken = (d === db ? d.projects.filter(isActiveTag) : d.projects).map(q => q.hue); // another space: its tags are not dated here
         const hue = Number.isFinite(g.hue) && taken.every(h => hueGap(h, g.hue) >= HUE_NEAR) ? g.hue : pickHue(taken);
-        p = { id:g.id || uid(), name:g.name, hue }; db.projects.push(p);
+        p = { id:g.id || uid(), name:g.name, hue }; d.projects.push(p);
       }
       if (id) tagMap.set(id, p.id);
       return p.id;
     };
     // rules: an unknown one is added (a rule already here is kept as it is)
-    (imData.series || []).forEach(r => {
-      if (serie(r.id)) return;
-      db.series.push({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last || r.start, tpl:{ title:r.title, projectId:tagFor(r.tagId, null), note:r.note, ...(r.dueIn != null ? { dueIn:r.dueIn } : {}) } });
+    (f.series || []).forEach(r => {
+      if (serieIn(r.id)) return;
+      d.series.push({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last || r.start, tpl:{ title:r.title, projectId:tagFor(r.tagId, null), note:r.note, ...(r.dueIn != null ? { dueIn:r.dueIn } : {}) } });
     });
-    const ids = new Set(db.tasks.map(t => t.id)); let added = 0, skipped = 0;
-    imData.tasks.forEach(t => {
+    const ids = new Set(d.tasks.map(t => t.id)); let added = 0, skipped = 0;
+    f.tasks.forEach(t => {
       if (t.id && ids.has(t.id)) { skipped++; return; }
       const id = t.id || uid(); ids.add(id);
       const x = { id, title:t.title, projectId:tagFor(t.tagId, t.tag), state:t.state, date:t.date, created:Date.now() + added, createdAt:t.createdAt || Date.now() };
       if (t.note) x.note = t.note;
       if (t.due) x.due = t.due;
-      const sr = t.seriesId && t.occ && serie(t.seriesId);
+      const sr = t.seriesId && t.occ && serieIn(t.seriesId);
       if (sr) { x.seriesId = sr.id; x.occ = t.occ; if (t.occ > sr.last) sr.last = t.occ; }
       if (t.state === 'doing') x.doingAt = t.doingAt || Date.now();
       if (t.state === 'waiting') x.waitingSince = t.waitingSince || t.date;
       if (t.state === 'done' && t.doneAt) x.doneAt = t.doneAt;
-      db.tasks.push(x); added++;
+      d.tasks.push(x); added++;
     });
-    save(); saveUi(); importer.close(); render();
-    toast(`${plural(added)} importée${added > 1 ? 's' : ''}${skipped ? ` · ${skipped} ignorée${skipped > 1 ? 's' : ''}` : ''}`, 'Annuler', () => { db = before; save(); render(); });
+    return { added, skipped };
+  }
+  /* every space of a file (format 3): each into the space of the same name, created if missing. Replacing: those spaces take the
+     file's name, colour and weekend, and every other space is deleted. The space shown stays, unless it was deleted */
+  function importSpaces(spaces, replace) {
+    let added = 0, skipped = 0;
+    const done = new Set();
+    spaces.forEach((f, i) => {
+      let s = sameSpace(f.name);
+      if (!s) s = addSpace(f.name, f.hue, f.we, i);
+      else if (replace && !done.has(s.id)) Object.assign(s, { name:f.name, hue:Number.isFinite(f.hue) ? f.hue : s.hue, we:f.we });
+      const r = importInto(root.data[s.id], f, replace && !done.has(s.id)); // two spaces of the file with the same name: both kept
+      done.add(s.id); added += r.added; skipped += r.skipped;
+    });
+    if (replace) { root.spaces.filter(s => !done.has(s.id)).forEach(s => delete root.data[s.id]); root.spaces = root.spaces.filter(s => done.has(s.id)); }
+    return { added, skipped, spaces:done.size };
+  }
+  imForm.addEventListener('submit', e => {
+    e.preventDefault(); if (!imData) return;
+    const before = structuredClone(whole()), replace = imMode() === 'replace', shown = cur;
+    const r = imData.spaces ? importSpaces(imData.spaces, replace) : importInto(db, imData, replace);
+    if (replace) ui.filter.clear();
+    importer.close(); repick();
+    save(); saveUi(); render();
+    const where = r.spaces > 1 ? ` dans ${r.spaces} espaces` : '';
+    toast(`${plural(r.added)} importée${r.added > 1 ? 's' : ''}${where}${r.skipped ? ` · ${r.skipped} ignorée${r.skipped > 1 ? 's' : ''}` : ''}`, 'Annuler', () => {
+      root = before; repick(shown); save(); render(); // back to the space shown before the import
+    });
   });
+  // root changed here: space id shown (another one if it is gone), its weekend setting perhaps changed
+  function repick(id = cur) {
+    const was = cur, we = showWe;
+    pick(id);
+    if (cur !== was) enterSpace();
+    else if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
+  }
   $('#im-close').onclick = () => importer.close();
   importer.addEventListener('click', e => { if (e.target === importer) importer.close(); });
 
@@ -3299,11 +3390,14 @@ const AncrageCore = (() => {
     if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence since this space was last shown
     render();
   }
-  function createSpace(name) {
-    const s = { id:uid(), name, hue:pickHue(spaceList().map(x => x.hue)), we:false, created:Date.now() };
+  // a new empty space, last in the list (i: rank among several created at once); its colour kept if free, else a free one
+  function addSpace(name, hue, we = false, i = 0) {
+    const taken = spaceList().map(x => x.hue);
+    const s = { id:uid(), name, hue:Number.isFinite(hue) && taken.every(h => hueGap(h, hue) >= HUE_NEAR) ? hue : pickHue(taken), we, created:Date.now() + i };
     root.spaces.push(s); root.data[s.id] = C.blank();
-    openSpace(s.id); save();
+    return s;
   }
+  function createSpace(name) { openSpace(addSpace(name).id); save(); }
   // its tasks, tags and rules go with it; the space shown moves to another one first. Never the last space (no button for it)
   function deleteSpace(s) {
     if (s.id === cur) openSpace(spaceList().find(x => x !== s).id);
