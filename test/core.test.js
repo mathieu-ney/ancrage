@@ -566,6 +566,23 @@ test('espaces : deux appareils s’accordent en un aller-retour', () => {
   assert.equal(names(ma), 'Travail · Perso');
 });
 
+test('espaces : un navigateur neuf, jamais modifié, prend la copie du compte telle quelle', () => {
+  assert.equal(C.isPristine(C.initial(false)), true);
+  // le compte a supprimé « Principal » il y a longtemps (trace expirée) : une fusion le ferait revenir, d'où le remplacement
+  const acc = twoSpaces(); acc.spaces.shift(); delete acc.data[C.MAIN];
+  assert.equal(names(C.mergeAll(C.initial(false), acc, T0)), 'Principal · Perso');
+  // la moindre trace d'usage : plus neuf
+  const used = [
+    r => { r.spaces[0].mt = T0; },                                                    // réglage changé (week-end, nom…)
+    r => { main(r).tasks.push({ id:'t', title:'T', state:'todo', date:TUE }); },
+    r => { main(r).projects.push({ id:'p', name:'P', hue:0, saved:true }); },
+    r => { main(r).gone['t:x'] = T0; },                                                // une tâche supprimée
+    r => { addSpace(r, 'perso', 'Perso', T0); },
+    r => { r.gone['w:autre'] = T0; }
+  ];
+  used.forEach(change => { const r = C.initial(false); change(r); assert.equal(C.isPristine(r), false); });
+});
+
 /* ---------- déplacer une tâche vers un autre espace ---------- */
 test('déplacer : la tâche change d’espace avec un nouvel identifiant, son tag la suit', () => {
   const r = twoSpaces(), from = main(r), to = r.data.perso;

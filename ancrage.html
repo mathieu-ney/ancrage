@@ -1478,6 +1478,10 @@ const AncrageCore = (() => {
   function digestAll(r) {
     return JSON.stringify(r.spaces.map(s => (s.mt || 0) + ' ' + body(s) + ' ' + digest(r.data[s.id])).sort());
   }
+  // data as a new browser starts it (initial) and never changed since: signing in takes the account's copy instead of merging,
+  // else its empty first space would come back on the account once the tombstone of its deletion there has expired
+  const isPristine = r => r.spaces.length === 1 && r.spaces[0].id === MAIN && !r.spaces[0].mt && !Object.keys(r.gone || {}).length
+    && (d => d && !d.tasks.length && !d.projects.length && !d.series.length && !Object.keys(d.gone || {}).length)(r.data[MAIN]);
   function dropOthersAll(r, other, now) {
     other.spaces.forEach(s => {
       if (!r.data[s.id]) r.gone['w:' + s.id] = now;
@@ -1529,7 +1533,7 @@ const AncrageCore = (() => {
     HUES, HUE_NEAR, hueGap, pickHue,
     DATA_VERSION, safeId, migrate, MAIN, blank, isData, initial,
     snapshot, stamp, merge, digest, dropOthers,
-    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, moveTask };
+    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask };
 })();
 </script>
 
@@ -3569,7 +3573,7 @@ const AncrageCore = (() => {
     pick(cur); // the same space, unless it was deleted there: then the first one
     toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
     closeMenu(false);
-    if (cur !== was) { enterSpace(); toast('Espace supprimé ' + where); }
+    if (cur !== was) { enterSpace(); if (!replace) toast('Espace supprimé ' + where); } // replaced: the person's choice, nothing deleted there
     else {
       if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
       if (editing) {
@@ -3609,6 +3613,8 @@ const AncrageCore = (() => {
     replace(json) { const r = takeData(json, 'sur un autre appareil', true); if (r) keep(); return r; },
     // what to write to the account: this tab's data merged with its current copy (null: not Ancrage data)
     merged(json) { const d = parseCopy(json); return d && JSON.stringify(C.mergeAll(whole(), d, Date.now())); },
+    // this browser's data never changed since it started empty (AncrageCore.isPristine)
+    pristine: () => C.isPristine(whole()),
     // "Celles de ce navigateur" when signing in: the account's other spaces, tasks, tags and rules are deleted
     dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthersAll(whole(), d, Date.now()); keep(); } },
     // the account's copy saved by a newer Ancrage: nothing may be sent over it
@@ -3728,7 +3734,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
     }
     ready = true; writeSync({ uid });
     if (!remote) return push();                                           // new account: this browser's tasks go up
-    if (keep === 'cloud') { data.replace(remote.json); state('ok'); return; }
+    if (keep === 'cloud' || data.pristine()) { data.replace(remote.json); state('ok'); return; } // nothing of its own here: the account's as it is
     if (keep === 'local') { data.dropOthers(remote.json); return push(true); }
     if (data.take(remote.json)?.extra) return push();                     // this browser has changes the account lacks
     state('ok');
