@@ -183,8 +183,6 @@ dialog{overflow:visible}
 .day-head .ddate{margin-left:auto}
 .dname{font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:-.015em;line-height:1.1}
 .day.is-past .dname{color:var(--ink-2)}
-.day.is-weekend:not(.is-today):not(.drop){background:color-mix(in oklab,var(--surface) 55%,var(--bg))} /* shown weekend: a column set back from the week */
-@media (max-width:1180px){ .grid{--we:1fr} } /* shown weekend: narrower than the other days only when there is room */
 .day{container-type:inline-size}
 /* narrow column (seven days on a small screen): the date goes on its own line under the day's name, the buttons stay on the right */
 @container (max-width:170px){
@@ -1776,7 +1774,7 @@ const AncrageCore = (() => {
 
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
-  const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, moveTo, DEMO,
+  const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, moveTo, DEMO,
     TODAY_ONLY, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now() });
@@ -2138,7 +2136,7 @@ const AncrageCore = (() => {
 
   function renderGrid() {
     const today = anchorDay(), dates = weekDates(); // the "today" column: on a weekend with the weekend hidden, the Monday after
-    grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : isWeekend(parse(d)) ? 'minmax(0,var(--we,.75fr))' : 'minmax(0,1fr)').join(' ')); // today ≈ 37 % of the row; weekend days (when shown) a little narrower
+    grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : 'minmax(0,1fr)').join(' ')); // today ≈ 37 % of the row; weekend days (when shown) as wide as the others
     grid.classList.toggle('has-today', dates.includes(today));
     const mine = db.tasks.filter(t => shownDate(t) === today), cnt = s => mine.filter(t => t.state === s).length;
     const isFin = !cnt('todo') && !cnt('doing') && cnt('done') > 0;
@@ -2156,7 +2154,7 @@ const AncrageCore = (() => {
       const caption = !segs.length ? (all.length ? 'Rien à traiter' : 'Aucune tâche')
         : !(c.doing + c.todo) ? `Tout est bouclé · ${n('done', 'terminée', 'terminées')}`
         : [c.done && n('done', 'terminée', 'terminées'), c.doing && n('doing', 'en cours', 'en cours'), c.todo && n('todo', 'à faire', 'à faire')].filter(Boolean).join(' · ');
-      const cls = (date === today ? ' is-today' : date < today ? ' is-past' : '') + (isWeekend(parse(date)) ? ' is-weekend' : '') + (ui.focus && date === anchorDay() ? ' focus-day' : '');
+      const cls = (date === today ? ' is-today' : date < today ? ' is-past' : '') +(ui.focus && date === anchorDay() ? ' focus-day' : '');
       const dn = dayName(date);
       return `<section class="day${cls}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
         <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span>${date === anchorDay() /* focus toggle: on today (next Monday on weekends) */
