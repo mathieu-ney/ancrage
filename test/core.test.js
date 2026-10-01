@@ -216,12 +216,12 @@ test('migration : seules les étapes manquantes sont appliquées', () => {
   const v4 = { v:4, projects:[], series:[], tasks:[{ id:'t', title:'T', state:'doing', date:TUE }] };
   C.migrate(v4, env);
   assert.equal(main(v4).tasks[0].doingAt, undefined);
-  // les exemples récents (marqués « ex ») ne sont jamais pris pour les anciens
+  // les exemples récents (marqués « ex ») ne sont jamais pris pour les anciens : ils partent dans l'espace Démo
   const ex = { projects:[{ id:'int', name:'Interne', hue:75 }], series:[], sample:true,
     tasks:[{ id:'a', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE, ex:true }] };
   C.migrate(ex, env);
-  assert.equal(main(ex).tasks.length, 1);
-  assert.equal(main(ex).sample, true);
+  assert.equal(main(ex).tasks.length, 0);
+  assert.deepEqual(ex.data['demo-' + C.MAIN].tasks.map(t => t.id), ['a']);
 });
 
 test('migration : une copie d’une version plus récente reste intacte', () => {
@@ -257,11 +257,29 @@ test('à chaque chargement : identifiants invalides remplacés, liens suivis', (
   assert.equal(u.seriesId, undefined); assert.equal(u.occ, undefined);
 });
 
-test('à chaque chargement : bandeau d’exemples retiré quand il n’en reste plus', () => {
-  const d = wrap({ sample:true, projects:[], series:[], tasks:[{ id:'t', title:'Point hebdo équipe', projectId:'int', state:'todo', date:TUE }] });
-  C.migrate(d, env);
-  assert.equal(main(d).sample, undefined);
-  assert.equal(main(d).tasks.length, 1); // une copie à jour : ses tâches ne sont pas prises pour d'anciens exemples
+test('migration : les exemples en attente du bandeau passent dans un espace « Démo », le même sur deux appareils', () => {
+  const v6 = () => ({ v:6, gone:{}, spaces:[{ id:C.MAIN, name:'Principal', hue:255, we:true, created:0 }, { id:'perso', name:'Perso', hue:28, we:false, created:1 }],
+    data:{
+      [C.MAIN]:{ gone:{}, series:[], sample:true,
+        projects:[{ id:'int', name:'Interne', hue:75 }, { id:'mig', name:'Migration SI', hue:28 }, { id:'p', name:'Perso', hue:200 }],
+        tasks:[{ id:'e1', title:'Point hebdo équipe', projectId:'int', state:'done', date:MON, ex:true },
+               { id:'e2', title:'Relancer le fournisseur ETL', projectId:'mig', state:'todo', date:TUE, ex:true },
+               { id:'m1', title:'Ma tâche', projectId:'int', state:'todo', date:TUE }] },     // à moi, sur un tag d'exemple : reste
+      perso:{ gone:{}, series:[], projects:[], tasks:[{ id:'x', title:'Courses', state:'todo', date:TUE }] } } });
+  const a = v6(), b = v6();
+  assert.equal(C.migrate(a, env), 'ok'); C.migrate(b, env);
+  assert.equal(names(a), 'Principal · Perso · Démo');
+  const demo = a.spaces[2], d = a.data[demo.id];
+  assert.equal(demo.id, 'demo-' + C.MAIN);
+  assert.equal(demo.we, true);                                              // le week-end de l'espace d'où viennent les exemples
+  assert.ok([255, 28].every(h => C.hueGap(h, demo.hue) >= C.HUE_NEAR));      // une couleur libre
+  assert.deepEqual(d.tasks.map(t => t.id), ['e1', 'e2']);
+  assert.deepEqual(d.projects.map(p => p.id), ['int', 'mig']);               // copies des tags des exemples
+  assert.ok(d.tasks.every(t => !('ex' in t)));
+  assert.deepEqual(main(a).tasks.map(t => t.id), ['m1']);
+  assert.equal(main(a).sample, undefined);
+  assert.equal(a.data.perso.tasks.length, 1);
+  assert.equal(names(C.mergeAll(a, b, T0)), 'Principal · Perso · Démo');    // pas deux « Démo »
 });
 
 /* ---------- tâches récurrentes dans les données, et rangement avant chaque enregistrement ---------- */
@@ -422,13 +440,6 @@ test('fusion : « seulement celles de ce navigateur » à la connexion supprime 
   acc.tasks.push({ id:'tX', title:'Du compte', state:'todo', date:TUE, created:5, mt:T0 - H });
   C.dropOthers(mine.d, acc, T0);
   assert.ok(!C.merge(mine.d, acc, T0).tasks.some(t => t.id === 'tX'));
-});
-
-test('fusion : le bandeau d’exemples suit les tâches d’exemple restantes', () => {
-  const a = { ...account(), sample:true }, b = account();
-  assert.equal(C.merge(a, b, T0).sample, undefined); // plus aucune tâche d'exemple
-  b.tasks[0].ex = true; b.tasks[0].mt = T0; // datée, comme après un enregistrement
-  assert.equal(C.merge(a, b, T0).sample, true);
 });
 
 test('fusion : deux appareils s’accordent en un aller-retour, sans se renvoyer les copies en boucle', () => {

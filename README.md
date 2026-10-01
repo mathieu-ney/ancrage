@@ -30,13 +30,13 @@ Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sa
 - **Menu ⋯** (accès rapide) : le compte (adresse et état de la synchronisation ; un clic ouvre Paramètres → Compte, ou la connexion Google sans compte), mode sombre, Aide (sur téléphone), « Gérer les tags » (la page de l'espace affiché dans les paramètres, ouverte sur ses tags), Paramètres.
 - **Paramètres** (`P`, ou menu ⋯) : une fenêtre en deux colonnes, les rubriques à gauche, la rubrique choisie à droite ; la dernière rubrique ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques en plein écran, puis la rubrique touchée (‹ pour revenir).
   - *Compte* : connexion / déconnexion, état de l'enregistrement, suppression du compte (confirmée dans la rubrique).
-  - *Données* : export, import (le fichier choisi, puis le mode), génération d'exemples.
+  - *Données* : export, import (le fichier choisi, puis le mode), création de l'espace Démo.
   - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
 - **Aide** (bouton ? à côté de ⋯ sur ordinateur, menu ⋯ sur téléphone) : présentée comme les paramètres, les rubriques à gauche (Souris et tactile, Clavier, Règles, Espaces, Compte), la rubrique choisie à droite ; la dernière ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques, puis la rubrique touchée.
 
 ## Espaces de travail
 
-Chaque espace a ses propres tâches, tags et règles de répétition : rien ne passe de l'un à l'autre (vues, filtres, recherche, exemples ne portent que sur l'espace affiché ; les tags de chaque espace se gèrent depuis sa page des paramètres).
+Chaque espace a ses propres tâches, tags et règles de répétition : rien ne passe de l'un à l'autre (vues, filtres et recherche ne portent que sur l'espace affiché ; les tags de chaque espace se gèrent depuis sa page des paramètres).
 
 - **Créer, gérer** : Paramètres → l'espace, ou Nouvel espace (aussi en bas du sélecteur) : nom, couleur, réglage « Afficher le week-end » propre à chaque espace, suppression (confirmée ; impossible pour le dernier espace). Les données d'avant les espaces forment le premier, « Principal », qu'on peut renommer.
 - **Changer d'espace** : dès deux espaces, le nom de l'espace affiché apparaît à côté du logo (à sa place sous 1 100 px de large) et un liseré de sa couleur court en haut de la fenêtre ; un clic ouvre la liste, `W` aussi, `1` à `9` ouvrent directement un espace (sur n'importe quel clavier, AZERTY compris). Changer d'espace ferme ce qui appartenait au précédent, son « Annuler » compris.
@@ -103,6 +103,6 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 - Glisser-déposer, raccourcis clavier, mode sombre
 - Export et import JSON, d'un espace ou de tous
 - Compte Google facultatif : mêmes espaces et tâches sur tous les appareils
-- Paramètres → Données → « Générer des exemples » : deux semaines de tâches fictives ajoutées aux siennes, qu'une bannière permet de garder ou d'effacer
+- Paramètres → Données → « Créer l'espace Démo » : deux semaines de tâches fictives dans un espace à part ; on s'en défait en supprimant l'espace
 
 Claudé par Mathieu Ney.

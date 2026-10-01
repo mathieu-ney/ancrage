@@ -799,7 +799,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   .app{padding-bottom:88px} /* the floating button never hides the last task */
   .theme-fab{display:none}
   .foot{padding-right:0}
-  /* sample banner on one line: "Tâches d'exemple." + Effacer · Garder */
+  /* banner on one line: its short message + its button */
   .note{flex-wrap:nowrap;gap:8px;padding:6px 6px 6px 12px}
   .note-msg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .note-long{display:none}
@@ -857,11 +857,6 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   </header>
 
 
-  <div class="note" id="sample-note" hidden>
-    <span class="note-msg"><b>Tâches d’exemple.</b><span class="note-long"> Ces tâches servent à montrer l’outil.</span></span>
-    <button class="ghost" type="button" id="clear-sample">Effacer<span class="note-long"> les exemples</span></button>
-    <button class="ghost" type="button" id="keep-sample"><span class="note-long">Les garder</span><span class="note-short">Garder</span></button>
-  </div>
   <div class="note" id="newer-note" role="alert" hidden> <!-- data saved by a newer version of Ancrage (see migrate): nothing is saved here -->
     <span class="note-msg"><b class="note-long">Version plus récente ailleurs.</b><span class="note-long"> Vos tâches ont été enregistrées par une version plus récente d’Ancrage : rechargez la page pour l’obtenir. D’ici là, rien n’est enregistré ici.</span><b class="note-short">Rien n’est enregistré.</b></span>
     <button class="ghost" type="button" id="newer-reload">Recharger</button>
@@ -1075,10 +1070,10 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
             <div class="sg-actions" id="im-actions" hidden><button class="primary" type="submit" id="im-go" disabled>Importer</button></div>
           </form>
           <div class="sg-block">
-            <h3>Exemples</h3>
+            <h3>Démo</h3>
             <div class="sg-row">
-              <p class="sg-note">Deux semaines de tâches fictives pour découvrir l’outil, ajoutées à celles de l’espace affiché. Une bannière permet ensuite de les garder ou de les effacer.</p>
-              <button class="ghost" type="button" id="sg-samples">Générer des exemples</button>
+              <p class="sg-note">Deux semaines de tâches fictives pour découvrir l’outil, dans un espace « Démo » à part : vos tâches n’y sont jamais mêlées. Pour s’en défaire, il suffit de supprimer cet espace.</p>
+              <button class="ghost" type="button" id="sg-samples">Créer l’espace Démo</button>
             </div>
           </div>
         </section>
@@ -1206,7 +1201,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
           <div class="sg-block">
             <h3>Espaces</h3>
             <dl class="help-list">
-              <dt>Un espace</dt><dd>ses propres tâches, tags et répétitions ; la recherche, les filtres et les exemples restent dans l’espace affiché</dd>
+              <dt>Un espace</dt><dd>ses propres tâches, tags et répétitions ; la recherche et les filtres restent dans l’espace affiché</dd>
               <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tags, suppression</dd>
               <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
               <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
@@ -1491,6 +1486,25 @@ const AncrageCore = (() => {
       if (d.sample) s.sample = true;
       Object.keys(d).forEach(k => delete d[k]);
       Object.assign(d, initial(!!env.showWe)); d.data[MAIN] = s;
+    },
+    // 7 · examples are no longer added to a space's tasks behind a banner (flag "sample", tasks marked "ex") but get a space of their
+    //     own: those still waiting to be kept or cleared go to a new "Démo" space (id taken from their space's, so two devices
+    //     migrating apart agree), with copies of their tags; the tags left without tasks go from their space at its next save (tidy)
+    (d, env) => {
+      Object.values(d.data || {}).forEach(s => { if (s && typeof s === 'object') delete s.sample; });
+      (Array.isArray(d.spaces) ? d.spaces.slice() : []).forEach(sp => {
+        const s = d.data?.[sp?.id];
+        if (!isData(s)) return;
+        const ex = s.tasks.filter(t => t.ex);
+        s.tasks.forEach(t => { delete t.ex; });
+        if (!ex.length) return;
+        const used = new Set(ex.map(t => t.projectId)), to = blank(), id = 'demo-' + String(sp.id).slice(0, 50);
+        to.projects = s.projects.filter(p => used.has(p.id)).map(p => ({ ...p }));
+        to.tasks = ex;
+        s.tasks = s.tasks.filter(t => !ex.includes(t));
+        d.spaces.push({ id, name:DEMO, hue:pickHue(d.spaces.map(x => x.hue)), we:!!sp.we, created:env.now });
+        d.data[id] = to;
+      });
     }
   ];
   const DATA_VERSION = MIGRATIONS.length, SPACES_V = 6;
@@ -1513,8 +1527,8 @@ const AncrageCore = (() => {
 
   /* ---------- workspaces: each one holds its own tags, tasks and rules, never mixed with another's ----------
      Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
-     One space's data = { projects, tasks, series, gone, sample? }: what the rest of this script calls d. */
-  const MAIN = 'main';
+     One space's data = { projects, tasks, series, gone }: what the rest of this script calls d. */
+  const MAIN = 'main', DEMO = 'Démo'; // DEMO: the name of the space the examples go to
   const blank = () => ({ projects:[], tasks:[], series:[], gone:{} });
   const isData = x => !!x && typeof x === 'object' && Array.isArray(x.tasks) && Array.isArray(x.projects);
   const initial = we => ({ v:DATA_VERSION, spaces:[{ id:MAIN, name:'Principal', hue:HUES[0], we, created:0 }], data:{ [MAIN]:blank() }, gone:{} });
@@ -1558,7 +1572,6 @@ const AncrageCore = (() => {
       if (!Array.isArray(s.series)) s.series = [];
       if (!s.gone || typeof s.gone !== 'object') s.gone = {};
       fixIds(s, env.uid);
-      if (s.sample && !s.tasks.some(t => t.ex)) delete s.sample; // every example task deleted one by one: the banner goes too
     });
     return 'ok';
   }
@@ -1610,14 +1623,13 @@ const AncrageCore = (() => {
     KINDS.forEach(([list, k]) => out[list].forEach(x => delete gone[k + ':' + x.id]));
     Object.keys(gone).forEach(key => { if (gone[key] < now - GONE_DAYS * 864e5) delete gone[key]; });
     out.gone = gone;
-    if ((a.sample || b.sample) && out.tasks.some(t => t.ex)) out.sample = true;
     return out;
   }
   // the content, whatever the order of the lists (or of the date inside an item): two copies with the same digest show the same data.
   // Tombstones are left out: one expired on a device and not yet on another (clocks) must not send copies back and forth.
   function digest(d) {
     const sorted = list => list.map(x => (x.mt || 0) + ' ' + body(x)).sort();
-    return JSON.stringify([KINDS.map(([list]) => sorted(d[list])), !!d.sample]);
+    return JSON.stringify(KINDS.map(([list]) => sorted(d[list])));
   }
   // "keep this browser's tasks" when signing in: every item only in `other` (the account's copy) is deleted here, dated now
   function dropOthers(d, other, now) {
@@ -1714,7 +1726,7 @@ const AncrageCore = (() => {
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
-    DATA_VERSION, safeId, migrate, MAIN, blank, isData, initial,
+    DATA_VERSION, safeId, migrate, MAIN, DEMO, blank, isData, initial,
     snapshot, stamp, merge, digest, dropOthers,
     snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask };
 })();
@@ -1742,7 +1754,7 @@ const AncrageCore = (() => {
 
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
-  const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, moveTo,
+  const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, moveTo, DEMO,
     TODAY_ONLY, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now() });
@@ -1792,20 +1804,6 @@ const AncrageCore = (() => {
     return { projects, tasks:[...tasks, ...nextWeekSample(wk)] };
   }
 
-  /* "Générer des exemples" (Aide): the example weeks join the tasks, marked (ex), until kept or cleared from the banner.
-     An example tag named like an existing one uses it; an example tag id already taken gets a new one. */
-  function addSamples() {
-    const ex = seed(), ids = {};
-    ex.projects.forEach(p => {
-      const same = db.projects.find(q => q.name.toLowerCase() === p.name.toLowerCase());
-      if (same) { ids[p.id] = same.id; return; }
-      ids[p.id] = proj(p.id) ? uid() : p.id;
-      db.projects.push({ ...p, id:ids[p.id] });
-    });
-    ex.tasks.forEach(t => { t.projectId = ids[t.projectId]; t.ex = true; db.tasks.push(t); });
-    db.sample = true;
-    fixHueClashes();
-  }
 
   /* A light next week for the examples: a few planned to-dos, nothing started yet */
   function nextWeekSample(wk) {
@@ -2255,7 +2253,6 @@ const AncrageCore = (() => {
   function render() {
     renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
-    $('#sample-note').hidden = !db.sample;
     $('#newer-note').hidden = !frozen;
     $('#focus-veil').hidden = !ui.focus;
   }
@@ -2676,16 +2673,16 @@ const AncrageCore = (() => {
     ui.roll = 0; ui.week = defaultWeek();
     addDate = null; render();
   }));
-  $('#keep-sample').onclick = () => { db.tasks.forEach(t => { delete t.ex; }); delete db.sample; save(); render(); };
-  $('#clear-sample').onclick = () => { // only the examples go; tags left without tasks go with them (save)
-    const before = structuredClone(db);
-    db.tasks = db.tasks.filter(t => !t.ex); delete db.sample; ui.filter.clear(); save(); saveUi(); render();
-    toast('Exemples effacés', 'Annuler', () => { db = before; save(); render(); });
-  };
+  /* "Créer l'espace Démo" (Paramètres → Données): the example weeks in a space of their own, never mixed with the person's tasks;
+     deleting that space is all it takes to be rid of them. A space already named "Démo" is opened as it is. */
   $('#sg-samples').onclick = () => {
     sg.close();
-    if (!db.sample) addSamples();
-    ui.roll = 0; ui.week = defaultWeek(); addDate = null; save(); render();
+    const there = spaceList().find(s => s.name.toLowerCase() === DEMO.toLowerCase());
+    if (there) { openSpace(there.id); return; }
+    openSpace(addSpace(DEMO).id);
+    const ex = seed(); // after openSpace: its weeks follow the new space's weekend setting
+    db.projects.push(...ex.projects); db.tasks.push(...ex.tasks);
+    fixHueClashes(); save(); render();
   };
 
   /* drag & drop: sort a task within its own state group (en cours / à faire / en attente / terminées),
