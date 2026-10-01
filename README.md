@@ -100,7 +100,7 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 - Relances depuis une tâche en attente
 - Tags : filtres, couleurs, anciens tags, gestion (renommer, fusionner, supprimer)
 - Recherche (loupe ou `S`) dans l'intitulé, la note et le tag de toutes les tâches, sans tenir compte des accents ; à venir d'abord, puis terminées. Entrée amène à la tâche (sa semaine, son groupe déplié), Maj + Entrée ouvre son détail
-- Glisser-déposer, raccourcis clavier, mode sombre
+- Glisser-déposer (une tâche tenue contre le bord gauche ou droit de la fenêtre fait défiler les jours, ou les semaines en vue Semaine), raccourcis clavier, mode sombre
 - Export et import JSON, d'un espace ou de tous
 - Compte Google facultatif : mêmes espaces et tâches sur tous les appareils
 - Paramètres → Données → « Créer l'espace Démo » : deux semaines de tâches fictives dans un espace à part ; on s'en défait en supprimant l'espace

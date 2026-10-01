@@ -378,6 +378,24 @@ dialog{overflow:visible}
 .task.ins-before::before,.task.ins-after::after{content:"";position:absolute;left:2px;right:2px;height:2px;border-radius:2px;background:var(--ink);pointer-events:none}
 .task.ins-before::before{top:-4px}
 .task.ins-after::after{bottom:-4px}
+/* dragging: a band on each side of the window; held there, the days move on.
+   A faint veil at rest, outlined with its label when the pointer comes near, lit with its chevron nudging outwards when held there */
+.drag-edge{position:fixed;top:12px;bottom:12px;z-index:8;width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  border:1.5px solid transparent;border-radius:12px;background:color-mix(in oklab,var(--surface) 35%,transparent);color:var(--muted);
+  transition:background .2s,border-color .2s,color .2s}
+.drag-edge[hidden]{display:none}
+.drag-edge[data-dir="-1"]{left:6px;--nudge:-4px}
+.drag-edge[data-dir="1"]{right:6px;--nudge:4px}
+.drag-edge svg,.drag-edge span{pointer-events:none;transition:opacity .2s}
+.drag-edge svg{opacity:.45}
+.drag-edge span{opacity:0;writing-mode:vertical-rl;font-size:12.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.drag-edge[data-dir="-1"] span{transform:rotate(180deg)}
+.drag-edge.near{border-color:var(--line-2);background:color-mix(in oklab,var(--surface) 88%,transparent);color:var(--ink-2)}
+.drag-edge:is(.near,.hot) :is(svg,span){opacity:1}
+.drag-edge.hot{border-color:var(--ink);background:var(--surface-2);color:var(--ink)}
+.drag-edge.hot svg{animation:edge-nudge 1.1s ease-in-out infinite}
+@keyframes edge-nudge{50%{transform:translateX(var(--nudge))}}
+@media (prefers-reduced-motion: reduce){.drag-edge.hot svg{animation:none}}
 .day.is-today .task[data-state="done"]{opacity:.6}
 .day.is-today .task[data-state="done"]:hover{opacity:1}
 .task[data-state="done"]:hover{background:var(--surface-2);border-color:var(--line)}
@@ -871,6 +889,10 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   </div>
 
   <main class="grid" id="grid" aria-live="polite"></main>
+  <!-- while a task is dragged: holding it on an edge shows the previous / next days (or week) -->
+  <div class="drag-edge" data-dir="-1" aria-hidden="true" hidden><svg width="18" height="18" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
+  <div class="drag-edge" data-dir="1" aria-hidden="true" hidden><svg width="18" height="18" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
+  <div id="drag-keep" style="position:fixed;width:0;height:0;overflow:hidden"></div> <!-- the dragged card, kept in the page while the days change so its dragend still arrives -->
   <div class="focus-veil" id="focus-veil" title="Quitter le mode focus" hidden></div>
 
   <footer class="foot">
@@ -1147,7 +1169,7 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
             <dl class="help-list">
               <dt>Clic sur la tâche</dt><dd>détail</dd>
               <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
-              <dt>Glisser une tâche</dt><dd>changer de jour</dd>
+              <dt>Glisser une tâche</dt><dd>changer de jour ; tenue contre un bord de la fenêtre, les jours défilent</dd>
             </dl>
           </div>
         </section>
@@ -2664,8 +2686,9 @@ const AncrageCore = (() => {
     ui.moreOpen = false; saveUi(); render();
   });
 
-  $('#prev').onclick = () => { if (ui.view === 'rolling') ui.roll--; else ui.week = addDays(ui.week, -7); addDate = null; render(); };
-  $('#next').onclick = () => { if (ui.view === 'rolling') ui.roll++; else ui.week = addDays(ui.week, 7); addDate = null; render(); };
+  const stepView = dir => { if (ui.view === 'rolling') ui.roll += dir; else ui.week = addDays(ui.week, 7 * dir); addDate = null; render(); };
+  $('#prev').onclick = () => stepView(-1);
+  $('#next').onclick = () => stepView(1);
   $('#today').onclick = () => { ui.roll = 0; ui.week = defaultWeek(); addDate = null; render(); };
   document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
     if (ui.view === b.dataset.view) return;
@@ -2690,14 +2713,54 @@ const AncrageCore = (() => {
   let dragId = null, dropAt = null;          // dropAt = { list, before: task li | null }
   const rankOf = t => t.rank ?? Infinity;    // manual order; tasks never sorted yet keep creation order, after the sorted ones
   const clearDropMarks = () => grid.querySelectorAll('.drop,.ins-before,.ins-after').forEach(n => n.classList.remove('drop', 'ins-before', 'ins-after'));
+  let dragView = null;                       // { roll, week } when the drag began: back there if the task is not dropped on a day
   grid.addEventListener('dragstart', e => {
     const li = e.target.closest('.task'); if (!li) return;
     dragId = li.dataset.id; li.classList.add('dragging');
+    dragView = { roll:ui.roll, week:ui.week };
     e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+    if (!ui.focus) dragEdges.forEach(n => { n.querySelector('span').textContent = $(n.dataset.dir < 0 ? '#prev' : '#next').getAttribute('aria-label'); n.hidden = false; });
   });
-  // on document: after a drop the source card is re-rendered away, so its dragend never bubbles to the grid
-  const endDrag = () => { dragId = null; dropAt = null; stopEdgeScroll(); grid.querySelectorAll('.dragging').forEach(n => n.classList.remove('dragging')); clearDropMarks(); };
-  document.addEventListener('dragend', endDrag);
+  // on document: after a drop the source card is re-rendered away, so its dragend never bubbles to the grid.
+  // cancelled (Escape, dropped elsewhere): the days shown while dragging go back to where the drag began
+  const endDrag = cancelled => {
+    const back = cancelled === true && dragId && dragView && (ui.roll !== dragView.roll || +ui.week !== +dragView.week);
+    dragId = null; dropAt = null; stopEdgeScroll(); coolEdge(); nearEdges(null); dragEdges.forEach(n => { n.hidden = true; });
+    dragKeep.innerHTML = '';
+    grid.querySelectorAll('.dragging').forEach(n => n.classList.remove('dragging')); clearDropMarks();
+    if (back) { ui.roll = dragView.roll; ui.week = dragView.week; addDate = null; render(); }
+    dragView = null;
+  };
+  document.addEventListener('dragend', () => endDrag(true));
+  // held on a side band (or on ‹ ›) the days move on: one day in "Adaptatif", a week in "Semaine", again and again while it stays there.
+  // The dragged card is set aside in the page first: re-rendered away, its drag would end without a dragend
+  const dragEdges = [...document.querySelectorAll('.drag-edge')], dragKeep = $('#drag-keep');
+  let edgeEl = null, edgeTimer = 0, edgeSeen = 0;   // edgeSeen: last dragover there (the browser repeats it while the pointer rests)
+  const edgeWait = first => first ? 550 : ui.view === 'rolling' ? 420 : 850;
+  function armEdge(el, first) {
+    el.classList.add('hot');
+    edgeTimer = setTimeout(() => {
+      if (Date.now() - edgeSeen > 700) { coolEdge(); return; } // no news of the pointer: stop rather than run on
+      const src = !dragKeep.firstChild && grid.querySelector('.task.dragging');
+      if (src) dragKeep.append(src);
+      stepView(+el.dataset.dir || (el.id === 'prev' ? -1 : 1));
+      grid.querySelector(`.task[data-id="${dragId}"]`)?.classList.add('dragging');
+      if (edgeEl === el) armEdge(el, false);
+    }, edgeWait(first));
+  }
+  function coolEdge() { clearTimeout(edgeTimer); edgeEl?.classList.remove('hot'); edgeEl = null; }
+  const EDGE_NEAR = 170;                     // px from the window's side where its band shows itself
+  const nearEdges = x => dragEdges.forEach(n => n.classList.toggle('near', x !== null && (n.dataset.dir < 0 ? x < EDGE_NEAR : x > innerWidth - EDGE_NEAR)));
+  document.addEventListener('dragover', e => {
+    if (!dragId) return;
+    nearEdges(e.clientX);
+    const el = ui.focus ? null : e.target.closest?.('.drag-edge, #prev, #next');
+    if (el) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; edgeSeen = Date.now(); }
+    if (el === edgeEl) return;
+    coolEdge();
+    if (el) { edgeEl = el; armEdge(el, true); }
+  });
+  document.addEventListener('drop', e => { if (dragId && e.target.closest?.('.drag-edge, #prev, #next')) { e.preventDefault(); endDrag(true); } });
   // while dragging a task, the page scrolls from a wide band at the top / bottom of the window (the browser's own one is a few pixels),
   // faster the closer to the edge
   let edgeY = null, edgeRaf = 0;
@@ -2718,7 +2781,7 @@ const AncrageCore = (() => {
     if (!edgeRaf && edgeSpeed()) edgeRaf = requestAnimationFrame(edgeStep);
   });
   document.addEventListener('drop', stopEdgeScroll);
-  document.addEventListener('dragleave', e => { if (!e.relatedTarget) stopEdgeScroll(); }); // pointer left the window
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) { stopEdgeScroll(); coolEdge(); nearEdges(null); } }); // pointer left the window
   grid.addEventListener('dragover', e => {
     const day = e.target.closest('.day'); if (!day || !dragId) return;
     clearDropMarks(); dropAt = null;
