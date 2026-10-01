@@ -10,4 +10,4 @@ require('http').createServer((q, s) => {
     if (e) { s.writeHead(404); s.end(); return; }
     s.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] }); s.end(d);
   });
-}).listen(8766);
+}).listen(process.env.PORT || 8766); // PORT: another port when 8766 is taken (launch.json, autoPort)
