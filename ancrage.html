@@ -129,7 +129,11 @@ dialog{overflow:visible}
 /* Filters */
 .bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-block:8px 12px}
 .bar #add-open{flex:none;margin-left:auto} /* always on the tags' row, at the right */
-.bar .sr-chip{display:none} /* search from the tags' row: phone only (the header has its own button) */
+/* search: a chip like the tags, heading their row (the header keeps the time and the app); an icon only below 900 px */
+.bar .sr-chip{flex:none;margin-top:4px;color:var(--ink)}
+.sr-chip .kbd{margin:0;font-size:10px;color:var(--muted);opacity:1}
+.bar .filters{padding-top:4px} /* the search and the first row of tags centred on "Ajouter" (38 px) */
+@media (max-width:900px){ .bar .sr-chip{width:30px;padding:0;justify-content:center} .sr-txt,.sr-chip .kbd{display:none} }
 .filters{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap} /* too many tags: they wrap inside their own block, whose top lines up with the button */
 .chip{height:30px;padding:0 11px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--ink-2)}
 .chip:hover{border-color:var(--line-2)}
@@ -786,10 +790,9 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   .filters{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none;overscroll-behavior-x:contain}
   .filters::-webkit-scrollbar{display:none}
   .filters .chip{flex:none}
-  /* search: no room left in the header, so its button heads the tags' row (which stays put while the tags scroll) */
-  .top .search-btn{display:none}
-  .bar .sr-chip{display:inline-flex;flex:none;width:30px;padding:0;justify-content:center;color:var(--ink)}
-  .sr-chip + .filters{margin-left:0;padding-left:0}
+  /* search: a round chip heading the tags' row (it stays put while the tags scroll) */
+  .bar .sr-chip{margin-top:0}
+  .bar .filters{margin-left:0;padding-left:0;padding-top:0}
   .bar #add-open{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9;width:56px;height:56px;padding:0;border-radius:50%;display:grid;place-items:center;box-shadow:var(--shadow);font-size:28px;font-weight:500;line-height:1}
   .add-plus{margin:0}
   .add-txt,#add-open .kbd{display:none}
@@ -845,9 +848,6 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
       <button type="button" data-view="rolling" aria-pressed="true" title="Autour d’aujourd’hui, selon la taille de l’écran">Adaptatif</button>
       <button type="button" data-view="week" aria-pressed="false" title="Du lundi au vendredi, semaine par semaine">Semaine</button>
     </div>
-    <button class="icon-btn search-btn" id="search-btn" type="button" aria-haspopup="dialog" aria-label="Rechercher une tâche" title="Rechercher (S)">
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
     <button class="icon-btn help-btn" id="help-btn" type="button" aria-label="Aide" title="Aide">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>
     </button>
@@ -868,8 +868,8 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   </div>
 
   <div class="bar">
-    <button class="chip sr-chip search-btn" type="button" aria-haspopup="dialog" aria-label="Rechercher une tâche" title="Rechercher">
-      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <button class="chip sr-chip" id="search-btn" type="button" aria-haspopup="dialog" aria-label="Rechercher une tâche" title="Rechercher (S)">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="sr-txt">Rechercher</span><span class="kbd">S</span>
     </button>
     <div class="filters" id="filters" role="group" aria-label="Filtrer par tag"></div>
     <button class="primary" id="add-open" type="button" title="Nouvelle tâche (A)" aria-label="Ajouter une tâche"><span class="add-plus" aria-hidden="true">+</span><span class="add-txt">Ajouter</span><span class="kbd">A</span></button>
@@ -3605,7 +3605,7 @@ const AncrageCore = (() => {
     check.focus({ preventScroll:true });
     if (detail) openEditor(t);
   }
-  document.querySelectorAll('.search-btn').forEach(b => { b.onclick = openSearch; }); // header, or the tags' row on a phone
+  $('#search-btn').onclick = openSearch;
   $('#sr-close').onclick = () => search.close();
   search.addEventListener('click', e => { if (e.target === search) search.close(); });
   srInput.addEventListener('input', () => runSearch());
