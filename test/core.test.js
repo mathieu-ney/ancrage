@@ -91,7 +91,7 @@ test('changer d’état', () => {
 
   const early = { state:'todo', date:FRI, rank:3 };
   assert.equal(C.applyState(early, 'done', c), true);
-  assert.deepEqual(early, { state:'done', date:TUE, prev:'todo', doneAt:c.now }); // terminée en avance : ramenée au jour où elle l'a été
+  assert.deepEqual(early, { state:'done', date:FRI, prev:'todo', doneAt:c.now }); // terminée en avance : elle reste au jour où elle était
 
   const late = { state:'todo', date:'2026-09-10' };
   C.applyState(late, 'doing', c);

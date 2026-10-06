@@ -1357,7 +1357,7 @@ const AncrageCore = (() => {
     t.date = shownDate(t, { today, showWe }); // acting on a task happens where it is shown (today for carried ones), not back in the past
     if (from === 'done') delete t.doneAt;                        // leaving "done" erases its completion date
     delete t.rank;                                               // joins the end of its new group
-    if (s === 'done') { t.prev = from; t.doneAt = now; if (t.date > today) t.date = today; } // finished ahead of time: it moves to today, the day it was actually done
+    if (s === 'done') { t.prev = from; t.doneAt = now; } // finished ahead of time: it stays on the day it was shown on
     if (s === 'doing') t.doingAt = now;
     if (TODAY_ONLY[s]) t.date = anchorDay(today, showWe);
     if (s === 'waiting' && !(from === 'done' && t.prev === 'waiting' && t.waitingSince)) t.waitingSince = today;
@@ -2429,10 +2429,7 @@ const AncrageCore = (() => {
   const focusCard = id => grid.querySelector(`.task[data-id="${id}"] .check`)?.focus({ preventScroll:true });
   function setState(t, s) {
     if (t.state === s) return;
-    const was = shownDate(t);
     applyState(t, s); ui.flash = t.id; save(); render(); focusCard(t.id);
-    const now = shownDate(t); // finished in a future week: it left the screen for today
-    if (s === 'done' && now !== was && !weekDates().includes(now)) toast('Terminée aujourd’hui', 'Voir', () => goTo(now));
   }
   const toggle = t => setState(t, t.state === 'done' ? (t.prev && t.prev !== 'done' ? t.prev : 'todo') : 'done');
 
