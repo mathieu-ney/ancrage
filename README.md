@@ -6,7 +6,7 @@ L'application tient dans un seul fichier : [`ancrage.html`](ancrage.html).
 
 ## Utilisation
 
-- **En ligne** : https://ancrage-tasks.web.app (Firebase Hosting), aussi publiée comme artefact claude.ai.
+- **En ligne** : https://ancrage-tasks.web.app (Firebase Hosting).
 - **Sur mobile** : ouvrir l'adresse ci-dessus, puis « Installer l'application » (Chrome Android) ou Partager → « Sur l'écran d'accueil » (Safari iOS). L'application s'ouvre ensuite sans réseau grâce au service worker (`sw.js`).
 - **En local** : ouvrir `ancrage.html` dans un navigateur (double-clic), ou lancer le serveur de test :
 
@@ -46,7 +46,7 @@ Chaque espace a ses propres tâches, tags et règles de répétition : rien ne p
 
 ## Compte et synchronisation
 
-Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les tâches suivent le compte sur tous les appareils (version en ligne ou `localhost` ; pas dans l'artefact claude.ai ni en fichier ouvert localement, où l'entrée du menu n'apparaît pas et la rubrique Compte le signale).
+Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les tâches suivent le compte sur tous les appareils (version en ligne ou `localhost` ; pas en fichier ouvert localement, où l'entrée du menu n'apparaît pas et la rubrique Compte le signale).
 
 - **Authentification** : Firebase Authentication, fournisseur Google (activé dans la console du projet `ancrage-tasks`).
 - **Données** : Cloud Firestore, un document par compte, `users/{uid}`, qui contient tout l'état de l'appli en JSON (le même que dans `localStorage` : `{ v, spaces, data, gone }`, la liste des espaces et, pour chacun, ses tags, tâches et règles), plus `rev` (date de l'envoi), `by` (onglet auteur) et `updatedAt`.
