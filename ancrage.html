@@ -3862,7 +3862,7 @@ const AncrageCore = (() => {
   function renderSpace() {
     const s = space(), many = spaceList().length > 1 && !!s;
     wsBtn.hidden = $('.ws-sep').hidden = $('#ws-bar').hidden = !many;
-    document.title = many ? `${s.name} · Ancrage` : 'Ancrage';
+    document.title = many ? `Ancrage · ${s.name}` : 'Ancrage'; // app name first: the installed app's title bar then shows it as is, instead of prefixing "Ancrage - "
     if (!many) { closeWsMenu(false); syncTitleBar(); return; }
     wsBtn.style.cssText = $('#ws-bar').style.cssText = `--h:${s.hue};--cm:1`;
     syncTitleBar();
