@@ -1007,7 +1007,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   </form>
 </dialog>
 
-<!-- quick access: the account (once the account script runs), the space's weekend, dark mode, help (phone), then the settings -->
+<!-- quick access: the account (once the account script runs), the space's weekend, dark mode, help (phone), a new space (a single one), then the settings -->
 <div class="menu app-menu" id="app-menu" role="menu" aria-label="Plus d’actions" hidden>
   <button type="button" role="menuitem" data-act="account" class="am-acct" hidden>
     <span class="am-av" id="am-av" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.5c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
@@ -1018,6 +1018,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   <button type="button" role="menuitem" data-act="help" class="mi-help">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>Aide</button>
   <hr>
+  <button type="button" role="menuitem" data-act="newspace" aria-haspopup="dialog" hidden> <!-- a single space only (openAppMenu): from 2 on, the spaces bar has its own -->
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Nouvel espace</button>
   <button type="button" role="menuitem" data-act="tags" aria-haspopup="dialog"> <!-- the tags of the space shown, in its settings page -->
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5v3.6c0 .4.2.8.4 1l5.5 5.5c.4.4 1 .4 1.4 0l3.6-3.6c.4-.4.4-1 0-1.4L7.9 3.1c-.3-.3-.6-.4-1-.4H3.3c-.4 0-.8.4-.8.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="5.4" cy="5.6" r="1.1" fill="currentColor"/></svg>Gérer les tags</button>
   <button type="button" role="menuitem" data-act="settings" aria-haspopup="dialog">
@@ -3342,6 +3344,7 @@ const AncrageCore = (() => {
   /* ---------- "⋯" menu in the header: the account, the space's weekend, dark mode, help (phone), the settings ---------- */
   const appMenu = $('#app-menu'), appMenuBtn = $('#app-menu-btn');
   function openAppMenu() {
+    appMenu.querySelector('[data-act="newspace"]').hidden = spaceList().length > 1;
     appMenu.hidden = false; appMenuBtn.setAttribute('aria-expanded', 'true');
     const r = appMenuBtn.getBoundingClientRect(), w = appMenu.getBoundingClientRect().width;
     appMenu.style.top = (r.bottom + 6) + 'px';
@@ -3359,6 +3362,7 @@ const AncrageCore = (() => {
     closeAppMenu(false);
     if (b.dataset.act === 'settings') openSettings();
     else if (b.dataset.act === 'tags') openTags();
+    else if (b.dataset.act === 'newspace') openSettings('new', '#wm-new-name');
     // signed in: the account's section; signed out: straight to Google (the sign-in button's handler, in the account script)
     else if (b.dataset.act === 'account') window.ancrageData.account ? openSettings('account') : $('#sg-account-btn').click();
     else if (b.dataset.act === 'theme') toggleTheme();
