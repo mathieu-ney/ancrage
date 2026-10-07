@@ -483,9 +483,13 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
 .ed-actions-r{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 /* "Déplacer vers…" (task detail, from 2 spaces on): the other spaces, in a list opening upwards */
 .mv{position:relative}
-.mv-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
-.mv-btn[aria-expanded="true"]{border-color:var(--ink)}
-.mv-pop{top:auto;bottom:calc(100% + 6px);left:auto;right:0;width:250px}
+.ed-head-r{display:flex;align-items:center;gap:2px}
+.ed-head .icon-btn[aria-expanded="true"]{background:var(--surface-2);color:var(--ink)}
+.mv-pop{left:auto;right:0;width:250px}
+.mv-pop .mi-ic{flex:none;width:16px;display:grid;place-items:center;color:var(--ink-2)}
+.mv-pop .chev{margin-left:auto;display:grid;color:var(--muted)}
+.mv-pop .mback{font-weight:600}
+.mv-pop .mi-danger,.mv-pop .mi-danger .mi-ic{color:oklch(.55 .19 25)}
 .mv-pop button{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left;cursor:pointer;font-size:13.5px;color:var(--ink)}
 .mv-pop button:hover,.mv-pop button:focus-visible{background:var(--surface-2);outline:none}
 .mv-pop button:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -953,9 +957,17 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
   <form class="ed" id="ed-form">
     <div class="ed-head">
       <h2 id="ed-heading">Détail</h2>
-      <button class="icon-btn" type="button" id="ed-close" aria-label="Fermer" title="Fermer (Échap)">
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      </button>
+      <span class="ed-head-r">
+        <span class="mv" id="ed-mv"> <!-- every action on the task: Dupliquer, Déplacer vers… (from 2 spaces on), Créer une relance (waiting), Supprimer -->
+          <button class="icon-btn" type="button" id="ed-more" aria-haspopup="menu" aria-expanded="false" aria-controls="ed-mv-pop" aria-label="Actions" title="Actions">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="12.5" cy="8" r="1.4" fill="currentColor"/></svg>
+          </button>
+          <div class="pp-pop mv-pop" id="ed-mv-pop" role="menu" hidden></div>
+        </span>
+        <button class="icon-btn" type="button" id="ed-close" aria-label="Fermer" title="Fermer (Échap)">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </span>
     </div>
     <label class="field"><span>Intitulé</span><input id="ed-title" type="text" maxlength="160" required></label>
     <div class="row2">
@@ -988,15 +1000,6 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
     <div class="ed-actions">
       <button class="danger" type="button" id="ed-delete">Supprimer</button>
       <span class="ed-actions-r">
-        <span class="mv" id="ed-mv" hidden> <!-- from 2 spaces on -->
-          <button class="ghost mv-btn" type="button" id="ed-move" aria-haspopup="menu" aria-expanded="false" aria-controls="ed-mv-pop">
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Déplacer vers…
-          </button>
-          <div class="pp-pop mv-pop" id="ed-mv-pop" role="menu" aria-label="Déplacer vers l’espace" hidden></div>
-        </span>
-        <button class="ghost follow-btn" type="button" id="ed-dup">
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.2" y="5.2" width="8.6" height="8.6" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 2.8A1.8 1.8 0 0 0 9 2.2H4a1.8 1.8 0 0 0-1.8 1.8v5a1.8 1.8 0 0 0 .6 1.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Dupliquer
-        </button>
         <button class="ghost follow-btn" type="button" id="ed-follow" hidden>
           <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Créer une relance
         </button>
@@ -3128,35 +3131,63 @@ const AncrageCore = (() => {
   edForm.addEventListener('submit', e => { e.preventDefault(); editor.close(); });
   $('#ed-follow').onclick = () => { const t = editing; if (!t) return; editor.close(); openFollowUp(t); };
   $('#ed-delete').onclick = () => { const t = editing; if (!t) return; editor.close(); deleteTask(t); };
-  $('#ed-dup').onclick = () => { const t = editing; if (!t) return; editor.close(); duplicateTask(t, true); };
 
-  /* "Déplacer vers…" (from 2 spaces on): the task goes to another space, a recurring one with its rule and every occurrence,
-     its tag following (moveTask); "Annuler" brings back both spaces as they were */
-  const edMv = $('#ed-mv'), edMove = $('#ed-move'), edMvPop = $('#ed-mv-pop');
-  function syncEdMove() { edMv.hidden = spaceList().length < 2; closeMovePop(false); }
-  function openMovePop() {
+  /* the "⋯" menu of the detail: every action on the task. "Déplacer vers…" (from 2 spaces on) opens the list of the other spaces
+     in place: the task goes there, a recurring one with its rule and every occurrence, its tag following (moveTask);
+     "Annuler" brings back both spaces as they were */
+  const edMore = $('#ed-more'), edMvPop = $('#ed-mv-pop');
+  const DUP_IC = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.2" y="5.2" width="8.6" height="8.6" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 2.8A1.8 1.8 0 0 0 9 2.2H4a1.8 1.8 0 0 0-1.8 1.8v5a1.8 1.8 0 0 0 .6 1.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const MOVE_IC = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l5.8 3L8 8.2 2.2 5.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 8.2L8 11.2l5.8-3M2.2 11L8 14l5.8-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DEL_IC = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.3h10.4M6.3 4.3V2.8h3.4v1.5M4.2 4.3l.6 8.6a1.2 1.2 0 0 0 1.2 1.1h4a1.2 1.2 0 0 0 1.2-1.1l.6-8.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const syncEdMove = () => closeMovePop(false);
+  function renderMovePop(panel) {
     const t = editing; if (!t) return;
-    const n = t.seriesId ? seriesTasks(serie(t.seriesId)).length : 0;
-    edMvPop.innerHTML = (t.seriesId ? `<p class="mv-note">Tâche récurrente : la répétition${n > 1 ? ` et ses ${n} occurrences suivent` : ' suit'}.</p>` : '')
-      + spaceList().filter(s => s.id !== cur).map(s => `<button type="button" role="menuitem" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span></button>`).join('');
-    edMvPop.hidden = false; edMove.setAttribute('aria-expanded', 'true');
-    edMvPop.querySelector('button')?.focus();
+    const item = (act, ic, label, extra = '') => `<button type="button" role="menuitem" data-act="${act}"${extra}><span class="mi-ic">${ic}</span>${label}</button>`;
+    if (panel === 'move') {
+      const n = t.seriesId ? seriesTasks(serie(t.seriesId)).length : 0;
+      edMvPop.setAttribute('aria-label', 'Déplacer vers l’espace');
+      edMvPop.innerHTML = `<button type="button" role="menuitem" class="mback" data-act="back"><span class="mi-ic">${CHEV_L}</span>Déplacer vers</button><hr>`
+        + (t.seriesId ? `<p class="mv-note">Tâche récurrente : la répétition${n > 1 ? ` et ses ${n} occurrences suivent` : ' suit'}.</p>` : '')
+        + spaceList().filter(s => s.id !== cur).map(s => `<button type="button" role="menuitem" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span></button>`).join('');
+    } else {
+      edMvPop.setAttribute('aria-label', 'Actions');
+      edMvPop.innerHTML = item('dup', DUP_IC, 'Dupliquer')
+        + (spaceList().length > 1 ? item('move', MOVE_IC, 'Déplacer vers…<span class="chev">' + CHEV_R + '</span>', ' aria-haspopup="menu"') : '')
+        + (t.state === 'waiting' ? item('follow', PLUS, 'Créer une relance') : '')
+        + '<hr>' + item('delete', DEL_IC, 'Supprimer', ' class="mi-danger"');
+    }
+    edMvPop.dataset.panel = panel || '';
+  }
+  function openMovePop(panel, focusSel) {
+    renderMovePop(panel);
+    edMvPop.hidden = false; edMore.setAttribute('aria-expanded', 'true');
+    (edMvPop.querySelector(focusSel) || edMvPop.querySelector('button'))?.focus();
   }
   function closeMovePop(refocus) {
     if (edMvPop.hidden) return;
-    edMvPop.hidden = true; edMove.setAttribute('aria-expanded', 'false');
-    if (refocus) edMove.focus();
+    edMvPop.hidden = true; edMore.setAttribute('aria-expanded', 'false');
+    if (refocus) edMore.focus();
   }
-  edMove.onclick = () => edMvPop.hidden ? openMovePop() : closeMovePop(false);
+  edMore.onclick = () => edMvPop.hidden ? openMovePop() : closeMovePop(false);
   edMvPop.addEventListener('click', e => {
-    const b = e.target.closest('button[data-id]'), t = editing; if (!b || !t) return;
-    editor.close(); moveToSpace(t, b.dataset.id);
+    const b = e.target.closest('button'), t = editing; if (!b || !t) return;
+    const act = b.dataset.act;
+    if (act === 'move') { openMovePop('move'); return; }
+    if (act === 'back') { openMovePop('', '[data-act="move"]'); return; }
+    editor.close();
+    if (b.dataset.id) moveToSpace(t, b.dataset.id);
+    else if (act === 'dup') duplicateTask(t, true);
+    else if (act === 'follow') openFollowUp(t);
+    else if (act === 'delete') deleteTask(t);
   });
+  // ↑ ↓ from item to item; → opens "Déplacer vers…", ← or Échap comes back from it; Échap closes the menu, not the detail
   edMvPop.addEventListener('keydown', e => {
-    const items = [...edMvPop.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    const items = [...edMvPop.querySelectorAll('button')], i = items.indexOf(document.activeElement), inMove = edMvPop.dataset.panel === 'move';
     if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMovePop(true); } // the list closes, not the detail
+    else if (e.key === 'ArrowRight' && document.activeElement.dataset.act === 'move') { e.preventDefault(); openMovePop('move'); }
+    else if ((e.key === 'ArrowLeft' || e.key === 'Escape') && inMove) { e.preventDefault(); e.stopPropagation(); openMovePop('', '[data-act="move"]'); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMovePop(true); }
   });
   editor.addEventListener('pointerdown', e => { if (!edMvPop.hidden && !e.target.closest('#ed-mv')) closeMovePop(false); });
   editor.addEventListener('close', () => closeMovePop(false));
