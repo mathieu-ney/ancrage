@@ -3230,6 +3230,7 @@ const AncrageCore = (() => {
   // Clicking the backdrop (outside the detail) closes it; the form fills the dialog, so only backdrop clicks target the dialog itself
   editor.addEventListener('click', e => { if (e.target === editor) editor.close(); });
   editor.addEventListener('close', () => {
+    if (editor.open) return; // "close" fires later: the detail already reopened on another task (a copy just made) stays on it
     editing = null; edPP.close(false);
     // opened with a click or a tap: the focus it hands back to the task (even on Échap) shows no keyboard outline
     if (editorByPointer && grid.contains(document.activeElement)) document.activeElement.blur();
