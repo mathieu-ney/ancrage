@@ -91,7 +91,6 @@ button,input,select{font:inherit;color:inherit}
 .pp-btn.empty .sw{background:none;border:1.5px dashed var(--line-2)}
 .pp-btn.empty .pp-label{color:var(--muted)}
 .pp-label{overflow:hidden;text-overflow:ellipsis}
-dialog{overflow:visible}
 .pp-btn .chev{flex:none;margin-left:auto;color:var(--muted)}
 .pp-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:15;width:max(100%,240px);max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5px}
 .pp-list{display:flex;flex-direction:column;max-height:280px;overflow-y:auto}
@@ -455,8 +454,8 @@ html.lassoing,html.lassoing *{cursor:crosshair !important}
 /* Editor dialog */
 dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(460px,calc(100vw - 32px));background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 dialog::backdrop{background:rgb(10 14 20 / .45)}
-/* phone (or a short landscape screen): a dialog taller than the screen scrolls inside itself; the tag list then opens within that scroll */
-@media (max-width:599.98px), (max-height:500px){ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain} }
+/* a dialog taller than the window scrolls inside itself; the tag list and the menus then open within that scroll */
+dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
 .ed{display:grid;gap:16px;padding:20px}
 .ed h2{margin:0;font-family:var(--f-display);font-size:20px;font-weight:700;letter-spacing:-.015em}
 .field{display:grid;gap:6px}
