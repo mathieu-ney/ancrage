@@ -3053,7 +3053,6 @@ const AncrageCore = (() => {
   }
   function openEditor(t, byPointer = false) {
     editing = t; editorByPointer = byPointer;
-    $('#ed-heading').textContent = 'Détail';
     edTitle.value = t.title;
     $('#ed-note').value = t.note || '';
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; }); 
@@ -3202,16 +3201,16 @@ const AncrageCore = (() => {
       root = before; repick(); save(); render();
     });
   }
-  // a copy of the task (title, tag, deadline, note), "À faire" and not repeated, on the day it shows (today for a finished one
-  // from the past), just below it. From the detail, the detail opens on the copy (its "Supprimer" undoes it); from the menu, "Annuler"
+  // a copy of the task ("Copie - " + title, tag, deadline, note), "À faire" and not repeated, on the day it shows (today for a finished one
+  // from the past), just below it. From the detail, the detail shows the copy (its "Supprimer" undoes it); from the menu, "Annuler"
   function duplicateTask(t, open) {
     const d = shownDate(t), now = Date.now();
-    const c = { id:uid(), title:t.title, projectId:t.projectId || null, state:'todo', date:d < todayIso() ? anchorDay() : d, created:now, createdAt:now };
+    const c = { id:uid(), title:`Copie - ${t.title}`.slice(0, 160), projectId:t.projectId || null, state:'todo', date:d < todayIso() ? anchorDay() : d, created:now, createdAt:now };
     if (t.note) c.note = t.note;
     if (t.due) c.due = t.due;
     if (t.state === 'todo' && t.rank != null) c.rank = t.rank + .5; // between it and the next one, until the next reordering
     db.tasks.splice(db.tasks.indexOf(t) + 1, 0, c); reveal(c); ui.flash = c.id; save(); render();
-    if (open) { openEditor(c); $('#ed-heading').textContent = 'Copie'; return; }
+    if (open) { openEditor(c); return; }
     focusCard(c.id);
     toast('Tâche dupliquée', 'Annuler', () => { db.tasks = db.tasks.filter(x => x !== c); save(); render(); });
   }
