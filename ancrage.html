@@ -1187,7 +1187,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>Clic sur la tâche</dt><dd>détail</dd>
               <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
               <dt>Glisser une tâche</dt><dd>changer de jour ; tenue contre un bord de la fenêtre, les jours défilent</dd>
-              <dt>Glisser depuis un espace vide (ordinateur)</dt><dd>lasso : sélectionne les tâches touchées, à glisser ensemble vers un autre jour ; <span class="kbd">Maj</span> ajoute à la sélection, <span class="kbd">Ctrl</span> + clic ajoute ou retire une tâche, <span class="kbd">Échap</span> désélectionne ; clic droit sur l’une d’elles : état, tag, date ou suppression pour toutes</dd>
+              <dt>Glisser depuis un espace vide (ordinateur)</dt><dd>lasso : sélectionne les tâches touchées, à glisser ensemble vers un autre jour, ou entre deux tâches pour les placer là, dans l’ordre ; <span class="kbd">Maj</span> ajoute à la sélection, <span class="kbd">Ctrl</span> + clic ajoute ou retire une tâche, <span class="kbd">Échap</span> désélectionne ; clic droit sur l’une d’elles : état, tag, date ou suppression pour toutes</dd>
             </dl>
           </div>
         </section>
@@ -2807,6 +2807,8 @@ const AncrageCore = (() => {
     .sort((a, b) => shownDate(a).localeCompare(shownDate(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
   // a task of a dragged group may go to that day: not where it already is, never off today for "en cours" / "en attente", a past day only once finished
   const canGo = (t, date) => !!t && date !== shownDate(t) && !TODAY_ONLY[t.state] && (date >= todayIso() || t.state === 'done');
+  // a task of a dragged group may be put in among that day's tasks of state s: one of them, already there or that may go there
+  const mayLand = (t, date, s) => !!t && t.state === s && (shownDate(t) === date || canGo(t, date));
   // dragging a group: the grabbed card on a stack, with the count
   function groupImage(e, li) {
     const r = li.getBoundingClientRect(), g = document.createElement('div'), c = li.cloneNode(true);
@@ -2892,8 +2894,19 @@ const AncrageCore = (() => {
   grid.addEventListener('dragover', e => {
     const day = e.target.closest('.day'); if (!day || !dragId) return;
     clearDropMarks(); dropAt = null;
-    if (dragIds.length > 1) {                       // a group: to another day as a whole, if one of them at least may go there
-      if (!dragIds.some(id => canGo(db.tasks.find(x => x.id === id), day.dataset.date))) return;
+    if (dragIds.length > 1) {
+      const date = day.dataset.date, over = e.target.closest('.task'), s = over?.dataset.state;
+      // over a task not dragged: the picked tasks of its group (already on that day, or that may go there) are put in just there
+      if (over && !dragIds.includes(over.dataset.id) && dragIds.some(id => mayLand(db.tasks.find(x => x.id === id), date, s))) {
+        e.preventDefault();
+        const group = [...day.querySelectorAll(`.task[data-state="${s}"]`)].filter(n => !dragIds.includes(n.dataset.id));
+        const r = over.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2;
+        over.classList.add(after ? 'ins-after' : 'ins-before');
+        dropAt = { list:day.querySelector('.list'), before: after ? group[group.indexOf(over) + 1] || null : over, state:s };
+        return;
+      }
+      // elsewhere in the day: to that day as a whole, if one of them at least may go there
+      if (!dragIds.some(id => canGo(db.tasks.find(x => x.id === id), date))) return;
       e.preventDefault(); day.classList.add('drop'); dropAt = { list:day.querySelector('.list'), before:null };
       return;
     }
@@ -2922,7 +2935,7 @@ const AncrageCore = (() => {
   grid.addEventListener('drop', e => {
     const day = e.target.closest('.day'); if (!day || !dragId) return;
     e.preventDefault();
-    if (dragIds.length > 1) { const ids = dragIds, at = dropAt; endDrag(); return at ? moveGroup(ids, day.dataset.date) : render(); }
+    if (dragIds.length > 1) { const ids = dragIds, at = dropAt; endDrag(); return at ? moveGroup(ids, day.dataset.date, at) : render(); }
     const t = db.tasks.find(x => x.id === dragId), at = dropAt; endDrag();
     if (!t || !at) return render();
     const date = day.dataset.date;
@@ -2935,19 +2948,26 @@ const AncrageCore = (() => {
     ui.flash = t.id; save(); render();
   });
   // a group dropped on a day: each task that may go there joins the end of its own group there, in the order they were shown;
-  // the others stay where they are. All are let go afterwards; "Annuler" puts them all back
-  function moveGroup(ids, date) {
+  // dropped between two tasks (at.state), those of that group — already on that day or coming — are put in there, one after the other.
+  // The others stay where they are. All are let go afterwards; "Annuler" puts them all back
+  function moveGroup(ids, date, at = {}) {
     const ts = ids.map(id => db.tasks.find(x => x.id === id)).filter(Boolean), go = ts.filter(t => canGo(t, date));
-    if (!go.length) return render();
-    const moving = new Set(go.map(t => t.id)), states = new Set(go.map(t => t.state));
-    const there = db.tasks.filter(x => !moving.has(x.id) && states.has(x.state) && shownDate(x) === date); // renumbered behind them
-    const before = [...go, ...there].map(x => ({ ...x }));
+    const placed = at.state ? ts.filter(t => t.state === at.state && shownDate(t) === date) : []; // already on that day: only their order changes
+    const moved = ts.filter(t => go.includes(t) || placed.includes(t));
+    if (!moved.length) return render();
+    const states = new Set(moved.map(t => t.state));
+    const there = db.tasks.filter(x => !moved.includes(x) && states.has(x.state) && shownDate(x) === date); // renumbered around them
+    const before = [...moved, ...there].map(x => ({ ...x }));
     go.forEach(t => moveTo(t, date)); sel.clear();
-    states.forEach(s => [...there.filter(x => x.state === s).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created), ...go.filter(t => t.state === s)]
-      .forEach((x, i) => { x.rank = i; }));
+    states.forEach(s => {
+      const list = there.filter(x => x.state === s).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created);
+      const i = s === at.state && at.before ? list.findIndex(x => x.id === at.before.dataset.id) : -1;
+      list.splice(i < 0 ? list.length : i, 0, ...moved.filter(t => t.state === s));
+      list.forEach((x, i) => { x.rank = i; });
+    });
     save(); render();
-    const n = go.length, left = ts.length - n;
-    toast(`${n} tâche${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} au ${fmtLong.format(parse(date))}${left ? ` · ${left} restée${left > 1 ? 's' : ''} en place` : ''}`, 'Annuler', () => {
+    const n = moved.length, left = ts.length - n;
+    toast(`${n} tâche${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}${go.length ? ` au ${fmtLong.format(parse(date))}` : ''}${left ? ` · ${left} restée${left > 1 ? 's' : ''} en place` : ''}`, 'Annuler', () => {
       before.forEach(b => { const x = db.tasks.find(y => y.id === b.id); if (!x) return; Object.keys(x).forEach(k => delete x[k]); Object.assign(x, b); });
       save(); render();
     });
