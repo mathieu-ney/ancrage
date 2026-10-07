@@ -564,8 +564,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .help-list .kbd{margin:0 3px 0 0;opacity:.8}
 .help-ic{display:block}
 /* Aide: its own button next to ⋯ on desktop; on a phone it stays inside the ⋯ menu */
-.app-menu .mi-help{display:none}
-@media (max-width:599.98px){ .help-btn{display:none} .app-menu .mi-help{display:flex} }
+.app-menu .mi-help,.app-menu .mi-view{display:none}
+/* phone: help and the view (Adaptatif / Semaine) move into ⋯, leaving the space's name room in the header */
+@media (max-width:599.98px){ .help-btn,.top .views{display:none} .app-menu .mi-help,.app-menu .mi-view{display:flex} .app-menu hr.mi-view{display:block} }
 /* Search (S): a window near the top of the screen, whole screen on a phone; the field stays put while the results change */
 #search{width:min(600px,calc(100vw - 32px));margin:min(12vh,96px) auto auto;overflow:hidden}
 .sr{display:flex;flex-direction:column;max-height:min(72vh,560px)}
@@ -794,15 +795,13 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .today-ic{display:none}
 .note-short{display:none}
 .add-plus{margin-right:.3em}
-/* Phone: header on 2 rows (logo + view · ‹ dates › + today icon), tags in one sideways-scrolling row, floating add button */
+/* Phone: header on 2 rows (logo or space + ⋯ · ‹ dates › + today icon), tags in one sideways-scrolling row, floating add button */
 @media (max-width:599.98px){
-  .top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px 8px;padding-block:14px 10px}
-  .more-menu-btn{grid-column:3;grid-row:1;width:34px;height:34px}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 8px;padding-block:14px 10px}
+  .more-menu-btn{grid-column:2;grid-row:1;width:34px;height:34px}
   .brand{grid-column:1;grid-row:1}
   .brand svg{width:24px;height:24px}
   .logo{font-size:22px}
-  .top .views{grid-column:2;grid-row:1;padding:2px;margin-left:0}
-  .views button{height:28px;padding:0 9px;font-size:13px}
   .week{grid-column:1 / -1;grid-row:2;margin-left:0;flex-wrap:nowrap;gap:6px;min-width:0}
   .week #prev{order:0}
   .week .week-label{order:1;padding-inline:2px;min-width:0}
@@ -1007,12 +1006,18 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   </form>
 </dialog>
 
-<!-- quick access: the account (once the account script runs), the space's weekend, dark mode, help (phone), a new space (a single one), then the settings -->
+<!-- quick access: the account (once the account script runs), the view and help (phone), dark mode, a new space (a single one), then the settings -->
 <div class="menu app-menu" id="app-menu" role="menu" aria-label="Plus d’actions" hidden>
   <button type="button" role="menuitem" data-act="account" class="am-acct" hidden>
     <span class="am-av" id="am-av" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2.8 13.5c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
     <span class="am-txt"><b id="account-label">Se connecter avec Google</b><small id="am-sub">Vos tâches sur tous vos appareils</small></span></button>
   <hr class="am-acct-sep">
+  <!-- the view, on a phone only (the header's switch is hidden there) -->
+  <button type="button" role="menuitemradio" data-act="view" data-view="rolling" class="mi-view" aria-checked="true">
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.5 5.5L2 8l2.5 2.5M11.5 5.5L14 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Vue adaptative<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+  <button type="button" role="menuitemradio" data-act="view" data-view="week" class="mi-view" aria-checked="false">
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M6 6.5V14M10 6.5V14" stroke="currentColor" stroke-width="1.5"/></svg>Vue semaine<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+  <hr class="mi-view">
   <button type="button" role="menuitemcheckbox" data-act="theme" aria-checked="false">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Mode sombre<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <button type="button" role="menuitem" data-act="help" class="mi-help">
@@ -2058,6 +2063,7 @@ const AncrageCore = (() => {
     const diff = Math.round((ui.week - defaultWeek()) / (7 * 864e5));
     $('#today').disabled = rolling ? ui.roll === 0 : diff === 0;
     document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === ui.view)));
+    document.querySelectorAll('.app-menu .mi-view[data-view]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === ui.view)));
   }
 
   function renderFilters() {
@@ -2777,12 +2783,14 @@ const AncrageCore = (() => {
   $('#prev').onclick = () => stepView(-1);
   $('#next').onclick = () => stepView(1);
   $('#today').onclick = () => { ui.roll = 0; ui.week = defaultWeek(); addDate = null; render(); };
-  document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
-    if (ui.view === b.dataset.view) return;
-    ui.view = b.dataset.view; saveUi({ view:ui.view });
+  // the header's switch, or ⋯ on a phone
+  function setView(v) {
+    if (ui.view === v) return;
+    ui.view = v; saveUi({ view:ui.view });
     ui.roll = 0; ui.week = defaultWeek();
     addDate = null; render();
-  }));
+  }
+  document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
   /* "Créer l'espace Démo" (Paramètres → Données): the example weeks in a space of their own, never mixed with the person's tasks;
      deleting that space is all it takes to be rid of them. A space already named "Démo" is opened as it is. */
   $('#sg-samples').onclick = () => {
@@ -3376,7 +3384,7 @@ const AncrageCore = (() => {
     if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
   });
 
-  /* ---------- "⋯" menu in the header: the account, the space's weekend, dark mode, help (phone), the settings ---------- */
+  /* ---------- "⋯" menu in the header: the account, the view and help (phone), dark mode, the settings ---------- */
   const appMenu = $('#app-menu'), appMenuBtn = $('#app-menu-btn');
   function openAppMenu() {
     appMenu.querySelector('[data-act="newspace"]').hidden = spaceList().length > 1;
@@ -3402,6 +3410,7 @@ const AncrageCore = (() => {
     else if (b.dataset.act === 'account') window.ancrageData.account ? openSettings('account') : $('#sg-account-btn').click();
     else if (b.dataset.act === 'theme') toggleTheme();
     else if (b.dataset.act === 'help') openHelp();
+    else if (b.dataset.act === 'view') setView(b.dataset.view);
   });
   /* help: like the settings, the sections on the left and the one chosen on the right (the last one comes back);
      on a phone, the list of sections first, then the one tapped (‹ goes back) */
