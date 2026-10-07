@@ -316,7 +316,7 @@ button,input,select{font:inherit;color:inherit}
 .task[data-state="doing"] .dl.late{background:var(--surface);color:var(--late)}
 .task[data-state="waiting"] .dl{flex:none;margin-left:0}
 .due-wrap{position:relative;display:flex}
-.due-wrap input{padding-right:38px}
+.due-wrap:has(.due-clear:not([hidden])) input{padding-right:38px} /* room for the × only when it shows: empty, the calendar icon sits at the right edge */
 .due-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0}
 .due-clear:hover{background:var(--surface-2);color:var(--ink)}
 .info .big.late{color:var(--late)}
