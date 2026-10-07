@@ -1057,6 +1057,10 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3 id="tm-title" tabindex="-1">Tags</h3> <!-- focusable: "Gérer les tags" (⋯, tag picker) lands here -->
             <p class="sg-note">Renommez un tag en cliquant sur son nom, changez sa couleur avec la pastille, fusionnez deux tags ou supprimez-en un.</p>
             <p class="tm-hint" id="tm-hint" role="status" hidden></p>
+            <form class="wm-new" id="tm-new"> <!-- a tag added here is kept without any task (saved), as from the tag picker -->
+              <input id="tm-new-name" type="text" maxlength="40" placeholder="Nouveau tag" aria-label="Nom du nouveau tag" autocomplete="off">
+              <button class="primary" type="submit">Ajouter</button>
+            </form>
             <ul class="tm-list" id="tm-list"></ul>
           </div>
           <div class="sg-danger" id="sp-del"></div>
@@ -3243,7 +3247,7 @@ const AncrageCore = (() => {
   let tmColor = null, tmPending = null; // row whose palette is open · { id, kind:'del'|'merge', target }
   let sgSid = null; // the space whose page is open in the settings
   const tmRow = id => `.tm-row[data-id="${id}"]`;
-  const resetTagMgr = () => { tmColor = null; tmPending = null; tmHint.hidden = true; };
+  const resetTagMgr = () => { tmColor = null; tmPending = null; tmHint.hidden = true; $('#tm-new-name').value = ''; };
   const dataOf = id => id === cur ? db : root.data[id]; // db, not root.data[cur]: an "Annuler" may have put another object there until the next save
   const sgSpace = () => spaceList().find(s => s.id === sgSid) || null;
   const tmData = () => dataOf(sgSid), tmProj = id => tmData()?.projects.find(p => p.id === id) || null;
@@ -3252,7 +3256,7 @@ const AncrageCore = (() => {
     const d = tmData(); if (!d) return;
     const list = [...d.projects].sort((a, b) => tmActive(b) - tmActive(a) || a.name.localeCompare(b.name, 'fr')); // active first
     $('#tm-title').textContent = list.length ? `Tags · ${list.length}` : 'Tags';
-    if (!list.length) { tmList.innerHTML = '<li class="empty">Aucun tag pour l’instant. Créez-en depuis le choix du tag d’une tâche de cet espace.</li>'; return; }
+    if (!list.length) { tmList.innerHTML = '<li class="empty">Aucun tag pour l’instant.</li>'; return; }
     tmList.innerHTML = list.map(p => {
       const n = d.tasks.filter(t => t.projectId === p.id).length, old = !tmActive(p), others = list.filter(q => q !== p);
       const meta = (n ? `${n} tâche${n > 1 ? 's' : ''}` : 'aucune tâche') + (old ? ' · ancien' : '');
@@ -3335,6 +3339,17 @@ const AncrageCore = (() => {
       // the list is not rebuilt here: this runs on blur, and rebuilding would swallow the click that caused it
       e.target.value = p.name = v; save(); render(); if (editing) edPP.set(editing.projectId);
     }
+  });
+  // a new tag, in the space shown in the settings: kept without any task (saved), coloured like one from the tag picker
+  $('#tm-new').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = $('#tm-new-name'), v = input.value.trim().replace(/\s+/g, ' '), d = tmData();
+    if (!d || !v) { input.focus(); return; }
+    const dup = d.projects.find(q => q.name.toLowerCase() === v.toLowerCase());
+    if (dup) { tmHint.textContent = `Un tag « ${dup.name} » existe déjà.`; tmHint.hidden = false; input.focus(); return; }
+    d.projects.push({ id:uid(), name:v, hue:pickHue(d.projects.filter(tmActive).map(q => q.hue)), saved:true });
+    resetTagMgr();
+    tmChanged('#tm-new-name', `« ${v} » a été ajouté.`);
   });
   tmList.addEventListener('keydown', e => {
     if (!e.target.classList.contains('tm-name')) return;
