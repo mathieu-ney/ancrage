@@ -994,6 +994,9 @@ dialog::backdrop{background:rgb(10 14 20 / .45)}
           </button>
           <div class="pp-pop mv-pop" id="ed-mv-pop" role="menu" aria-label="Déplacer vers l’espace" hidden></div>
         </span>
+        <button class="ghost follow-btn" type="button" id="ed-dup">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.2" y="5.2" width="8.6" height="8.6" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 2.8A1.8 1.8 0 0 0 9 2.2H4a1.8 1.8 0 0 0-1.8 1.8v5a1.8 1.8 0 0 0 .6 1.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Dupliquer
+        </button>
         <button class="ghost follow-btn" type="button" id="ed-follow" hidden>
           <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Créer une relance
         </button>
@@ -2544,7 +2547,7 @@ const AncrageCore = (() => {
       + row('date', CAL_IC, 'Date', today === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(today)), lockDate && DATE_LOCK)
       + row('repeat', REP_MI, 'Répéter', rep ? REP_SHORT[repeatKey(rep)] || '' : 'Non', '')
       + row('due', FLAG_MI, 'Deadline', t.seriesId ? 'Jour prévu' : t.due ? fmtDue.format(parse(t.due)) : 'Aucune', t.seriesId && REP_DUE)
-      + '<hr><button type="button" role="menuitem" data-act="edit">Voir le détail</button><button type="button" role="menuitem" data-act="delete" class="mi-danger">Supprimer</button>';
+      + '<hr><button type="button" role="menuitem" data-act="edit">Voir le détail</button><button type="button" role="menuitem" data-act="dup">Dupliquer</button><button type="button" role="menuitem" data-act="delete" class="mi-danger">Supprimer</button>';
   }
   // the menu of several picked tasks: a state, a tag or a date for them all (checked when they all share it), or deleting them
   const GROUP_DATE_LOCK = 'Les tâches en cours ou en attente sont toujours sur aujourd’hui.';
@@ -2714,6 +2717,7 @@ const AncrageCore = (() => {
     if (b.dataset.act === 'nodue') { setTaskDue(t, ''); return; }
     closeMenu(false);
     if (b.dataset.act === 'edit') openEditor(t);
+    else if (b.dataset.act === 'dup') duplicateTask(t);
     else if (b.dataset.act === 'delete') deleteTask(t);
   });
   // keyboard: ↑ ↓ go from row to row (a row of icons counts as one stop), ← → within a row of icons;
@@ -3046,6 +3050,7 @@ const AncrageCore = (() => {
   }
   function openEditor(t, byPointer = false) {
     editing = t; editorByPointer = byPointer;
+    $('#ed-heading').textContent = 'Détail';
     edTitle.value = t.title;
     $('#ed-note').value = t.note || '';
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; }); 
@@ -3123,6 +3128,7 @@ const AncrageCore = (() => {
   edForm.addEventListener('submit', e => { e.preventDefault(); editor.close(); });
   $('#ed-follow').onclick = () => { const t = editing; if (!t) return; editor.close(); openFollowUp(t); };
   $('#ed-delete').onclick = () => { const t = editing; if (!t) return; editor.close(); deleteTask(t); };
+  $('#ed-dup').onclick = () => { const t = editing; if (!t) return; editor.close(); duplicateTask(t, true); };
 
   /* "Déplacer vers…" (from 2 spaces on): the task goes to another space, a recurring one with its rule and every occurrence,
      its tag following (moveTask); "Annuler" brings back both spaces as they were */
@@ -3164,6 +3170,19 @@ const AncrageCore = (() => {
     toast(`Déplacée vers « ${to.name} »${more ? ` avec ${more} autre${more > 1 ? 's' : ''} occurrence${more > 1 ? 's' : ''}` : ''}`, 'Annuler', () => {
       root = before; repick(); save(); render();
     });
+  }
+  // a copy of the task (title, tag, deadline, note), "À faire" and not repeated, on the day it shows (today for a finished one
+  // from the past), just below it. From the detail, the detail opens on the copy (its "Supprimer" undoes it); from the menu, "Annuler"
+  function duplicateTask(t, open) {
+    const d = shownDate(t), now = Date.now();
+    const c = { id:uid(), title:t.title, projectId:t.projectId || null, state:'todo', date:d < todayIso() ? anchorDay() : d, created:now, createdAt:now };
+    if (t.note) c.note = t.note;
+    if (t.due) c.due = t.due;
+    if (t.state === 'todo' && t.rank != null) c.rank = t.rank + .5; // between it and the next one, until the next reordering
+    db.tasks.splice(db.tasks.indexOf(t) + 1, 0, c); reveal(c); ui.flash = c.id; save(); render();
+    if (open) { openEditor(c); $('#ed-heading').textContent = 'Copie'; return; }
+    focusCard(c.id);
+    toast('Tâche dupliquée', 'Annuler', () => { db.tasks = db.tasks.filter(x => x !== c); save(); render(); });
   }
   function deleteTask(t) {
     const idx = db.tasks.indexOf(t), p = proj(t.projectId);
