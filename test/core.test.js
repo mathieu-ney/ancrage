@@ -13,6 +13,7 @@ const MON = '2026-09-28', TUE = '2026-09-29', FRI = '2026-10-02', SAT = '2026-10
 const at = (day, h = 12, m = 0) => { const d = C.parse(day); d.setHours(h, m, 0, 0); return d.getTime(); };
 const hidden = today => ({ today, showWe:false, now:at(today, 15) }); // weekend hidden (the default)
 const shown = today => ({ today, showWe:true, now:at(today, 15) });
+const withNp = today => ({ ...hidden(today), np:true }); // « Tâches non planifiées » activé dans l'espace
 
 test('dates : iso, parse, addDays (passage à l’heure d’été / d’hiver compris)', () => {
   assert.equal(C.iso(C.parse('2026-02-28')), '2026-02-28');
@@ -114,6 +115,68 @@ test('changer d’état', () => {
   const weekend = { state:'todo', date:NEXT_MON };
   C.applyState(weekend, 'doing', hidden(SAT));
   assert.equal(weekend.date, NEXT_MON);
+});
+
+test('non planifiée : une tâche à faire sans jour, sans deadline ni répétition', () => {
+  const c = withNp(TUE);
+  const t = { state:'todo', date:MON, unplanned:true };
+  assert.equal(C.isUnplanned(t), true);
+  assert.equal(C.shownDate(t, c), null);                     // aucun jour : dans le volet « Non planifiées »
+  assert.equal(C.shownDate({ ...t, state:'done' }, c), MON); // le drapeau ne vaut que pour une tâche à faire
+  assert.equal(C.unplanBlock({ state:'todo', date:TUE }), '');
+  assert.equal(C.unplanBlock({ state:'todo', date:TUE, due:FRI }), 'due');
+  assert.equal(C.unplanBlock({ state:'todo', date:TUE, due:TUE, seriesId:'s' }), 'series');
+  assert.equal(C.unplanBlock({ state:'doing', date:TUE }), 'state');
+  const withDue = { state:'todo', date:TUE, due:FRI };
+  assert.equal(C.unplan(withDue), false);                    // refusée : la deadline reste, la tâche aussi
+  assert.equal(withDue.unplanned, undefined);
+  const free = { state:'todo', date:TUE, rank:4 };
+  assert.equal(C.unplan(free), true);
+  assert.deepEqual(free, { state:'todo', date:TUE, unplanned:true }); // sa place dans la journée est oubliée
+});
+
+test('non planifiée : la planifier, la commencer, la terminer', () => {
+  const c = withNp(TUE);
+  const planned = { state:'todo', date:MON, unplanned:true, rank:1 };
+  C.moveTo(planned, FRI);
+  assert.deepEqual(planned, { state:'todo', date:FRI });     // planifiée vendredi, sa place dans le volet oubliée
+  const started = { state:'todo', date:'2026-09-10', unplanned:true };
+  C.applyState(started, 'doing', c);
+  assert.deepEqual(started, { state:'doing', date:TUE, doingAt:c.now }); // en cours : aujourd'hui
+  const done = { state:'todo', date:FRI, unplanned:true };
+  C.applyState(done, 'done', c);
+  assert.equal(done.date, TUE);                              // terminée aujourd'hui, pas au jour qu'elle gardait
+  assert.equal(done.unplanned, undefined);
+  assert.equal(C.applyState({ state:'todo', date:MON, unplanned:true }, 'todo', c), false);
+});
+
+test('non planifiée : pas de répétition ; le rangement retire le drapeau là où il ne vaut pas', () => {
+  const c = withNp(TUE), d = { projects:[], series:[], tasks:[{ id:'a', title:'A', state:'todo', date:TUE, unplanned:true }] };
+  C.setRepeat(d, d.tasks[0], 'w1', c, () => 's');
+  assert.equal(d.series.length, 0);
+  assert.equal(d.tasks[0].seriesId, undefined);
+  d.tasks.push({ id:'b', title:'B', state:'todo', date:TUE, unplanned:true, due:FRI }, // une deadline : la tâche reprend son jour
+    { id:'c', title:'C', state:'done', date:MON, unplanned:true });
+  C.tidy(d, c, () => 'x');
+  assert.deepEqual(d.tasks.map(t => !!t.unplanned), [true, false, false]);
+});
+
+test('non planifiée : réglage de l’espace, désactivé par défaut', () => {
+  const t = { state:'todo', date:MON, unplanned:true, rank:3 };
+  assert.equal(C.shownDate(t, hidden(TUE)), TUE);           // désactivé : une tâche à faire ordinaire (reportée à aujourd'hui)
+  assert.equal(C.shownDate({ ...t, date:FRI }, hidden(TUE)), FRI); // à son ancien jour s'il est à venir
+  const d = { projects:[], series:[], tasks:[t] };
+  C.setRepeat(d, t, 'w1', hidden(TUE), () => 's');          // désactivé : la répétition est permise
+  assert.equal(d.series.length, 1);
+  const e = { projects:[], series:[], tasks:[{ id:'a', title:'A', state:'todo', date:MON, unplanned:true, rank:3 }] };
+  C.tidy(e, hidden(TUE), () => 'x');                         // le rangement retire le drapeau et la place dans le volet
+  assert.deepEqual(e.tasks[0], { id:'a', title:'A', state:'todo', date:MON });
+  // le réglage suit l'espace ; absent sur les espaces d'avant, il le reste
+  const r = { v:C.DATA_VERSION, gone:{}, spaces:[{ id:C.MAIN, name:'P', hue:255, we:false, created:0 }, { id:'b', name:'B', hue:28, we:false, np:1, created:1 }],
+    data:{ [C.MAIN]:C.blank(), b:C.blank() } };
+  C.migrate(r, env);
+  assert.equal('np' in r.spaces[0], false);
+  assert.equal(r.spaces[1].np, true);
 });
 
 test('récurrence : dates du rythme', () => {
@@ -222,6 +285,15 @@ test('migration : seules les étapes manquantes sont appliquées', () => {
   C.migrate(ex, env);
   assert.equal(main(ex).tasks.length, 0);
   assert.deepEqual(ex.data['demo-' + C.MAIN].tasks.map(t => t.id), ['a']);
+});
+
+test('migration : version 8 (tâches non planifiées), rien ne change dans une copie de la version 7', () => {
+  const d = wrap({ projects:[], series:[], gone:{}, tasks:[{ id:'t', title:'T', state:'todo', date:TUE }] });
+  d.v = 7;
+  const before = copy(main(d).tasks);
+  assert.equal(C.migrate(d, env), 'ok');
+  assert.equal(d.v, 8);
+  assert.deepEqual(copy(main(d).tasks), before);
 });
 
 test('migration : une copie d’une version plus récente reste intacte', () => {

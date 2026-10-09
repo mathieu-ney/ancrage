@@ -2,7 +2,7 @@
 // - own port = own origin: nothing done here touches the data of the normal preview (serve.js, port 8766) or an account
 // - the page believes today is this week's Friday at 10:00 (Saturday / Sunday: the day before / 2 days before), the clock then runs
 // - every load starts from scratch and opens the "Démo" space (Paramètres → Données → « Créer l'espace Démo »), whose weeks are
-//   written for a Friday: done until Thursday, today in progress, next week planned
+//   written for a Friday: done until Thursday, today in progress, next week planned, a few with no day ("Non planifiées")
 //   ?keep: keeps what the previous load saved (to check that something survives a reload)
 //   ?empty: starts from scratch without the Démo space (first launch)
 // No service worker here (sw.js not served): a cached copy would skip the injected scripts

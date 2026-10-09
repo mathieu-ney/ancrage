@@ -213,6 +213,34 @@ button,input,select{font:inherit;color:inherit}
 .day-add:hover,.day-add:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .day.is-today .day-add{width:30px;height:30px;background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .day.is-today .day-add:hover{opacity:.85}
+/* "Non planifiées": a dashed panel after the days, staying in view while the page scrolls (its list scrolls inside; room left below
+   for the round dark-mode button); on a narrow screen it floats over the days, a sheet from the bottom on a phone */
+.np{align-self:start;position:sticky;top:12px;max-height:calc(100dvh - 84px);min-width:0;display:flex;flex-direction:column;background:var(--surface);border:1px dashed var(--line-2);border-radius:12px;transition:box-shadow .12s,border-color .12s}
+.np.drop{border-style:solid;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);background:var(--surface-2)}
+.np-head{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 8px 6px 12px;color:var(--ink-2)}
+.np-head svg{flex:none}
+.np-title{font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:-.015em;line-height:1.1;color:var(--ink)}
+.np-n{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.np-close{flex:none;margin-left:auto;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.np-close:hover{background:var(--surface-2);color:var(--ink)}
+.np .list{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:4px} /* room for the line showing where a dragged task lands */
+.np .empty{padding-inline:4px}
+@media (max-width:900px){
+  .np{position:fixed;z-index:9;top:auto;left:auto;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(380px,calc(100vw - 32px));max-height:min(70dvh,560px);border-style:solid;box-shadow:var(--shadow)}
+  body:has(.np) .theme-fab{display:none}
+}
+@media (max-width:599.98px){
+  .np{left:0;right:0;bottom:0;width:auto;max-height:72dvh;border-width:1px 0 0;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  body:has(.np) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
+}
+/* its button, on the tags' row before "Ajouter": the count of unplanned tasks; pressed while the panel is open */
+.bar .np-btn{flex:none;margin:4px 0 0 auto}
+.bar .np-btn + #add-open{margin-left:0}
+.np-btn svg{flex:none}
+.np-btn[aria-expanded="true"]{border-color:var(--ink);background:var(--surface-2);color:var(--ink)}
+@media (max-width:599.98px){ .bar .np-btn{margin-top:0;padding:0 10px} .np-txt{display:none} }
+/* "Non planifiée" in the day field (creation, detail): a button in its place, a click brings a day back */
+.day-np{font-weight:500;color:var(--ink-2)}
 
 /* Project hue — every tinted element derives its colours from --h (hue) and --cm (chroma on/off) */
 .hue{
@@ -278,7 +306,7 @@ button,input,select{font:inherit;color:inherit}
 }
 .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding-top:1px}
 .t{font-size:13.5px;line-height:1.3;font-weight:500;overflow-wrap:anywhere;align-self:flex-start} /* hugs the text, so "on the text" is precise */
-@media (hover:hover) and (pointer:fine) and (min-width:600px){ .day.is-today .task:not([data-state="done"]) .open .tt{cursor:text} } /* only on the words themselves (.tt is inline); other days and phone layout: the title opens the detail */
+@media (hover:hover) and (pointer:fine) and (min-width:600px){ .day.is-today .task:not([data-state="done"]) .open .tt,.np .task .open .tt{cursor:text} } /* only on the words themselves (.tt is inline); other days and phone layout: the title opens the detail */
 .open.editing{cursor:default}
 .task.is-editing .qa{display:none}
 .t-edit{display:block;width:100%;align-self:stretch;margin:0;padding:0 2px;border:0;border-radius:3px;background:var(--surface);color:var(--ink);font:inherit;font-weight:inherit;resize:none;overflow:hidden;
@@ -495,8 +523,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .mv-pop .sw{flex:none;width:10px;height:10px;border-radius:50%;background:var(--solid)}
 .mv-pop .ws-mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mv-note{margin:0;padding:6px 10px 4px;font-size:12px;color:var(--muted)}
-.field input:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed;opacity:.75}
-.field:has(input:disabled) > span{color:var(--muted)}
+.field input:disabled,.field select:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed;opacity:.75}
+.field:has(input:disabled) > span,.field:has(input:disabled) > label,.field:has(select:disabled) > span{color:var(--muted)}
+.hint.is-error{color:var(--late)}
 .ed-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:-4px}
 .ed-head .icon-btn{width:32px;height:32px;border:0;background:none;color:var(--ink-2)}
 .ed-head .icon-btn:hover{background:var(--surface-2);color:var(--ink)}
@@ -770,6 +799,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:10;max-width:calc(100vw - 32px)}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px}
+.toast.is-error{background:var(--late);color:var(--late-ink)} /* something refused: why */
 
 .foot{margin-top:18px;font-size:12px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
 .foot .kbd{margin:0 3px 0 0;opacity:.8}
@@ -893,6 +923,10 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="sr-txt">Rechercher</span><span class="kbd">S</span>
     </button>
     <div class="filters" id="filters" role="group" aria-label="Filtrer par tag"></div>
+    <!-- the "Non planifiées" panel (N): its count, always shown -->
+    <button class="chip np-btn" id="np-btn" type="button" aria-expanded="false" title="Ouvrir les tâches non planifiées (N)">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="np-txt">Non planifiées</span><span class="n">0</span>
+    </button>
     <button class="primary" id="add-open" type="button" title="Nouvelle tâche (A)" aria-label="Ajouter une tâche"><span class="add-plus" aria-hidden="true">+</span><span class="add-txt">Ajouter</span><span class="kbd">A</span></button>
   </div>
 
@@ -921,7 +955,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     </div>
     <label class="field"><span>Intitulé</span><input id="add-title" type="text" maxlength="160" placeholder="Nouvelle tâche…"></label>
     <div class="row2">
-      <label class="field"><span>Jour</span><input id="add-day" type="date" required></label>
+      <!-- the day; ✕ makes the task unplanned ("Non planifiée" then takes the field's place, a click brings a day back) -->
+      <div class="field"><label for="add-day">Jour</label><span class="due-wrap"><input id="add-day" type="date" required><button type="button" class="due-clear" id="add-day-clear" title="Retirer le jour : tâche non planifiée" aria-label="Retirer le jour : tâche non planifiée"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="dp-btn day-np" id="add-day-np" title="Choisir un jour" hidden><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Non planifiée</span></button></span></div>
       <div class="field"><span id="add-tag-lbl">Tag</span>
         <div class="pp" id="add-pp">
           <button type="button" id="add-project" class="dp-btn pp-btn hue" aria-haspopup="listbox" aria-expanded="false" aria-controls="pp-pop" aria-labelledby="add-tag-lbl add-project">
@@ -969,7 +1004,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     </div>
     <label class="field"><span>Intitulé</span><input id="ed-title" type="text" maxlength="160" required></label>
     <div class="row2">
-      <label class="field"><span>Jour</span><input id="ed-date" type="date" required></label>
+      <div class="field"><label for="ed-date">Jour</label><span class="due-wrap"><input id="ed-date" type="date" required><button type="button" class="due-clear" id="ed-day-clear" title="Retirer le jour : tâche non planifiée" aria-label="Retirer le jour : tâche non planifiée"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="dp-btn day-np" id="ed-day-np" title="Choisir un jour" hidden><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Non planifiée</span></button></span></div>
       <div class="field"><span id="ed-project-lbl">Tag</span>
         <div class="pp" id="ed-pp">
           <button type="button" id="ed-project" class="dp-btn pp-btn hue" aria-haspopup="listbox" aria-expanded="false" aria-controls="ed-pp-pop" aria-labelledby="ed-project-lbl ed-project">
@@ -1184,6 +1219,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>▶</dt><dd>en cours</dd>
               <dt><svg class="inl-ic" width="12" height="12" viewBox="0 0 12 12" role="img" aria-label="Flèche retour"><path d="M4.3 2.6L2 4.9l2.3 2.3M2.3 4.9h4.6a2.6 2.6 0 0 1 0 5.2H5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></dt><dd>à faire</dd>
               <dt>⏸</dt><dd>en attente</dd>
+              <dt><svg class="inl-ic" width="12" height="12" viewBox="0 0 16 16" role="img" aria-label="Calendrier"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="10.2" r="1.7" fill="currentColor"/></svg></dt><dd>planifier aujourd’hui (tâche non planifiée)</dd>
             </dl>
           </div>
           <div class="sg-block">
@@ -1192,6 +1228,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>Clic sur la tâche</dt><dd>détail</dd>
               <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
               <dt>Glisser une tâche</dt><dd>changer de jour ; tenue contre un bord de la fenêtre, les jours défilent</dd>
+              <dt>Non planifiées</dt><dd>si l’espace les active (Paramètres → l’espace) : bouton à côté de « Ajouter », le volet des tâches sans jour ; glisser une tâche à faire dans le volet la retire du planning, l’en sortir vers un jour la planifie ; dans le volet, glisser pour les classer</dd>
               <dt>Glisser depuis un espace vide (ordinateur)</dt><dd>lasso : sélectionne les tâches touchées, à glisser ensemble vers un autre jour, ou entre deux tâches pour les placer là, dans l’ordre ; <span class="kbd">Maj</span> ajoute à la sélection, <span class="kbd">Ctrl</span> + clic ajoute ou retire une tâche, <span class="kbd">Échap</span> désélectionne ; clic droit sur l’une d’elles : état, tag, date ou suppression pour toutes</dd>
             </dl>
           </div>
@@ -1202,6 +1239,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Tâches</h3>
             <dl class="help-list">
               <dt><span class="kbd">A</span></dt><dd>nouvelle tâche</dd>
+              <dt><span class="kbd">N</span></dt><dd>tâches non planifiées (ouvrir ou fermer le volet, si l’espace les active)</dd>
               <dt><span class="kbd">←</span><span class="kbd">→</span></dt><dd>jours (colonnes depuis une tâche)</dd>
               <dt><span class="kbd">↑</span><span class="kbd">↓</span></dt><dd>tâches du jour</dd>
               <dt><span class="kbd">Entrée</span></dt><dd>cocher</dd>
@@ -1228,6 +1266,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>En cours, en attente</dt><dd>toujours sur aujourd’hui</dd>
               <dt>À faire en retard</dt><dd>reportées sur aujourd’hui</dd>
               <dt>Jours passés</dt><dd>tâches terminées uniquement</dd>
+              <dt>Non planifiées</dt><dd>réglage de chaque espace, désactivé par défaut (Paramètres → l’espace) ; tâches à faire sans jour, dans leur volet ; ni deadline ni répétition (retirer le jour d’une tâche qui en a une est refusé) ; passées en cours, en attente ou terminées, elles vont sur aujourd’hui</dd>
               <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
             </dl>
           </div>
@@ -1247,7 +1286,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Espaces</h3>
             <dl class="help-list">
               <dt>Un espace</dt><dd>ses propres tâches, tags et répétitions ; la recherche et les filtres restent dans l’espace affiché</dd>
-              <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tags, suppression</dd>
+              <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tâches non planifiées, tags, suppression</dd>
               <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
               <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
               <dt>Exporter, importer</dt><dd>Paramètres → Données : exporter un espace au choix ou tous ; importer dans l’espace affiché ou dans tous</dd>
@@ -1351,26 +1390,43 @@ const AncrageCore = (() => {
   // "En cours" and "En attente" only ever live on today; to-dos roll over from the past
   const CARRIED = { todo:true };
   const TODAY_ONLY = { doing:true, waiting:true };
-  const shownDate = (t, { today, showWe }) => {
+  // "Non planifiées": a to-do with no day yet (t.unplanned), listed in its own panel, in its own order (rank). It keeps a date, never
+  // read here: an older Ancrage, which does not know the flag, shows it as an ordinary to-do instead of failing on a task without a day.
+  // A setting of the space, off by default (np in the context passed in): off, the flag counts for nothing and tidy clears it
+  const isUnplanned = t => !!t.unplanned && t.state === 'todo';
+  // the day a task shows on; null: not planned
+  const shownDate = (t, { today, showWe, np }) => {
+    if (np && isUnplanned(t)) return null;
     const anchor = anchorDay(today, showWe);
     return TODAY_ONLY[t.state] ? anchor : CARRIED[t.state] && t.date <= anchor ? anchor : snapDay(t.date, showWe);
   };
+  // why task t may not leave the planning ('' when it may): a to-do only, without deadline, not recurring (its day is its deadline)
+  const unplanBlock = t => t.state !== 'todo' ? 'state' : t.seriesId ? 'series' : t.due ? 'due' : '';
+  // task t out of the planning; false when it may not be. Its place in the panel (rank) is up to whoever puts it there
+  function unplan(t) {
+    if (unplanBlock(t)) return false;
+    t.unplanned = true; delete t.rank;
+    return true;
+  }
   const waitDays = (t, today) => Math.max(0, dayDiff(today, t.waitingSince || t.date));
   const doingDays = (t, today) => t.doingAt ? Math.max(0, dayDiff(today, iso(new Date(t.doingAt)))) : 0;
   // Deadline (t.due): any date, weekends and past included. Past for a task still open (to do, in progress, waiting) = late
   const isLate = (t, today) => !!t.due && t.state !== 'done' && t.due < today;
-  // Changing a task's day; for a finished one the completion date follows (same time of day)
+  // Changing a task's day (an unplanned one is planned there, its place in the panel left behind); for a finished one the completion
+  // date follows (same time of day)
   function moveTo(t, d) {
+    if (t.unplanned) { delete t.unplanned; delete t.rank; }
     t.date = d;
     if (t.state === 'done' && t.doneAt) {
       const at = new Date(t.doneAt), nd = parse(d); nd.setHours(at.getHours(), at.getMinutes(), 0, 0); t.doneAt = nd.getTime();
     }
   }
   // New state s for task t; false when it already had it
-  function applyState(t, s, { today, showWe, now }) {
+  function applyState(t, s, { today, showWe, now, np }) {
     if (t.state === s) return false;
     const from = t.state;
-    t.date = shownDate(t, { today, showWe }); // acting on a task happens where it is shown (today for carried ones), not back in the past
+    t.date = shownDate(t, { today, showWe, np }) ?? anchorDay(today, showWe); // acting on a task happens where it is shown (today for carried
+    delete t.unplanned;                                                   // ones), not back in the past; an unplanned one comes to today
     if (from === 'done') delete t.doneAt;                        // leaving "done" erases its completion date
     delete t.rank;                                               // joins the end of its new group
     if (s === 'done') { t.prev = from; t.doneAt = now; } // finished ahead of time: it stays on the day it was shown on
@@ -1454,6 +1510,7 @@ const AncrageCore = (() => {
   // "Répéter" of task t: '' stops its rule (its occurrences become ordinary tasks), otherwise creates or changes it from this occurrence
   function setRepeat(d, t, key, ctx, uid) {
     const s = serie(d, t.seriesId), r = REPEAT[key];
+    if (r && shownDate(t, ctx) === null) return; // a rule starts on a day: an unplanned task has none
     if (!r) {
       if (s) { seriesTasks(d, s).forEach(x => { delete x.seriesId; delete x.occ; }); d.series = d.series.filter(x => x !== s); }
       return;
@@ -1471,8 +1528,11 @@ const AncrageCore = (() => {
 
   /* ---------- after every change: the data made consistent before it is saved ----------
      Next occurrences created, rule templates = their latest occurrence, tags left without task nor rule removed
-     (except those added from the tag list, marked "saved"). True when an occurrence was created. */
+     (except those added from the tag list, marked "saved"), "unplanned" kept only where it may be (else the task shows on its day:
+     a deadline, a repetition, not a to-do, or the space without unplanned tasks).
+     True when an occurrence was created. */
   function tidy(d, ctx, uid) {
+    d.tasks.forEach(t => { if (t.unplanned && (!ctx.np || unplanBlock(t))) { delete t.unplanned; delete t.rank; } });
     const added = syncSeries(d, ctx, uid);
     d.series.forEach(s => {
       const l = latestOcc(d, s); if (!l) return;
@@ -1550,7 +1610,10 @@ const AncrageCore = (() => {
         d.spaces.push({ id, name:DEMO, hue:pickHue(d.spaces.map(x => x.hue)), we:!!sp.we, created:env.now });
         d.data[id] = to;
       });
-    }
+    },
+    // 8 · tasks not planned yet (flag "unplanned", see isUnplanned): nothing to change in older data. The version tells an older
+    //     Ancrage, which would show them on today and lose their place, to save nothing over them
+    () => {}
   ];
   const DATA_VERSION = MIGRATIONS.length, SPACES_V = 6;
 
@@ -1571,7 +1634,7 @@ const AncrageCore = (() => {
   }
 
   /* ---------- workspaces: each one holds its own tags, tasks and rules, never mixed with another's ----------
-     Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
+     Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), np ("Non planifiées" on, absent when off), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
      One space's data = { projects, tasks, series, gone }: what the rest of this script calls d. */
   const MAIN = 'main', DEMO = 'Démo'; // DEMO: the name of the space the examples go to
   const blank = () => ({ projects:[], tasks:[], series:[], gone:{} });
@@ -1593,6 +1656,7 @@ const AncrageCore = (() => {
       s.name = typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 40) : 'Sans nom';
       s.hue = Number.isFinite(s.hue) ? s.hue : Number(s.hue) || 0;
       s.we = !!s.we;
+      if (s.np) s.np = true; else delete s.np; // "Non planifiées" on: only when set (the spaces of before stay as they are)
       if (!Number.isFinite(s.created)) s.created = 0;
       r.data[s.id] = isData(data[from]) ? data[from] : blank();
       return s;
@@ -1767,7 +1831,7 @@ const AncrageCore = (() => {
 
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
-    CARRIED, TODAY_ONLY, shownDate, waitDays, doingDays, isLate, moveTo, applyState,
+    CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
@@ -1788,6 +1852,7 @@ const AncrageCore = (() => {
   // Before workspaces it was this browser's setting: the value the first space starts with (migrate, step 6)
   let legacyWe = false; try { legacyWe = localStorage.getItem(KEY + '.weekend') === '1'; } catch {}
   let showWe = legacyWe; // the current space's, once the data is loaded
+  let npOn = false;      // "Non planifiées" on in the current space (its setting, off by default): the panel, N, "Non planifiée" in the day fields and the Date menu
   const FILTER_MAX = 6; // tag chips shown in the filter row before "+N"
   const RING = '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/>';
   const ICON = {
@@ -1800,14 +1865,16 @@ const AncrageCore = (() => {
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
   const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, moveTo, DEMO,
-    TODAY_ONLY, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId } = C;
+    TODAY_ONLY, unplanBlock, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId } = C;
   const todayIso = () => iso(new Date());
-  const ctx = () => ({ today:todayIso(), showWe, now:Date.now() });
+  const ctx = () => ({ today:todayIso(), showWe, now:Date.now(), np:npOn });
   const snapDay = s => C.snapDay(s, showWe);
   const anchorDay = () => C.anchorDay(todayIso(), showWe);
   const defaultWeek = () => C.defaultWeek(new Date(), showWe);
   const stepWeekday = (d, dir) => C.stepDay(d, dir, showWe);
-  const shownDate = t => C.shownDate(t, ctx());
+  const shownDate = t => C.shownDate(t, ctx()); // null: not planned ("Non planifiées")
+  const isUnplanned = t => npOn && C.isUnplanned(t); // in this space: "Non planifiées" on, and the task in its panel
+  const dayKey = d => d ?? '9999-12-31';         // a day to sort by: the unplanned ones after every day
   const waitDays = t => C.waitDays(t, todayIso());
   const doingDays = t => C.doingDays(t, todayIso());
   const isLate = t => C.isLate(t, todayIso());
@@ -1846,7 +1913,14 @@ const AncrageCore = (() => {
       fakeDates({ id:uid(), title, projectId, state, date:iso(addDays(wk, i)), created:++n })));
     const due = { 'Validation du plan de bascule par la DSI':2, 'Rédiger le compte rendu du COPIL':4, 'Répondre au prospect sur l’hébergement':7, 'Préparer la démo du module congés':8 };
     tasks.forEach(t => { if (t.title in due) t.due = iso(addDays(wk, due[t.title])); });
-    return { projects, tasks:[...tasks, ...nextWeekSample(wk)] };
+    return { projects, tasks:[...tasks, ...nextWeekSample(wk), ...laterSample(wk)] };
+  }
+
+  /* A few to-dos with no day yet, for the examples' "Non planifiées" panel */
+  function laterSample(wk) {
+    const list = [['Rédiger le retour d’expérience de la migration','mig'],['Comparer les outils de signature électronique','av'],
+      ['Préparer un quiz d’accueil pour les nouveaux','form'],['Trier la documentation partagée','int']];
+    return list.map(([title, projectId], i) => fakeDates({ id:uid(), title, projectId, state:'todo', date:iso(addDays(wk, 4)), unplanned:true, created:200 + i }));
   }
 
 
@@ -1910,13 +1984,14 @@ const AncrageCore = (() => {
   // db put back in its place: "Annuler" replaces it with an older copy
   const whole = () => { if (cur) root.data[cur] = db; return root; };
 
-  /* Remembered in this browser, per space: the tag filter, folded groups and the view last picked with its buttons (.ui), the last tag given (.tag).
+  /* Remembered in this browser, per space: the tag filter, folded groups, the view last picked with its buttons and the "Non planifiées"
+     panel open or not (.ui), the last tag given (.tag).
      Saved before workspaces, for the one space there was: now the first one's */
   function readUi() {
     let u = null; try { u = JSON.parse(localStorage.getItem(KEY + '.ui')); } catch {}
     return !u || typeof u !== 'object' ? {} : Array.isArray(u.filter) ? { [C.MAIN]:u } : u;
   }
-  function saveUi(extra) { // extra: { view } when picked; a week opened by a search result or a date is not remembered
+  function saveUi(extra) { // extra: { view } when picked, { np } when the panel opens or closes; a week opened by a search result or a date is not remembered
     if (!cur) return;
     const u = readUi(); u[cur] = { ...u[cur], filter:[...ui.filter], folded:ui.folded, ...extra }; // other tabs' spaces kept
     try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
@@ -1926,6 +2001,7 @@ const AncrageCore = (() => {
     ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
     ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done };
     ui.view = u?.view === 'week' ? 'week' : 'rolling';
+    ui.np = !!u?.np;
   }
   function readTags() {
     let v = null, m = null; try { v = localStorage.getItem(KEY + '.tag'); m = JSON.parse(v); } catch {}
@@ -1962,7 +2038,7 @@ const AncrageCore = (() => {
   const spaceList = () => (Array.isArray(root.spaces) ? root.spaces : []).filter(s => C.isData(root.data?.[s.id]));
   function pick(id) {
     const list = spaceList(), s = list.find(x => x.id === id) || list[0];
-    cur = s?.id ?? null; db = s ? root.data[s.id] : C.blank(); showWe = !!s?.we;
+    cur = s?.id ?? null; db = s ? root.data[s.id] : C.blank(); showWe = !!s?.we; npOn = !!s?.np;
   }
   const space = () => root.spaces?.find(s => s.id === cur) || null;
   let lastSpace = null; try { lastSpace = localStorage.getItem(KEY + '.ws'); } catch {}
@@ -1993,13 +2069,13 @@ const AncrageCore = (() => {
     });
     if (changed) save();
   }
-  // Active tag = used by a task of today or later, or in progress / waiting; a tag with no task at all is new, so active too.
+  // Active tag = used by a task of today or later, unplanned, or in progress / waiting; a tag with no task at all is new, so active too.
   // Others are "old": listed apart in the tag picker. Computed on the fly, so reusing one makes it active again.
-  const isActiveTag = p => isActiveIn(p, db, showWe);
+  const isActiveTag = p => isActiveIn(p, db, showWe, npOn);
   // the same in any space: its data d, its weekend setting we (its tags in the settings)
-  function isActiveIn(p, d, we) {
-    const mine = d.tasks.filter(t => t.projectId === p.id), c = { ...ctx(), showWe:we };
-    return !mine.length || mine.some(t => TODAY_ONLY[t.state] || C.shownDate(t, c) >= todayIso());
+  function isActiveIn(p, d, we, np) {
+    const mine = d.tasks.filter(t => t.projectId === p.id), c = { ...ctx(), showWe:we, np };
+    return !mine.length || mine.some(t => TODAY_ONLY[t.state] || dayKey(C.shownDate(t, c)) >= todayIso());
   }
   const hueStyle = p => p ? `--h:${p.hue};--cm:1` : '--h:250;--cm:0';
   const fkey = t => t.projectId || 'none';
@@ -2009,6 +2085,7 @@ const AncrageCore = (() => {
   //   < 900 px: focus + 3 ahead · ≥ 900 px: 1 back + focus + 3 ahead. "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
   const mqSmall = matchMedia("(max-width: 899.98px)");
   const mqPhone = matchMedia("(max-width: 599.98px)"); // phone layout: tags in one scrolling row (no "+N"), floating add button
+  const mqFloat = matchMedia("(max-width: 900px)");    // days in one column: the "Non planifiées" panel floats over them (CSS)
   const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:1, ahead:3 };
   const weekDates = () => {
     if (ui.view === 'week') return DAYS.slice(0, showWe ? 7 : 5).map((_, i) => iso(addDays(ui.week, i)));
@@ -2068,11 +2145,11 @@ const AncrageCore = (() => {
 
   function renderFilters() {
     const dates = new Set(weekDates());
-    const inWeek = db.tasks.filter(t => dates.has(shownDate(t)));
+    const inWeek = db.tasks.filter(t => dates.has(shownDate(t)) || (npOpen() && isUnplanned(t))); // the panel's tasks too, while it is open
     const count = k => inWeek.filter(t => fkey(t) === k).length;
     const keys = new Set([...db.projects.map(p => p.id), ...(db.tasks.some(t => !t.projectId) ? ['none'] : [])]);
     ui.filter.forEach(k => { if (!keys.has(k)) ui.filter.delete(k); });
-    // Only tags with tasks in the columns on screen (the selected one stays even at 0), busiest first,
+    // Only tags with tasks in the columns on screen, or in the open "Non planifiées" panel (the selected one stays even at 0), busiest first,
     // at most FILTER_MAX chips; the rest go in a "+N" list. One tag at a time; clicking the selected tag again clears the filter.
     const items = [...db.projects.map(p => ({ key:p.id, p, name:p.name })), ...(keys.has('none') ? [{ key:'none', p:null, name:'Sans tag' }] : [])]
       .map(it => ({ ...it, n:count(it.key) }))
@@ -2117,21 +2194,25 @@ const AncrageCore = (() => {
       : '';
     const checkTip = t.state === 'done' ? 'Décocher la tâche' : 'Terminer la tâche';
     // Hover actions: ▶ start (to-do / waiting) and ⏸ put on hold (to-do / in progress), in today's column only
-    // (waiting tasks offer ↩ back to to-do, "+ relance" and delete on hover; their other states are in the menu and the detail)
+    // (waiting tasks offer ↩ back to to-do, "+ relance" and delete on hover; their other states are in the menu and the detail).
+    // In the "Non planifiées" panel: plan for today, ▶ start (on today), delete
+    const np = isUnplanned(t), onDay = np ? relDay(anchorDay()).toLowerCase() : '';
+    const plan = np
+      ? `<button class="quick" type="button" data-act="plan" title="Planifier ${onDay}" aria-label="Planifier « ${esc(t.title)} » ${onDay}">${PLAN_IC}</button>` : '';
     const follow = t.state === 'waiting'
       ? `<button class="quick" type="button" data-act="follow" title="Créer une relance" aria-label="Créer une relance pour « ${esc(t.title)} »">${PLUS}</button>` : '';
-    const start = isToday && t.state === 'todo'
+    const start = (isToday || np) && t.state === 'todo'
       ? `<button class="quick" type="button" data-act="start" title="Passer en cours" aria-label="Passer « ${esc(t.title)} » en cours"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2.2v7.6L9.8 6z" fill="currentColor"/></svg></button>` : '';
     const hold = isToday && (t.state === 'todo' || t.state === 'doing')
       ? `<button class="quick hold" type="button" data-act="wait" title="Mettre en attente" aria-label="Mettre « ${esc(t.title)} » en attente"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="2.5" width="2.1" height="7" rx=".7" fill="currentColor"/><rect x="6.9" y="2.5" width="2.1" height="7" rx=".7" fill="currentColor"/></svg></button>` : '';
     const back = t.state === 'doing' || t.state === 'waiting'
       ? `<button class="quick hold" type="button" data-act="back" title="Remettre à faire" aria-label="Remettre « ${esc(t.title)} » à faire"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.3 2.6L2 4.9l2.3 2.3M2.3 4.9h4.6a2.6 2.6 0 0 1 0 5.2H5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
     const del = `<button class="quick del" type="button" data-act="del" title="Supprimer" aria-label="Supprimer « ${esc(t.title)} »"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
-    const quick = `<span class="qa">${start}${back}${hold}${follow}${del}</span>`; // delete is offered on every task
+    const quick = `<span class="qa">${plan}${start}${back}${hold}${follow}${del}</span>`; // delete is offered on every task
     return `<li class="task hue${ui.flash === t.id ? ' new' : ''}${sel.has(t.id) ? ' selected' : ''}" data-id="${t.id}" data-state="${t.state}" draggable="true" style="${hueStyle(p)}" title="Cliquer pour voir le détail · coche : ${checkTip.toLowerCase()}${finePointer.matches && !mqPhone.matches ? ' · clic droit : plus d’options' : ''}">
       <div class="body">
         <button class="check" type="button" data-act="toggle" title="${checkTip}" aria-label="${checkTip} : ${esc(t.title)}"><span class="st">${ICON[t.state]}</span></button>
-        <button class="open" type="button" data-act="detail" aria-haspopup="dialog" aria-label="${esc(t.title)} — ${STATES[t.state]}${t.seriesId ? ', récurrente' : ''}${late ? ', en retard' : ''}. Voir le détail."><span class="txt"><span class="t"><span class="tt">${esc(t.title)}</span>${t.seriesId ? REP_ICON : ''}${t.state === 'todo' ? due : ''}</span>${t.state === 'waiting' ? due : ''}${meta}</span></button>
+        <button class="open" type="button" data-act="detail" aria-haspopup="dialog" aria-label="${esc(t.title)} — ${STATES[t.state]}${np ? ', non planifiée' : ''}${t.seriesId ? ', récurrente' : ''}${late ? ', en retard' : ''}. Voir le détail."><span class="txt"><span class="t"><span class="tt">${esc(t.title)}</span>${t.seriesId ? REP_ICON : ''}${t.state === 'todo' ? due : ''}</span>${t.state === 'waiting' ? due : ''}${meta}</span></button>
       </div>${quick}
     </li>`;
   }
@@ -2163,8 +2244,10 @@ const AncrageCore = (() => {
 
   function renderGrid() {
     const today = anchorDay(), dates = weekDates(); // the "today" column: on a weekend with the weekend hidden, the Monday after
-    grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : 'minmax(0,1fr)').join(' ')); // today ≈ 37 % of the row; weekend days (when shown) as wide as the others
+    grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : 'minmax(0,1fr)').join(' ') // today ≈ 37 % of the row; weekend days (when shown) as wide as the others
+      + (npOpen() ? ' 264px' : '')); // the "Non planifiées" panel, last (a floating one on narrow screens: out of the grid)
     grid.classList.toggle('has-today', dates.includes(today));
+    const npScroll = grid.querySelector('.np .list')?.scrollTop || 0; // the panel scrolls on its own: kept where it was
     const mine = db.tasks.filter(t => shownDate(t) === today), cnt = s => mine.filter(t => t.state === s).length;
     const isFin = !cnt('todo') && !cnt('doing') && cnt('done') > 0;
     const fin = isFin && { done:cnt('done'), waiting:cnt('waiting'), anim:ui.finWas === false };
@@ -2192,14 +2275,49 @@ const AncrageCore = (() => {
         ${date === today ? `<div class="dcount">${caption}</div>` : ""}
         <ul class="list">${date === today ? listHtml(shown, true, fin) : (shown.length ? listHtml(shown, false) : '<li class="empty">Rien de prévu.</li>') + (date > today ? inlineRow() : '')}</ul>
       </section>`;
-    }).join('');
+    }).join('') + (npOpen() ? npHtml() : '');
+    const npList = grid.querySelector('.np .list'); if (npList) npList.scrollTop = npScroll;
     ui.flash = null;
   }
 
+  /* ---------- "Non planifiées": the to-dos with no day yet, in a panel after the days (floating on a narrow screen), opened with its
+     button or N. Their own order (dragged to sort them); dragged to a day they are planned there; a to-do dragged in leaves the planning,
+     unless it has a deadline or repeats (an error says why). Inside the grid, so the cards behave as everywhere else ---------- */
+  const NP = 'np';    // ui.inlineDate of the panel's quick add
+  const TRAY = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const PLAN_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="10.2" r="1.7" fill="currentColor"/></svg>';
+  const npTasks = () => db.tasks.filter(isUnplanned).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created);
+  // tasks ts out of the planning (each may go: unplanBlock), after those already in the panel, numbered in the order they show
+  function unplanLast(ts) {
+    ts.forEach(t => C.unplan(t));
+    [...npTasks().filter(x => !ts.includes(x)), ...ts].forEach((x, i) => { x.rank = i; });
+  }
+  function npHtml() {
+    const all = npTasks(), shown = all.filter(passes), hid = all.length - shown.length;
+    return `<section class="np" aria-label="Tâches non planifiées">
+        <header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
+          <button type="button" class="np-close" data-act="np-close" title="Fermer (N)" aria-label="Fermer les tâches non planifiées">${XICON}</button></header>
+        <ul class="list">${shown.map(t => card(t, false)).join('')}${all.length ? '' : '<li class="empty">Aucune tâche sans jour. Glissez-en une ici pour la retirer du planning.</li>'}${hid ? `<li class="empty">${hid} autre${hid > 1 ? 's' : ''} masquée${hid > 1 ? 's' : ''} par le filtre</li>` : ''}${inlineRow()}</ul>
+      </section>`;
+  }
+  const npOpen = () => npOn && !!ui.np; // ui.np: open or closed, remembered for each space
+  function renderNpBtn() {
+    const n = db.tasks.filter(isUnplanned).length, b = $('#np-btn');
+    b.hidden = !npOn;
+    b.setAttribute('aria-expanded', String(npOpen()));
+    b.querySelector('.n').textContent = n;
+    b.title = `${ui.np ? 'Fermer' : 'Ouvrir'} les tâches non planifiées (N)`;
+    b.setAttribute('aria-label', `Tâches non planifiées : ${n}`);
+  }
+  function setNp(on) {
+    if (!npOn || !!ui.np === on) return;
+    ui.np = on; saveUi({ np:on }); render();
+  }
+
   /* ---------- add-form day: native date field (today or later; a weekend day goes to the Monday after while the weekend is hidden) ---------- */
-  let addDate = null;
+  let addDate = null, addNp = false; // addNp: "Non planifiée" chosen (✕ of the day), see setAddNp
   const addDayHint = $('#add-day-hint');
-  const dayHint = msg => { addDayHint.textContent = msg; addDayHint.hidden = !msg; };
+  const dayHint = (msg, error) => { addDayHint.textContent = msg; addDayHint.hidden = !msg; addDayHint.classList.toggle('is-error', !!error); };
   const WE_HINT = 'Le week-end n’est pas affiché : la tâche passera au lundi suivant (Paramètres → l’espace → Afficher le week-end).';
   // Default day: first open (today or later) weekday of the displayed week, else today
   const defaultAddDate = () => weekDates().find(d => d >= todayIso()) || anchorDay();
@@ -2299,7 +2417,7 @@ const AncrageCore = (() => {
 
   // Shows db and ui as they are: never changes the data (see save)
   function render() {
-    renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderAddControls();
+    renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderNpBtn(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#newer-note').hidden = !frozen;
     $('#focus-veil').hidden = !ui.focus;
@@ -2329,7 +2447,7 @@ const AncrageCore = (() => {
   let inlineTag = null, inlinePP = null;
   function openInline(focus) {
     const date = ui.inlineDate;
-    const li = grid.querySelector(`.day[data-date="${date}"] .inline-add`);
+    const li = grid.querySelector(date === NP ? '.np .inline-add' : `.day[data-date="${date}"] .inline-add`);
     inlinePP?.destroy(); inlinePP = null;
     if (!li) { ui.inlineDate = null; return; }
     li.classList.add('open');
@@ -2350,11 +2468,12 @@ const AncrageCore = (() => {
     });
     if (focus) input.focus();
   }
-  // creates the task typed in the inline row (always "À faire", on the row's day); false when nothing is typed
+  // creates the task typed in the inline row (always "À faire", on the row's day, or unplanned in the panel); false when nothing is typed
   function addInline() {
     const title = (ui.inlineDraft || '').trim(); if (!title) return false;
-    const p = proj(inlinePP?.get());
-    const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:ui.inlineDate, created:Date.now(), createdAt:Date.now() };
+    const p = proj(inlinePP?.get()), np = ui.inlineDate === NP;
+    const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:np ? anchorDay() : ui.inlineDate, created:Date.now(), createdAt:Date.now() };
+    if (np) t.unplanned = true;
     db.tasks.push(t); reveal(t); ui.flash = t.id; ui.inlineDraft = ''; rememberTag(t.projectId); save();
     return true;
   }
@@ -2368,12 +2487,21 @@ const AncrageCore = (() => {
   /* ---------- toast ---------- */
   let toastTimer;
   function toast(msg, label, fn) {
+    toastEl.classList.remove('is-error');
     toastEl.innerHTML = `<span>${esc(msg)}</span>${label ? `<button type="button">${esc(label)}</button>` : ''}`;
     if (label) toastEl.querySelector('button').onclick = () => { fn(); toastEl.hidden = true; };
     toastEl.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastEl.hidden = true; }, 5000);
   }
+  const toastErr = msg => { toast(msg); toastEl.classList.add('is-error'); }; // something refused, and why
+  // a task kept in the planning (unplanBlock), said to the person; t: { due } at least
+  const UNPLAN_REP = 'Une tâche récurrente garde son jour : choisissez d’abord « Ne pas répéter ».';
+  const unplanMsg = (why, t) => why === 'due' ? `Retirez d’abord sa deadline (${fmtLong.format(parse(t.due))}) : une tâche non planifiée n’en a pas.`
+    : why === 'series' ? UNPLAN_REP : 'Seule une tâche à faire peut être non planifiée.';
+  // fields locked on an unplanned task
+  const NP_DUE = 'Une tâche non planifiée n’a pas de deadline : donnez-lui d’abord un jour.';
+  const NP_REP = 'Une tâche non planifiée ne se répète pas : donnez-lui d’abord un jour.';
   const reveal = t => { if (!passes(t)) { ui.filter.clear(); saveUi(); } }; // a task hidden by the tag filter: show everything again
   const goTo = date => { ui.view = 'week'; ui.week = monday(parse(date)); addDate = null; render(); };
 
@@ -2386,13 +2514,29 @@ const AncrageCore = (() => {
   const REP_DUE = 'Tâche récurrente : la deadline est le jour prévu.';
   let addDueTyped = '';
   function syncAddDue() {
-    const rep = !!$('#add-repeat').value;
-    if (rep && !addDue.disabled) addDueTyped = addDue.value;
-    addDue.value = rep ? (TODAY_ONLY[addStateVal()] ? anchorDay() : addDate || '') : addDue.disabled ? addDueTyped : addDue.value;
-    addDue.disabled = rep; addDue.title = rep ? REP_DUE : '';
+    const rep = !!$('#add-repeat').value, lock = rep || addNp; // unplanned: no deadline either (greyed)
+    if (lock && !addDue.disabled) addDueTyped = addDue.value;
+    addDue.value = rep ? (TODAY_ONLY[addStateVal()] ? anchorDay() : addDate || '') : addNp ? '' : addDue.disabled ? addDueTyped : addDue.value;
+    addDue.disabled = lock; addDue.title = rep ? REP_DUE : addNp ? NP_DUE : '';
     syncDueClear(addDue);
   }
   $('#add-repeat').addEventListener('change', syncAddDue);
+  /* "Non planifiée": ✕ of the day field (a to-do only). No day, so neither deadline nor repetition: refused while one is set,
+     the hint saying why. The field then reads "Non planifiée"; a click on it brings a day back */
+  function setAddNp(on) {
+    addNp = on;
+    addDay.hidden = on; addDay.required = !on;
+    $('#add-day-np').hidden = !on;
+    $('#add-day-clear').hidden = on || !npOn || addStateVal() !== 'todo';
+    $('#add-repeat').disabled = on; $('#add-repeat').title = on ? NP_REP : '';
+    syncAddDue();
+  }
+  $('#add-day-clear').onclick = () => {
+    const due = isDueDay(addDue.value) ? addDue.value : '', why = $('#add-repeat').value ? 'series' : due ? 'due' : '';
+    if (why) { dayHint(unplanMsg(why, { due }), true); return; }
+    dayHint(''); setAddNp(true); $('#add-day-np').focus();
+  };
+  $('#add-day-np').onclick = () => { setAddNp(false); setAddDate(defaultAddDate()); addDay.focus(); try { addDay.showPicker(); } catch {} };
   addDue.addEventListener('input', () => syncDueClear(addDue));
   $('#add-due-clear').onclick = () => { addDue.value = ''; syncDueClear(addDue); addDue.focus(); };
   const addStateVal = () => addForm.querySelector('input[name="add-state"]:checked')?.value || 'todo';
@@ -2404,7 +2548,8 @@ const AncrageCore = (() => {
     fillRepeat($('#add-repeat'), addDate || anchorDay(), '');
     addForm.querySelector('#add-st-todo').checked = true;
     addHint.hidden = true;
-    setAddDate(date || defaultAddDate());
+    setAddNp(date === NP);
+    setAddDate(date && date !== NP ? date : defaultAddDate());
     addPP.set(defaultTag());
     creator.showModal();
     addTitle.focus();
@@ -2417,7 +2562,12 @@ const AncrageCore = (() => {
     addPP.set(t.projectId);
     addTitle.setSelectionRange(addTitle.value.length, addTitle.value.length);
   }
-  addForm.querySelectorAll('input[name="add-state"]').forEach(r => r.addEventListener('change', () => { addHint.hidden = addStateVal() === 'todo'; if (addDue.disabled) syncAddDue(); }));
+  addForm.querySelectorAll('input[name="add-state"]').forEach(r => r.addEventListener('change', () => {
+    addHint.hidden = addStateVal() === 'todo';
+    if (addNp && addStateVal() !== 'todo') { setAddNp(false); setAddDate(anchorDay()); } // started or waiting: on today, not unplanned
+    $('#add-day-clear').hidden = addNp || !npOn || addStateVal() !== 'todo';
+    if (addDue.disabled) syncAddDue();
+  }));
   $('#add-open').onclick = () => openCreator();
   $('#cr-close').onclick = () => creator.close();
   creator.addEventListener('click', e => { if (e.target === creator) creator.close(); });
@@ -2427,15 +2577,17 @@ const AncrageCore = (() => {
     e.preventDefault();
     const title = addTitle.value.trim();
     if (!title) { addTitle.focus(); return; }
-    if (!addDate || addDate < todayIso()) { if (!addDayHint.textContent || addDayHint.hidden) dayHint('Choisissez un jour.'); addDay.focus(); return; }
+    if (!addNp && (!addDate || addDate < todayIso())) { if (!addDayHint.textContent || addDayHint.hidden) dayHint('Choisissez un jour.'); addDay.focus(); return; }
     const p = proj(addPP.get());
-    const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:addDate, created:Date.now(), createdAt:Date.now() };
+    const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:addNp ? anchorDay() : addDate, created:Date.now(), createdAt:Date.now() };
+    if (addNp) t.unplanned = true;
     const note = $('#add-note').value.trim(); if (note) t.note = note;
     if (isDueDay(addDue.value)) t.due = addDue.value;
     applyState(t, addStateVal()); // "En cours" lands on today whatever day was picked
     setRepeat(t, $('#add-repeat').value);
     db.tasks.push(t); reveal(t); ui.flash = t.id; rememberTag(t.projectId); save(); creator.close(); render();
     const where = shownDate(t);
+    if (where === null) { npOpen() ? toast('Ajoutée aux non planifiées') : toast('Ajoutée aux non planifiées', 'Voir', () => setNp(true)); return; }
     weekDates().includes(where)
       ? toast(`Ajoutée ${fmtLong.format(parse(where))}`)
       : toast(`Ajoutée ${fmtLong.format(parse(where))}`, 'Voir', () => goTo(where));
@@ -2497,7 +2649,8 @@ const AncrageCore = (() => {
       const g = btn.dataset.grp; ui.folded[g] = !ui.folded[g]; saveUi(); render();
       grid.querySelector(`.grp-toggle[data-grp="${g}"]`)?.focus({ preventScroll:true }); return;
     }
-    if (btn.dataset.act === 'ia') { ui.inlineDate = btn.closest('.day').dataset.date; ui.inlineDraft = ''; inlineTag = defaultTag(); ui.inlineFocus = true; render(); return; }
+    if (btn.dataset.act === 'np-close') { setNp(false); $('#np-btn').focus(); return; }
+    if (btn.dataset.act === 'ia') { ui.inlineDate = btn.closest('.np') ? NP : btn.closest('.day').dataset.date; ui.inlineDraft = ''; inlineTag = defaultTag(); ui.inlineFocus = true; render(); return; }
     if (btn.dataset.act === 'add') {
       openCreator(btn.closest('.day').dataset.date);
       addTitle.focus();
@@ -2505,14 +2658,15 @@ const AncrageCore = (() => {
     }
     const t = taskOf(btn);
     if (!t) return;
+    if (btn.dataset.act === 'plan') { const d = anchorDay(); menuChange(t, `Planifiée ${relDay(d).toLowerCase()}`, () => moveTo(t, d)); return; }
     if (btn.dataset.act === 'start') { setState(t, 'doing'); return; }
     if (btn.dataset.act === 'wait') { setState(t, 'waiting'); return; }
     if (btn.dataset.act === 'back') { setState(t, 'todo'); return; }
     if (btn.dataset.act === 'del') { deleteTask(t); return; }
     if (btn.dataset.act === 'follow') { openFollowUp(t); return; }
-    // Desktop, today's column only: a click right on the words of the title (not the icons, the due date or the blank beside a short line) edits it in place (not for finished tasks).
+    // Desktop, today's column and the "Non planifiées" panel only: a click right on the words of the title (not the icons, the due date or the blank beside a short line) edits it in place (not for finished tasks).
     // Other days, phone layout or a tap with the finger: always the detail
-    const canInline = finePointer.matches && !mqPhone.matches && e.pointerType !== 'touch' && btn.closest('.day.is-today');
+    const canInline = finePointer.matches && !mqPhone.matches && e.pointerType !== 'touch' && btn.closest('.day.is-today, .np');
     if (btn.dataset.act === 'detail' && e.target.closest('.tt') && t.state !== 'done' && canInline) {
       inlineEdit(btn.closest('.task'), t, e.clientX, e.clientY); return;
     }
@@ -2547,9 +2701,9 @@ const AncrageCore = (() => {
   let menuGroup = null;               // the picked tasks, when the menu was opened on one of them: state, tag, date and delete apply to them all
   const radio = (on, attrs, inner, tip) => `<button type="button" role="menuitemradio" aria-checked="${on}" ${attrs}${tip ? ` data-tip="${esc(tip)}" aria-label="${esc(tip)}"` : ''}>${inner}</button>`;
   function menuMain(t) {
-    const today = shownDate(t);
+    const today = shownDate(t), np = today === null;
     const states = ['todo', 'doing', 'waiting', 'done'].map(s => radio(t.state === s, `class="mst" data-state="${s}"`, ICON[s],
-      STATES[s] + (TODAY_ONLY[s] && t.state !== s && today !== anchorDay() ? ' (passe sur aujourd’hui)' : ''))).join('');
+      STATES[s] + ((TODAY_ONLY[s] || np && s === 'done') && t.state !== s && today !== anchorDay() ? ' (passe sur aujourd’hui)' : ''))).join('');
     const cur = proj(t.projectId);
     const tags = [...db.projects].sort((a, b) => a.name.localeCompare(b.name, 'fr')).filter(p => isActiveTag(p) || p === cur); // an old tag only when it is this task's
     const sw = (p, name) => radio((p ? p.id : null) === (cur ? cur.id : null), `class="msw hue" style="${hueStyle(p)}" data-id="${p ? p.id : ''}"`, '<span class="sw"></span>', name);
@@ -2558,9 +2712,9 @@ const AncrageCore = (() => {
     return `<div class="mh">${esc(t.title)}</div>`
       + `<div class="mrow" role="group" aria-label="État">${states}</div>`
       + `<div class="mrow" role="group" aria-label="Tag">${sw(null, 'Aucun tag')}${tags.map(p => sw(p, p.name)).join('')}</div><hr>`
-      + row('date', CAL_IC, 'Date', today === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(today)), lockDate && DATE_LOCK)
-      + row('repeat', REP_MI, 'Répéter', rep ? REP_SHORT[repeatKey(rep)] || '' : 'Non', '')
-      + row('due', FLAG_MI, 'Deadline', t.seriesId ? 'Jour prévu' : t.due ? fmtDue.format(parse(t.due)) : 'Aucune', t.seriesId && REP_DUE)
+      + row('date', CAL_IC, 'Date', np ? 'Non planifiée' : today === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(today)), lockDate && DATE_LOCK)
+      + row('repeat', REP_MI, 'Répéter', rep ? REP_SHORT[repeatKey(rep)] || '' : 'Non', np && NP_REP)
+      + row('due', FLAG_MI, 'Deadline', t.seriesId ? 'Jour prévu' : t.due ? fmtDue.format(parse(t.due)) : 'Aucune', t.seriesId ? REP_DUE : np && NP_DUE)
       + '<hr><button type="button" role="menuitem" data-act="edit">Voir le détail</button><button type="button" role="menuitem" data-act="dup">Dupliquer</button><button type="button" role="menuitem" data-act="delete" class="mi-danger">Supprimer</button>';
   }
   // the menu of several picked tasks: a state, a tag or a date for them all (checked when they all share it), or deleting them
@@ -2573,31 +2727,35 @@ const AncrageCore = (() => {
     const one = same(ts, t => t.projectId || null) ? ts[0].projectId || null : undefined; // undefined: tags differ, none checked
     const tags = [...db.projects].sort((x, y) => x.name.localeCompare(y.name, 'fr')).filter(p => isActiveTag(p) || p.id === one);
     const sw = (p, name) => radio((p ? p.id : null) === one, `class="msw hue" style="${hueStyle(p)}" data-id="${p ? p.id : ''}"`, '<span class="sw"></span>', name);
-    const d = same(ts, shownDate) ? shownDate(ts[0]) : null, lock = ts.every(t => TODAY_ONLY[t.state]);
+    const d = same(ts, shownDate) ? shownDate(ts[0]) : undefined, lock = ts.every(t => TODAY_ONLY[t.state]); // undefined: days differ; null: all unplanned
     return `<div class="mh">${n} tâches sélectionnées</div>`
       + `<div class="mrow" role="group" aria-label="État">${states}</div>`
       + `<div class="mrow" role="group" aria-label="Tag">${sw(null, 'Aucun tag')}${tags.map(p => sw(p, p.name)).join('')}</div><hr>`
-      + `<button type="button" role="menuitem" data-panel="date"${lock ? ` aria-disabled="true" data-tip="${esc(GROUP_DATE_LOCK)}"` : ' aria-haspopup="menu"'}><span class="mi-ic">${CAL_IC}</span>Date<span class="cur">${d ? d === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(d)) : 'Plusieurs'}</span>${lock ? '' : `<span class="chev">${CHEV_R}</span>`}</button>`
+      + `<button type="button" role="menuitem" data-panel="date"${lock ? ` aria-disabled="true" data-tip="${esc(GROUP_DATE_LOCK)}"` : ' aria-haspopup="menu"'}><span class="mi-ic">${CAL_IC}</span>Date<span class="cur">${d === undefined ? 'Plusieurs' : d === null ? 'Non planifiées' : d === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(d))}</span>${lock ? '' : `<span class="chev">${CHEV_R}</span>`}</button>`
       + `<hr><button type="button" role="menuitem" data-act="delete" class="mi-danger">Supprimer les ${n} tâches</button>`;
   }
   function menuPanel(t, panel) {
     const back = label => `<button type="button" role="menuitem" class="mback" data-act="back"><span class="chev">${CHEV_L}</span>${label}</button><hr>`;
     const day = (d, attr, on) => radio(on, `data-${attr}="${d}"`, `${relDay(d)}<span class="cur">${fmtDue.format(parse(d))}</span>`);
     const pick = (attr, v, min) => `<div class="mpick"><input type="date" value="${v}"${min ? ` min="${min}"` : ''} aria-label="Autre date"><button type="button" data-pick="${attr}">OK</button></div>`;
+    // "Non planifiée(s)", for to-dos (refused with why for one with a deadline or a repetition)
+    const npItem = (on, label) => `<hr>${radio(on, 'data-unplan=""', `<span class="mi-ic">${TRAY}</span>${label}`)}`;
     if (panel === 'date' && menuGroup) {             // finished tasks only: past days too; otherwise from today on
-      const ts = menuGroup, done = ts.every(x => x.state === 'done'), cur = same(ts, shownDate) ? shownDate(ts[0]) : '';
-      return back('Date') + dateChoices(done ? ts[0] : { state:'todo' }).map(d => day(d, 'date', d === cur)).join('') + pick('date', cur, done ? '' : todayIso());
+      const ts = menuGroup, done = ts.every(x => x.state === 'done'), cur = (same(ts, shownDate) ? shownDate(ts[0]) : '') || '';
+      return back('Date') + dateChoices(done ? ts[0] : { state:'todo' }).map(d => day(d, 'date', d === cur)).join('') + pick('date', cur, done ? '' : todayIso())
+        + (npOn && ts.some(x => x.state === 'todo') ? npItem(ts.every(isUnplanned), 'Non planifiées') : '');
     }
     if (panel === 'date') {
-      const cur = shownDate(t);
-      return back('Date') + dateChoices(t).map(d => day(d, 'date', d === cur)).join('') + pick('date', cur, t.state === 'done' ? '' : todayIso());
+      const cur = shownDate(t) || '';
+      return back('Date') + dateChoices(t).map(d => day(d, 'date', d === cur)).join('') + pick('date', cur, t.state === 'done' ? '' : todayIso())
+        + (npOn && t.state === 'todo' ? npItem(isUnplanned(t), 'Non planifiée') : '');
     }
     if (panel === 'due') {
       return back('Deadline') + dueChoices().map(d => day(d, 'due', d === t.due)).join('') + pick('due', t.due || '', '')
         + (t.due ? '<hr><button type="button" role="menuitem" data-act="nodue" class="mi-danger">Retirer la deadline</button>' : '');
     }
     const key = repeatKey(serie(t.seriesId));
-    return back('Répéter') + radio(!key, 'data-rep=""', 'Ne pas répéter') + repeatKeys(shownDate(t), key).map(k => radio(k === key, `data-rep="${k}"`, REPEAT[k].label)).join('');
+    return back('Répéter') + radio(!key, 'data-rep=""', 'Ne pas répéter') + repeatKeys(shownDate(t) || anchorDay(), key).map(k => radio(k === key, `data-rep="${k}"`, REPEAT[k].label)).join('');
   }
   // places the menu at the pointer (above it when there is no room below); a panel opened in place stays put, lifted only if it overflows
   function placeMenu(keep) {
@@ -2658,7 +2816,14 @@ const AncrageCore = (() => {
       save(); render();
     });
   }
-  const setTaskDate = (t, d) => { d = snapDay(d); if (d !== shownDate(t)) menuChange(t, `Déplacée au ${fmtLong.format(parse(d))}`, () => moveTo(t, d)); else closeMenu(true); };
+  const setTaskDate = (t, d) => { d = snapDay(d); if (d !== shownDate(t)) menuChange(t, `${isUnplanned(t) ? 'Planifiée le' : 'Déplacée au'} ${fmtLong.format(parse(d))}`, () => moveTo(t, d)); else closeMenu(true); };
+  // "Non planifiée" (Date panel): refused, with why, for a task with a deadline or a repetition
+  function unplanTask(t) {
+    if (isUnplanned(t)) { closeMenu(true); return; }
+    const why = unplanBlock(t);
+    if (why) { closeMenu(true); toastErr(unplanMsg(why, t)); return; }
+    menuChange(t, 'Mise dans les non planifiées', () => unplanLast([t]));
+  }
   const setTaskDue = (t, d) => { if ((t.due || '') !== d) menuChange(t, d ? `Deadline : ${fmtLong.format(parse(d))}` : 'Deadline retirée', () => { if (d) t.due = d; else delete t.due; }); else closeMenu(true); };
   // a change made on the picked tasks from the menu: they are let go afterwards; "Annuler" brings the whole data back as it was
   function groupChange(msg, fn) {
@@ -2681,6 +2846,12 @@ const AncrageCore = (() => {
       const id = b.dataset.id || null, p = proj(id), go = ts.filter(t => (t.projectId || null) !== id);
       if (!go.length) { closeMenu(true); return; }
       groupChange(p ? `Tag ${p.name} : ${tasksN(go.length)}` : `Tag retiré : ${tasksN(go.length)}`, () => { go.forEach(t => { t.projectId = id; }); rememberTag(id); });
+      return;
+    }
+    if ('unplan' in b.dataset) { // the to-dos without deadline nor repetition leave the planning; the others stay
+      const out = ts.filter(t => !isUnplanned(t)), go = out.filter(t => !unplanBlock(t)), left = out.length - go.length;
+      if (!go.length) { closeMenu(true); const x = out.find(t => unplanBlock(t)); if (x) toastErr(unplanMsg(unplanBlock(x), x)); return; }
+      groupChange(`${tasksN(go.length)} non planifiée${go.length > 1 ? 's' : ''}${left ? ` · ${left} restée${left > 1 ? 's' : ''} en place` : ''}`, () => unplanLast(go));
       return;
     }
     if ('date' in b.dataset || b.dataset.pick) {
@@ -2714,6 +2885,7 @@ const AncrageCore = (() => {
       menuChange(t, p ? `Tag : ${p.name}` : 'Tag retiré', () => { t.projectId = id; rememberTag(id); });
       return;
     }
+    if ('unplan' in b.dataset) { unplanTask(t); return; }
     if ('date' in b.dataset) { setTaskDate(t, b.dataset.date); return; }
     if ('due' in b.dataset) { setTaskDue(t, b.dataset.due); return; }
     if ('rep' in b.dataset) {
@@ -2797,24 +2969,29 @@ const AncrageCore = (() => {
     sg.close();
     const there = spaceList().find(s => s.name.toLowerCase() === DEMO.toLowerCase());
     if (there) { openSpace(there.id); return; }
-    openSpace(addSpace(DEMO).id);
+    const demo = addSpace(DEMO); demo.np = true; // its examples include unplanned tasks
+    openSpace(demo.id);
     const ex = seed(); // after openSpace: its weeks follow the new space's weekend setting
     db.projects.push(...ex.projects); db.tasks.push(...ex.tasks);
     fixHueClashes(); save(); render();
   };
 
   /* drag & drop: sort a task within its own state group (en cours / à faire / en attente / terminées),
-     in its column or — when the date may change — in another day's same group. State never changes by dragging. */
+     in its column or — when the date may change — in another day's same group. State never changes by dragging.
+     The "Non planifiées" panel is the column of no day (date null): a to-do goes there unless it has a deadline or repeats (refused on
+     the drop, with why), and from there to a day */
   let dragId = null, dropAt = null;          // dropAt = { list, before: task li | null }
   let dragIds = [];                          // every task dragged: the grabbed one, or all the picked ones when it is among them
   const rankOf = t => t.rank ?? Infinity;    // manual order; tasks never sorted yet keep creation order, after the sorted ones
   const clearDropMarks = () => grid.querySelectorAll('.drop,.ins-before,.ins-after').forEach(n => n.classList.remove('drop', 'ins-before', 'ins-after'));
   const markDragging = () => dragIds.forEach(id => grid.querySelector(`.task[data-id="${id}"]`)?.classList.add('dragging'));
+  const colDate = col => col.classList.contains('np') ? null : col.dataset.date; // a column's day; the panel: null
   // the picked tasks in the order they show: by day, then as in their column
   const picked = () => db.tasks.filter(t => sel.has(t.id))
-    .sort((a, b) => shownDate(a).localeCompare(shownDate(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
-  // a task of a dragged group may go to that day: not where it already is, never off today for "en cours" / "en attente", a past day only once finished
-  const canGo = (t, date) => !!t && date !== shownDate(t) && !TODAY_ONLY[t.state] && (date >= todayIso() || t.state === 'done');
+    .sort((a, b) => dayKey(shownDate(a)).localeCompare(dayKey(shownDate(b))) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
+  // a task of a dragged group may go to that day: not where it already is, never off today for "en cours" / "en attente", a past day only once finished;
+  // to the panel (date null): a to-do without deadline nor repetition
+  const canGo = (t, date) => !!t && date !== shownDate(t) && (date === null ? !unplanBlock(t) : !TODAY_ONLY[t.state] && (date >= todayIso() || t.state === 'done'));
   // a task of a dragged group may be put in among that day's tasks of state s: one of them, already there or that may go there
   const mayLand = (t, date, s) => !!t && t.state === s && (shownDate(t) === date || canGo(t, date));
   // dragging a group: the grabbed card on a stack, with the count
@@ -2836,6 +3013,10 @@ const AncrageCore = (() => {
     markDragging();
     dragView = { roll:ui.roll, week:ui.week };
     e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+    // the "Non planifiées" panel beside the days: the right band goes along its left side, so the panel stays a place to drop on
+    const np = grid.querySelector('.np'), beside = !!np && getComputedStyle(np).position !== 'fixed';
+    edgeR = beside ? np.getBoundingClientRect().left - 6 : innerWidth;
+    dragEdges.forEach(n => { if (n.dataset.dir > 0) n.style.right = beside ? innerWidth - edgeR + 'px' : ''; });
     if (!ui.focus) dragEdges.forEach(n => { n.querySelector('span').textContent = $(n.dataset.dir < 0 ? '#prev' : '#next').getAttribute('aria-label'); n.hidden = false; });
   });
   // on document: after a drop the source card is re-rendered away, so its dragend never bubbles to the grid.
@@ -2867,7 +3048,8 @@ const AncrageCore = (() => {
   }
   function coolEdge() { clearTimeout(edgeTimer); edgeEl?.classList.remove('hot'); edgeEl = null; }
   const EDGE_NEAR = 170;                     // px from the window's side where its band shows itself
-  const nearEdges = x => dragEdges.forEach(n => n.classList.toggle('near', x !== null && (n.dataset.dir < 0 ? x < EDGE_NEAR : x > innerWidth - EDGE_NEAR)));
+  let edgeR = 0;                             // right side of the days: the window's, or the left of the "Non planifiées" panel (dragstart)
+  const nearEdges = x => dragEdges.forEach(n => n.classList.toggle('near', x !== null && (n.dataset.dir < 0 ? x < EDGE_NEAR : x > edgeR - EDGE_NEAR && x < edgeR)));
   document.addEventListener('dragover', e => {
     if (!dragId) return;
     nearEdges(e.clientX);
@@ -2900,10 +3082,13 @@ const AncrageCore = (() => {
   document.addEventListener('drop', stopEdgeScroll);
   document.addEventListener('dragleave', e => { if (!e.relatedTarget) { stopEdgeScroll(); coolEdge(); nearEdges(null); } }); // pointer left the window
   grid.addEventListener('dragover', e => {
-    const day = e.target.closest('.day'); if (!day || !dragId) return;
+    const day = e.target.closest('.day, .np'); if (!day || !dragId) return; // a day, or the panel (date null)
     clearDropMarks(); dropAt = null;
+    const date = colDate(day);
+    // may be dropped there: to the panel, any to-do (one with a deadline or a repetition is refused on the drop, saying why)
+    const mayTry = t => !!t && (date === null ? t.state === 'todo' && !isUnplanned(t) : canGo(t, date));
     if (dragIds.length > 1) {
-      const date = day.dataset.date, over = e.target.closest('.task'), s = over?.dataset.state;
+      const over = e.target.closest('.task'), s = over?.dataset.state;
       // over a task not dragged: the picked tasks of its group (already on that day, or that may go there) are put in just there
       if (over && !dragIds.includes(over.dataset.id) && dragIds.some(id => mayLand(db.tasks.find(x => x.id === id), date, s))) {
         e.preventDefault();
@@ -2914,14 +3099,14 @@ const AncrageCore = (() => {
         return;
       }
       // elsewhere in the day: to that day as a whole, if one of them at least may go there
-      if (!dragIds.some(id => canGo(db.tasks.find(x => x.id === id), date))) return;
+      if (!dragIds.some(id => mayTry(db.tasks.find(x => x.id === id)))) return;
       e.preventDefault(); day.classList.add('drop'); dropAt = { list:day.querySelector('.list'), before:null };
       return;
     }
     const t = db.tasks.find(x => x.id === dragId); if (!t) return;
-    const sameDay = day.dataset.date === shownDate(t);
+    const sameDay = date === shownDate(t);
     if (!sameDay) {
-      if ((day.dataset.date < todayIso() && t.state !== 'done') || TODAY_ONLY[t.state]) return; // past days only take finished tasks; en cours / en attente stay on today
+      if (date === null ? t.state !== 'todo' : (date < todayIso() && t.state !== 'done') || TODAY_ONLY[t.state]) return; // past days only take finished tasks; en cours / en attente stay on today; the panel, to-dos
     }
     const group = [...day.querySelectorAll(`.task[data-state="${t.state}"]`)].filter(n => n.dataset.id !== dragId);
     const over = e.target.closest('.task');
@@ -2941,13 +3126,16 @@ const AncrageCore = (() => {
   });
   grid.addEventListener('dragleave', e => { if (!grid.contains(e.relatedTarget)) clearDropMarks(); });
   grid.addEventListener('drop', e => {
-    const day = e.target.closest('.day'); if (!day || !dragId) return;
+    const day = e.target.closest('.day, .np'); if (!day || !dragId) return;
     e.preventDefault();
-    if (dragIds.length > 1) { const ids = dragIds, at = dropAt; endDrag(); return at ? moveGroup(ids, day.dataset.date, at) : render(); }
+    const date = colDate(day);
+    if (dragIds.length > 1) { const ids = dragIds, at = dropAt; endDrag(); return at ? moveGroup(ids, date, at) : render(); }
     const t = db.tasks.find(x => x.id === dragId), at = dropAt; endDrag();
     if (!t || !at) return render();
-    const date = day.dataset.date;
-    if (date !== shownDate(t)) moveTo(t, date);
+    if (date !== shownDate(t)) {
+      if (date !== null) moveTo(t, date);
+      else { const why = unplanBlock(t); if (why) { render(); toastErr(unplanMsg(why, t)); return; } C.unplan(t); }
+    }
     // renumber the whole group of that column in its new order
     const ids = [...day.querySelectorAll(`.task[data-state="${t.state}"]`)].map(n => n.dataset.id).filter(id => id !== t.id);
     const idx = at.before ? ids.indexOf(at.before.dataset.id) : ids.length;
@@ -2957,16 +3145,22 @@ const AncrageCore = (() => {
   });
   // a group dropped on a day: each task that may go there joins the end of its own group there, in the order they were shown;
   // dropped between two tasks (at.state), those of that group — already on that day or coming — are put in there, one after the other.
-  // The others stay where they are. All are let go afterwards; "Annuler" puts them all back
+  // The others stay where they are. All are let go afterwards; "Annuler" puts them all back. date null: the "Non planifiées" panel
+  // (none of them may go there: the error says why for one of them)
   function moveGroup(ids, date, at = {}) {
     const ts = ids.map(id => db.tasks.find(x => x.id === id)).filter(Boolean), go = ts.filter(t => canGo(t, date));
     const placed = at.state ? ts.filter(t => t.state === at.state && shownDate(t) === date) : []; // already on that day: only their order changes
     const moved = ts.filter(t => go.includes(t) || placed.includes(t));
-    if (!moved.length) return render();
+    if (!moved.length) {
+      render();
+      const x = date === null && ts.find(t => !isUnplanned(t) && unplanBlock(t));
+      if (x) toastErr(unplanMsg(unplanBlock(x), x));
+      return;
+    }
     const states = new Set(moved.map(t => t.state));
     const there = db.tasks.filter(x => !moved.includes(x) && states.has(x.state) && shownDate(x) === date); // renumbered around them
     const before = [...moved, ...there].map(x => ({ ...x }));
-    go.forEach(t => moveTo(t, date)); sel.clear();
+    go.forEach(t => date === null ? C.unplan(t) : moveTo(t, date)); sel.clear();
     states.forEach(s => {
       const list = there.filter(x => x.state === s).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created);
       const i = s === at.state && at.before ? list.findIndex(x => x.id === at.before.dataset.id) : -1;
@@ -2975,7 +3169,8 @@ const AncrageCore = (() => {
     });
     save(); render();
     const n = moved.length, left = ts.length - n;
-    toast(`${n} tâche${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}${go.length ? ` au ${fmtLong.format(parse(date))}` : ''}${left ? ` · ${left} restée${left > 1 ? 's' : ''} en place` : ''}`, 'Annuler', () => {
+    const to = !go.length ? '' : date === null ? ' dans les non planifiées' : ` au ${fmtLong.format(parse(date))}`;
+    toast(`${n} tâche${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''}${to}${left ? ` · ${left} restée${left > 1 ? 's' : ''} en place` : ''}`, 'Annuler', () => {
       before.forEach(b => { const x = db.tasks.find(y => y.id === b.id); if (!x) return; Object.keys(x).forEach(k => delete x[k]); Object.assign(x, b); });
       save(); render();
     });
@@ -3060,7 +3255,7 @@ const AncrageCore = (() => {
     }
     $('#ed-info').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     $('#ed-follow').hidden = t.state !== 'waiting'; // follow-ups only make sense for a waiting task
-    fillRepeat($('#ed-repeat'), shownDate(t), repeatKey(serie(t.seriesId)));
+    fillRepeat($('#ed-repeat'), shownDate(t) || anchorDay(), repeatKey(serie(t.seriesId))); // unplanned: the list is locked (syncEdDay)
     const msg = repeatInfo(t);
     $('#ed-rep-hint').textContent = msg; $('#ed-rep-hint').hidden = !msg;
   }
@@ -3078,44 +3273,74 @@ const AncrageCore = (() => {
     const typing = document.activeElement;
     if (typing !== edTitle) edTitle.value = t.title;
     if (typing !== $('#ed-note')) $('#ed-note').value = t.note || '';
-    if (typing !== edDate) edDate.value = shownDate(t);
+    if (typing !== edDate) edDate.value = shownDate(t) || '';
     if (typing !== edDue) syncEdDue(t);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
-    syncDateField(); renderInfo(t); syncEdMove();
+    syncDateField(); syncEdDay(); renderInfo(t); syncEdMove();
   }
   function openEditor(t, byPointer = false) {
-    editing = t; editorByPointer = byPointer;
+    editing = t; editorByPointer = byPointer; edPicking = false;
     edTitle.value = t.title;
     $('#ed-note').value = t.note || '';
-    edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; }); 
+    edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
-    edDate.value = shownDate(t);
+    edDate.value = shownDate(t) || '';
     syncEdDue(t);
-    edHint.hidden = true;
-    syncDateField();
-    fillRepeat($('#ed-repeat'), shownDate(t), repeatKey(serie(t.seriesId)));
+    edSay('');
+    syncDateField(); syncEdDay();
+    fillRepeat($('#ed-repeat'), shownDate(t) || anchorDay(), repeatKey(serie(t.seriesId)));
     renderInfo(t); syncEdMove();
     editor.showModal(); // no auto-selection of the title
     $('#ed-close').focus();
   }
+  // the line under the day and the tag: weekend, past day, day locked; error: something refused (red)
+  const edSay = (msg, error) => { edHint.textContent = msg; edHint.hidden = !msg; edHint.classList.toggle('is-error', !!error); };
   // a finished task may go back in time (it was done that day); any other task can only move to today or later
-  const pastPick = () => edDate.value && editing && editing.state !== 'done' && edDate.value !== editing.date && snapDay(edDate.value) < todayIso();
+  const pastPick = () => edDate.value && editing && editing.state !== 'done' && edDate.value !== (isUnplanned(editing) ? '' : editing.date) && snapDay(edDate.value) < todayIso();
   edDate.addEventListener('input', () => {
-    if (pastPick()) { edHint.textContent = 'Impossible de placer une tâche dans le passé : choisissez aujourd’hui ou un jour à venir.'; edHint.hidden = false; }
-    else if (edDate.value && snapDay(edDate.value) !== edDate.value) { edHint.textContent = WE_HINT; edHint.hidden = false; }
-    else edHint.hidden = true;
+    if (pastPick()) edSay('Impossible de placer une tâche dans le passé : choisissez aujourd’hui ou un jour à venir.');
+    else if (edDate.value && snapDay(edDate.value) !== edDate.value) edSay(WE_HINT);
+    else edSay('');
   });
   // "En cours" is pinned to today: lock the day field while it is selected
   function syncDateField() {
     const doing = TODAY_ONLY[edForm.querySelector('input[name="ed-state"]:checked')?.value];
-    if (doing) { edDate.value = anchorDay(); edHint.textContent = 'Une tâche en cours ou en attente est toujours sur aujourd’hui.'; edHint.hidden = false; }
-    else if (edDate.disabled) { edDate.value = editing ? shownDate(editing) : edDate.value; edHint.hidden = true; }
+    if (doing) { edDate.value = anchorDay(); edSay('Une tâche en cours ou en attente est toujours sur aujourd’hui.'); }
+    else if (edDate.disabled) { edDate.value = editing ? shownDate(editing) || '' : edDate.value; edSay(''); }
     edDate.disabled = doing;
     // finished: any date; otherwise a past task keeps its own date valid, other past picks are refused in JS
+    const d = editing && shownDate(editing);
     if (editing?.state === 'done') edDate.removeAttribute('min');
-    else if (editing) edDate.min = shownDate(editing) < todayIso() ? shownDate(editing) : todayIso();
+    else if (editing) edDate.min = d && d < todayIso() ? d : todayIso();
   }
+  /* "Non planifiée": ✕ of the day field (a to-do), refused with why while it has a deadline or repeats. The field then reads
+     "Non planifiée", deadline and repetition greyed; a click on it shows an empty date field to pick a day (left empty, it comes back) */
+  let edPicking = false; // "Non planifiée" clicked: the date field shows until a day is picked or it is left
+  function syncEdDay() {
+    const t = editing; if (!t) return;
+    const np = isUnplanned(t);
+    if (!np) edPicking = false;
+    edDate.hidden = np && !edPicking; edDate.required = !np;
+    $('#ed-day-np').hidden = !np || edPicking;
+    $('#ed-day-clear').hidden = np || !npOn || t.state !== 'todo';
+    $('#ed-repeat').disabled = np; $('#ed-repeat').title = np ? NP_REP : '';
+  }
+  $('#ed-day-clear').onclick = () => {
+    const t = editing; if (!t) return;
+    const why = unplanBlock(t);
+    if (why) { edSay(unplanMsg(why, t), true); return; }
+    unplanLast([t]); edDate.value = ''; edSay(''); commit(); syncEdDay(); syncEdDue(t);
+    $('#ed-day-np').focus();
+  };
+  $('#ed-day-np').onclick = () => {
+    edPicking = true; edDate.value = ''; edDate.min = todayIso(); syncEdDay();
+    edDate.focus(); try { edDate.showPicker(); } catch {}
+  };
+  edDate.addEventListener('blur', () => setTimeout(() => { // left empty: "Non planifiée" again
+    if (!edPicking || document.activeElement === edDate || edDate.value) return;
+    edPicking = false; edSay(''); syncEdDay();
+  }));
   /* The detail saves as you go — no Save/Cancel; the X (or Échap) just closes it */
   function commit() { if (!editing) return; reveal(editing); save(); render(); renderInfo(editing); }
   edTitle.addEventListener('input', () => {
@@ -3134,19 +3359,20 @@ const AncrageCore = (() => {
     if (!editing) return;
     applyState(editing, r.value);
     if (TODAY_ONLY[r.value]) editing.date = anchorDay();
-    edDate.value = shownDate(editing); // e.g. a past finished task reopened as "À faire" comes back to today
-    syncDateField(); commit();
+    edDate.value = shownDate(editing) || ''; // e.g. a past finished task reopened as "À faire" comes back to today; an unplanned one started: today
+    syncDateField(); syncEdDay(); syncEdDue(editing); commit();
   }));
   edDate.addEventListener('change', () => {
     if (!editing || !edDate.value || edDate.disabled || pastPick()) return;
-    const d = snapDay(edDate.value);
+    const d = snapDay(edDate.value), was = isUnplanned(editing);
     if (d === shownDate(editing)) return;
-    moveTo(editing, d); commit();
-    if (!weekDates().includes(shownDate(editing))) toast(`Déplacée au ${fmtLong.format(parse(d))}`, 'Voir', () => { editor.close(); goTo(d); });
+    moveTo(editing, d); commit(); syncEdDay(); syncEdDue(editing);
+    if (!weekDates().includes(shownDate(editing))) toast(`${was ? 'Planifiée le' : 'Déplacée au'} ${fmtLong.format(parse(d))}`, 'Voir', () => { editor.close(); goTo(d); });
   });
-  // deadline: any date; saved once complete (an empty field removes it). Locked on a recurring task (see REP_DUE)
+  // deadline: any date; saved once complete (an empty field removes it). Locked on a recurring task (see REP_DUE) and an unplanned one
   function syncEdDue(t) {
-    edDue.value = t.due || ''; edDue.disabled = !!t.seriesId; edDue.title = t.seriesId ? REP_DUE : '';
+    const np = isUnplanned(t);
+    edDue.value = t.due || ''; edDue.disabled = !!t.seriesId || np; edDue.title = t.seriesId ? REP_DUE : np ? NP_DUE : '';
     syncDueClear(edDue);
   }
   function setDue(v) {
@@ -3238,7 +3464,8 @@ const AncrageCore = (() => {
   // from the past), just below it. From the detail, the detail shows the copy (its "Supprimer" undoes it); from the menu, "Annuler"
   function duplicateTask(t, open) {
     const d = shownDate(t), now = Date.now();
-    const c = { id:uid(), title:`Copie - ${t.title}`.slice(0, 160), projectId:t.projectId || null, state:'todo', date:d < todayIso() ? anchorDay() : d, created:now, createdAt:now };
+    const c = { id:uid(), title:`Copie - ${t.title}`.slice(0, 160), projectId:t.projectId || null, state:'todo', date:d === null ? t.date : d < todayIso() ? anchorDay() : d, created:now, createdAt:now };
+    if (d === null) c.unplanned = true; // an unplanned task's copy: unplanned too
     if (t.note) c.note = t.note;
     if (t.due) c.due = t.due;
     if (t.state === 'todo' && t.rank != null) c.rank = t.rank + .5; // between it and the next one, until the next reordering
@@ -3279,7 +3506,7 @@ const AncrageCore = (() => {
   const dataOf = id => id === cur ? db : root.data[id]; // db, not root.data[cur]: an "Annuler" may have put another object there until the next save
   const sgSpace = () => spaceList().find(s => s.id === sgSid) || null;
   const tmData = () => dataOf(sgSid), tmProj = id => tmData()?.projects.find(p => p.id === id) || null;
-  const tmActive = p => isActiveIn(p, tmData(), !!sgSpace()?.we);
+  const tmActive = p => isActiveIn(p, tmData(), !!sgSpace()?.we, !!sgSpace()?.np);
   function renderTagMgr(focusSel) {
     const d = tmData(); if (!d) return;
     const list = [...d.projects].sort((a, b) => tmActive(b) - tmActive(a) || a.name.localeCompare(b.name, 'fr')); // active first
@@ -3541,10 +3768,10 @@ const AncrageCore = (() => {
   $('#ex-space-list').addEventListener('change', e =>{ exPick = e.target.value; syncExporter(); });
   const plural = n => `${n} tâche${n > 1 ? 's' : ''}`;
   const isoTime = ms => ms ? new Date(ms).toISOString() : null;
-  // one space's tags, tasks and rules; its tasks' days as that space shows them (its own weekend setting)
+  // one space's tags, tasks and rules; its tasks' days as that space shows them (its own weekend setting); unplanned: date null, last
   function exportSpace(s, scope) {
-    const d = root.data[s.id], c = { ...ctx(), showWe:s.we }, day = t => C.shownDate(t, c);
-    const tasks = [...exTasks(scope, s)].sort((a, b) => day(a).localeCompare(day(b)) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
+    const d = root.data[s.id], c = { ...ctx(), showWe:s.we, np:!!s.np }, day = t => C.shownDate(t, c);
+    const tasks = [...exTasks(scope, s)].sort((a, b) => dayKey(day(a)).localeCompare(dayKey(day(b))) || ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
     const used = new Set(tasks.map(t => t.projectId)), tagName = id => d.projects.find(p => p.id === id)?.name || null;
     return {
       tags: d.projects.filter(p => scope === 'all' || used.has(p.id)).map(p => ({ id:p.id, name:p.name, hue:p.hue })),
@@ -3564,7 +3791,7 @@ const AncrageCore = (() => {
   function exportJson(scope) {
     const head = { app:'Ancrage', format:exEvery() ? 3 : 2, exportedAt:new Date().toISOString(), scope: scope === 'all' ? 'toutes' : 'a-venir' };
     return JSON.stringify(exEvery()
-      ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, ...exportSpace(s, scope) })) }
+      ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, unplanned:!!s.np, ...exportSpace(s, scope) })) }
       : { ...head, space:exSpace().name, ...exportSpace(exSpace(), scope) }, null, 2);
   }
   // 2026-10-02-perso.json (the space); every space: 2026-10-02-ney-mathieu.json (the account's address before @), signed out: …-ancrage.json
@@ -3616,7 +3843,7 @@ const AncrageCore = (() => {
   function parseImport(text) {
     let j; try { j = JSON.parse(text); } catch { return { error:'Ce fichier n’est pas un JSON valide.' }; }
     if (Array.isArray(j?.spaces)) {
-      const spaces = j.spaces.filter(s => s && typeof s === 'object').map(s => ({ name:str(s.name, 40) || 'Sans nom', hue:Number(s.hue), we:!!s.weekend, ...parseSpace(s, true) }));
+      const spaces = j.spaces.filter(s => s && typeof s === 'object').map(s => ({ name:str(s.name, 40) || 'Sans nom', hue:Number(s.hue), we:!!s.weekend, np:!!s.unplanned, ...parseSpace(s, true) }));
       if (!spaces.length) return { error:'Ce fichier ne contient aucun espace.' };
       return { spaces };
     }
@@ -3630,8 +3857,9 @@ const AncrageCore = (() => {
     const tasks = (rawTasks || []).map(t => {
       const title = str(t?.title, 160); if (!title) return null;
       const state = STATES[t.state] ? t.state : 'todo';
-      return { id:safeId(t.id), title, state, date:isDay(t.date) ? t.date : anchorDay(), // a weekend date is kept (shown on the Monday after while the weekend is hidden)
-        tagId:safeId(t.tagId ?? t.projectId), tag:str(t.tag, 40), note:noteStr(t.note), due:isDueDay(t.due) ? t.due : null,
+      const np = state === 'todo' && (t.date == null || t.date === '') && !t.seriesId; // a to-do without a day: unplanned (no deadline then)
+      return { id:safeId(t.id), title, state, date:isDay(t.date) ? t.date : anchorDay(), np, // a weekend date is kept (shown on the Monday after while the weekend is hidden)
+        tagId:safeId(t.tagId ?? t.projectId), tag:str(t.tag, 40), note:noteStr(t.note), due:!np && isDueDay(t.due) ? t.due : null,
         createdAt:toMs(t.createdAt), doingAt:toMs(t.doingSince ?? t.doingAt), doneAt:toMs(t.doneAt),
         waitingSince:isDay(t.waitingSince) ? t.waitingSince : null,
         seriesId:safeId(t.seriesId), occ:isDay(t.occ) ? t.occ : null };
@@ -3720,6 +3948,7 @@ const AncrageCore = (() => {
       if (t.id && ids.has(t.id)) { skipped++; return; }
       const id = t.id || uid(); ids.add(id);
       const x = { id, title:t.title, projectId:tagFor(t.tagId, t.tag), state:t.state, date:t.date, created:Date.now() + added, createdAt:t.createdAt || Date.now() };
+      if (t.np) x.unplanned = true;
       if (t.note) x.note = t.note;
       if (t.due) x.due = t.due;
       const sr = t.seriesId && t.occ && serieIn(t.seriesId);
@@ -3738,8 +3967,8 @@ const AncrageCore = (() => {
     const done = new Set();
     spaces.forEach((f, i) => {
       let s = sameSpace(f.name);
-      if (!s) s = addSpace(f.name, f.hue, f.we, i);
-      else if (replace && !done.has(s.id)) Object.assign(s, { name:f.name, hue:Number.isFinite(f.hue) ? f.hue : s.hue, we:f.we });
+      if (!s) s = addSpace(f.name, f.hue, f.we, i, f.np);
+      else if (replace && !done.has(s.id)) { Object.assign(s, { name:f.name, hue:Number.isFinite(f.hue) ? f.hue : s.hue, we:f.we }); if (f.np) s.np = true; else delete s.np; }
       const r = importInto(root.data[s.id], f, replace && !done.has(s.id)); // two spaces of the file with the same name: both kept
       done.add(s.id); added += r.added; skipped += r.skipped;
     });
@@ -3766,10 +3995,10 @@ const AncrageCore = (() => {
     else if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
   }
 
-  // ↑ / ↓ walk through the tasks of one day: the column of the focused task, else today (first task)
+  // ↑ / ↓ walk through the tasks of one day (or of the "Non planifiées" panel): the column of the focused task, else today (first task)
   function moveTaskFocus(dir) {
     const cur = document.activeElement?.closest?.('.task');
-    const day = cur?.closest('.day') || grid.querySelector('.day.is-today') || grid.querySelector(`.day[data-date="${anchorDay()}"]`) || grid.querySelector('.day');
+    const day = cur?.closest('.day, .np') || grid.querySelector('.day.is-today') || grid.querySelector(`.day[data-date="${anchorDay()}"]`) || grid.querySelector('.day');
     const checks = day ? [...day.querySelectorAll('.task .check')] : [];
     if (!checks.length) return;
     const i = cur ? Math.max(0, Math.min(checks.length - 1, checks.indexOf(cur.querySelector('.check')) + dir)) : 0;
@@ -3779,9 +4008,15 @@ const AncrageCore = (() => {
 
   // ← / → with a task focused: same position in the previous / next day's column (empty days are skipped).
   // Past the edge of the screen the days scroll (a week at a time in "Semaine"). Returns false when no task is focused.
+  // From the "Non planifiées" panel, ← goes to the last day shown with tasks
   function moveTaskColumn(dir) {
     const cur = document.activeElement?.closest?.('.task');
     if (!cur || !grid.contains(cur)) return false;
+    if (cur.closest('.np')) {
+      const c = dir < 0 && [...grid.querySelectorAll('.day')].reverse().map(d => d.querySelector('.task .check')).find(Boolean);
+      if (c) { c.focus({ preventScroll:true }); c.closest('.task').scrollIntoView({ block:'nearest', inline:'nearest' }); }
+      return true;
+    }
     const origin = cur.dataset.id, col0 = cur.closest('.day');
     const idx = [...col0.querySelectorAll('.task .check')].indexOf(cur.querySelector('.check'));
     let date = col0.dataset.date;
@@ -3813,8 +4048,8 @@ const AncrageCore = (() => {
   grid.addEventListener('keyup', e => { if (e.key === ' ' && taskKeyTarget(e)) e.preventDefault(); }); // a button fires its click on Space keyup
 
   /* ---------- search (S): title, note and tag of every task, whatever the week and the tag filter ----------
-     Every word typed must be found somewhere (accents, case and ’ / ' do not count). Open tasks first, by day,
-     then finished ones, latest first. Entrée or a click goes to the task, Maj + Entrée opens its detail. */
+     Every word typed must be found somewhere (accents, case and ’ / ' do not count). Open tasks first, by day
+     (the unplanned ones last), then finished ones, latest first. Entrée or a click goes to the task, Maj + Entrée opens its detail. */
   const search = $('#search'), srInput = $('#sr-input'), srList = $('#sr-list'), srEmpty = $('#sr-empty'), srStatus = $('#sr-status');
   const SR_MAX = 50; // rows per group; past that, a line asks for more words
   const FOLD = { 'œ':'oe', 'Œ':'oe', 'æ':'ae', 'Æ':'ae', 'ß':'ss', '’':"'", '‘':"'" };
@@ -3865,7 +4100,8 @@ const AncrageCore = (() => {
   }
   // the day the task shows on in the grid (today for carried, in progress and waiting ones)
   function srWhen(t) {
-    const d = shownDate(t), n = dayDiff(d, todayIso()), x = parse(d);
+    const d = shownDate(t); if (d === null) return 'Non planifiée';
+    const n = dayDiff(d, todayIso()), x = parse(d);
     if (d === anchorDay()) return 'Aujourd’hui';
     if (n === 1) return 'Demain';
     if (n === -1) return 'Hier';
@@ -3875,8 +4111,8 @@ const AncrageCore = (() => {
   function runSearch(keepAt = false) {
     const words = [...new Set(fold(srInput.value).out.split(/\s+/).filter(Boolean))];
     const found = words.length ? db.tasks.map(t => srMatch(t, words)).filter(Boolean) : [];
-    const open = found.filter(r => r.t.state !== 'done')
-      .sort((a, b) => shownDate(a.t).localeCompare(shownDate(b.t)) || ORDER[a.t.state] - ORDER[b.t.state] || rankOf(a.t) - rankOf(b.t) || a.t.created - b.t.created);
+    const open = found.filter(r => r.t.state !== 'done') // by day, the unplanned ones last
+      .sort((a, b) => dayKey(shownDate(a.t)).localeCompare(dayKey(shownDate(b.t))) || ORDER[a.t.state] - ORDER[b.t.state] || rankOf(a.t) - rankOf(b.t) || a.t.created - b.t.created);
     const done = found.filter(r => r.t.state === 'done')
       .sort((a, b) => shownDate(b.t).localeCompare(shownDate(a.t)) || (b.t.doneAt || 0) - (a.t.doneAt || 0));
     srRows = [];
@@ -3886,7 +4122,7 @@ const AncrageCore = (() => {
           <span class="st">${ICON[t.state]}</span>
           <span class="sr-main"><span class="sr-t">${r.title}${t.seriesId ? REP_ICON : ''}</span>
             <span class="sr-meta"><span class="sw${r.p ? '' : ' none'}"></span><span class="sr-tag">${r.tag}</span>${r.snip ? `<span class="sr-snip">· ${r.snip}</span>` : ''}</span></span>
-          <span class="sr-when${d === anchorDay() ? ' is-today' : ''}" title="${fmtLong.format(parse(d))}">${srWhen(t)}</span><span class="sr-only">, ${STATES[t.state]}</span>
+          <span class="sr-when${d === anchorDay() ? ' is-today' : ''}"${d ? ` title="${fmtLong.format(parse(d))}"` : ''}>${srWhen(t)}</span><span class="sr-only">, ${STATES[t.state]}</span>
         </div>`;
     };
     const group = (id, label, list) => !list.length ? '' : `<div role="group" aria-labelledby="sr-${id}"><p class="sr-grp" id="sr-${id}" role="presentation">${label} · ${list.length}</p>`
@@ -3915,7 +4151,8 @@ const AncrageCore = (() => {
     srInput.select(); // the last search is kept: typing replaces it
     runSearch();
   }
-  // a found task: its week on screen if needed, its group unfolded, the tag filter lifted if it hides it; it is selected (keyboard focus)
+  // a found task: its week on screen if needed (an unplanned one: the panel opened), its group unfolded, the tag filter lifted if it
+  // hides it; it is selected (keyboard focus)
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   function jumpTo(t, detail) {
     search.close();
@@ -3924,7 +4161,8 @@ const AncrageCore = (() => {
     const grp = t.state === 'waiting' ? 'waiting' : t.state === 'done' && d === anchorDay() ? 'done' : null;
     if (grp && ui.folded[grp]) { ui.folded[grp] = false; saveUi(); }
     if (ui.focus && d !== anchorDay()) ui.focus = false;
-    if (!weekDates().includes(d)) { ui.view = 'week'; ui.week = monday(parse(d)); addDate = null; }
+    if (d === null) { if (!npOpen()) { ui.np = true; saveUi({ np:true }); } }
+    else if (!weekDates().includes(d)) { ui.view = 'week'; ui.week = monday(parse(d)); addDate = null; }
     render();
     const el = grid.querySelector(`.task[data-id="${t.id}"]`); if (!el) return;
     const r = el.getBoundingClientRect();
@@ -3985,9 +4223,10 @@ const AncrageCore = (() => {
     render();
   }
   // a new empty space, last in the list (i: rank among several created at once); its colour kept if free, else a free one
-  function addSpace(name, hue, we = false, i = 0) {
+  function addSpace(name, hue, we = false, i = 0, np = false) {
     const taken = spaceList().map(x => x.hue);
     const s = { id:uid(), name, hue:Number.isFinite(hue) && taken.every(h => hueGap(h, hue) >= HUE_NEAR) ? hue : pickHue(taken), we, created:Date.now() + i };
+    if (np) s.np = true; // "Non planifiées": off unless asked for
     root.spaces.push(s); root.data[s.id] = C.blank();
     return s;
   }
@@ -4060,7 +4299,8 @@ const AncrageCore = (() => {
       <div class="sp-name"><input id="sp-name" type="text" maxlength="40" value="${nm}" aria-label="Nom de l’espace" autocomplete="off">
         <button type="button" class="tm-sw" data-act="color" aria-expanded="${wmColor}" title="Changer la couleur" aria-label="Couleur de ${nm}"><span class="sw"></span></button></div>
       ${pal}
-      <label class="sp-we"><svg class="sp-we-ic" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="8.6" y="8.6" width="3.2" height="3.2" rx=".8" fill="currentColor"/></svg><span class="sp-we-txt"><b>Afficher le week-end</b><small>${WE_NOTE(s.we)}</small></span><input type="checkbox" role="switch" class="sw-toggle" data-act="we"${s.we ? ' checked' : ''}></label>`;
+      <label class="sp-we"><svg class="sp-we-ic" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="8.6" y="8.6" width="3.2" height="3.2" rx=".8" fill="currentColor"/></svg><span class="sp-we-txt"><b>Afficher le week-end</b><small>${WE_NOTE(s.we)}</small></span><input type="checkbox" role="switch" class="sw-toggle" data-act="we"${s.we ? ' checked' : ''}></label>
+      <label class="sp-we"><svg class="sp-we-ic" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="sp-we-txt"><b>Tâches non planifiées</b><small>${NP_NOTE(s)}</small></span><input type="checkbox" role="switch" class="sw-toggle" data-act="np"${s.np ? ' checked' : ''}></label>`;
     // never the last space: no deletion for it
     const del = $('#sp-del'); del.hidden = list.length < 2;
     if (list.length > 1) {
@@ -4089,12 +4329,21 @@ const AncrageCore = (() => {
     }
   }));
   const WE_NOTE = on => on ? 'Samedi et dimanche dans les deux vues, comme les autres jours.' : 'Masqué : les tâches du samedi et du dimanche s’affichent le lundi.';
+  // "Tâches non planifiées" (off by default); turned off, the space's unplanned tasks go back to the days (their former day, today at the earliest)
+  const NP_NOTE = s => s.np ? 'Un volet pour les tâches sans jour.' : 'Chaque tâche a un jour.';
   $('#sp-set').addEventListener('change', e => {
     const s = sgSpace(); if (!s) return;
     wmSay('');
     if (e.target.dataset.act === 'we') {
       e.target.closest('.sp-we').querySelector('small').textContent = WE_NOTE(e.target.checked);
       if (s.id === cur) setWeekend(e.target.checked); else { s.we = e.target.checked; save(); renderTagMgr(); } // its old tags depend on it
+    } else if (e.target.dataset.act === 'np') {
+      const on = e.target.checked;
+      if (on) s.np = true;
+      else { delete s.np; dataOf(s.id).tasks.forEach(t => { if (t.unplanned) { delete t.unplanned; delete t.rank; } }); } // back in the days
+      if (s.id === cur) npOn = on;
+      e.target.closest('.sp-we').querySelector('small').textContent = NP_NOTE(s);
+      save(); render(); renderTagMgr();
     } else if (e.target.id === 'sp-name') {
       const v = spaceName(e.target.value), dup = spaceList().find(q => q !== s && q.name.toLowerCase() === v.toLowerCase());
       if (!v || dup) { e.target.value = s.name; if (dup) wmSay(`Un espace « ${dup.name} » existe déjà.`); return; }
@@ -4220,9 +4469,12 @@ const AncrageCore = (() => {
     else if (e.key === 'ArrowRight') { if (!moveTaskColumn(1)) $('#next').click(); }
     else if (e.key === 't' || e.key === 'T') $('#today').click();
     else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); setFocus(!ui.focus); }
-    else if (e.key === 'Escape' && sel.size) clearSel(); // the picked tasks first, then focus mode
+    else if ((e.key === 'n' || e.key === 'N') && npOn) { e.preventDefault(); setNp(!ui.np); }
+    else if (e.key === 'Escape' && sel.size) clearSel(); // the picked tasks first, then focus mode, then the panel floating over the days
     else if (e.key === 'Escape' && ui.focus) setFocus(false);
+    else if (e.key === 'Escape' && npOpen() && mqFloat.matches) setNp(false);
   });
+  $('#np-btn').onclick = () => setNp(!ui.np);
 
   // "Adaptatif" re-lays out when the window crosses a size threshold
   [mqSmall].forEach(mq => mq.addEventListener('change', () => { if (ui.view === 'rolling') render(); }));

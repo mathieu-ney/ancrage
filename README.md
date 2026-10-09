@@ -31,18 +31,18 @@ Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sa
 - **Paramètres** (`P`, ou menu ⋯) : une fenêtre en deux colonnes, les rubriques à gauche, la rubrique choisie à droite ; la dernière rubrique ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques en plein écran, puis la rubrique touchée (‹ pour revenir).
   - *Compte* : connexion / déconnexion, état de l'enregistrement, suppression du compte (confirmée dans la rubrique).
   - *Données* : export, import (le fichier choisi, puis le mode), création de l'espace Démo.
-  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
+  - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, tâches non planifiées (désactivé par défaut), ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
 - **Aide** (bouton ? à côté de ⋯ sur ordinateur, menu ⋯ sur téléphone) : présentée comme les paramètres, les rubriques à gauche (Souris et tactile, Clavier, Règles, Espaces, Compte), la rubrique choisie à droite ; la dernière ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques, puis la rubrique touchée.
 
 ## Espaces de travail
 
 Chaque espace a ses propres tâches, tags et règles de répétition : rien ne passe de l'un à l'autre (vues, filtres et recherche ne portent que sur l'espace affiché ; les tags de chaque espace se gèrent depuis sa page des paramètres).
 
-- **Créer, gérer** : Paramètres → l'espace, ou Nouvel espace (aussi en bas du sélecteur) : nom, couleur, réglage « Afficher le week-end » propre à chaque espace, suppression (confirmée ; impossible pour le dernier espace). Les données d'avant les espaces forment le premier, « Principal », qu'on peut renommer.
+- **Créer, gérer** : Paramètres → l'espace, ou Nouvel espace (aussi en bas du sélecteur) : nom, couleur, réglages « Afficher le week-end » et « Tâches non planifiées » propres à chaque espace, suppression (confirmée ; impossible pour le dernier espace). Les données d'avant les espaces forment le premier, « Principal », qu'on peut renommer.
 - **Changer d'espace** : dès deux espaces, le nom de l'espace affiché apparaît à côté du logo (à sa place sous 1 100 px de large) et un liseré de sa couleur court en haut de la fenêtre ; un clic ouvre la liste, `W` aussi, `1` à `9` ouvrent directement un espace (sur n'importe quel clavier, AZERTY compris). Changer d'espace ferme ce qui appartenait au précédent, son « Annuler » compris.
 - **Déplacer une tâche** : son détail → « Déplacer vers… ». Son tag la suit (celui du même nom dans l'espace d'arrivée, sinon une copie, qui garde sa couleur si elle y est libre) ; une tâche récurrente emporte sa règle et toutes ses occurrences.
-- **Export / import** : un fichier d'un espace (format 2) va dans l'espace affiché ; un fichier de tous les espaces (format 3 : `spaces`, un bloc par espace avec nom, couleur, week-end, tags, tâches et répétitions) s'ajoute aux espaces du même nom, créés s'il le faut, ou les remplace tous. Nom du fichier : `AAAA-MM-JJ-espace.json` (ex. `2026-10-02-perso.json`) pour un espace, `AAAA-MM-JJ-utilisateur.json` pour tous (l'adresse du compte connecté avant le @, ex. `2026-10-02-ney-mathieu.json` ; sans compte, `2026-10-02-ancrage.json`).
-- **Retenus par ce navigateur**, pour chaque espace : filtre de tag, groupes repliés, dernier tag utilisé ; et l'espace ouvert en dernier.
+- **Export / import** : un fichier d'un espace (format 2) va dans l'espace affiché ; un fichier de tous les espaces (format 3 : `spaces`, un bloc par espace avec nom, couleur, week-end, tâches non planifiées, tags, tâches et répétitions) s'ajoute aux espaces du même nom, créés s'il le faut, ou les remplace tous. Nom du fichier : `AAAA-MM-JJ-espace.json` (ex. `2026-10-02-perso.json`) pour un espace, `AAAA-MM-JJ-utilisateur.json` pour tous (l'adresse du compte connecté avant le @, ex. `2026-10-02-ney-mathieu.json` ; sans compte, `2026-10-02-ancrage.json`).
+- **Retenus par ce navigateur**, pour chaque espace : filtre de tag, groupes repliés, dernier tag utilisé, volet « Non planifiées » ouvert ou fermé ; et l'espace ouvert en dernier.
 
 ## Compte et synchronisation
 
@@ -62,7 +62,7 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
   - pour chaque élément, la version la plus récente est gardée, sauf s'il a été supprimé après ; des changements faits séparément sur deux appareils, même hors ligne, sont donc tous conservés ;
   - l'envoi se fait dans une transaction Firestore : la copie du compte est relue et fusionnée au moment d'écrire, rien de ce qu'un autre appareil vient d'envoyer n'est perdu ;
   - « Annuler » compte comme une modification récente : il l'emporte sur le changement annulé, même déjà parti vers le compte ;
-  - les espaces se fusionnent de même : leurs réglages (nom, couleur, week-end) comme un élément, leurs tâches, tags et règles espace par espace ; un espace supprimé laisse une trace, et revient, avec son contenu, si un autre appareil l'a modifié après la suppression ;
+  - les espaces se fusionnent de même : leurs réglages (nom, couleur, week-end, tâches non planifiées) comme un élément, leurs tâches, tags et règles espace par espace ; un espace supprimé laisse une trace, et revient, avec son contenu, si un autre appareil l'a modifié après la suppression ;
   - la même fusion sert entre deux onglets ouverts.
 
   À la connexion, les deux copies sont fusionnées. Seule exception : la première fois qu'un navigateur rencontre un compte et que chacun a ses propres tâches, on choisit entre les deux réunies (proposé par défaut), celles du compte, ou celles du navigateur.
@@ -75,13 +75,13 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
   - *Tâche déplacée et modifiée ailleurs* : une tâche déplacée vers un autre espace sur un appareil, et modifiée entre-temps sur un autre appareil sans synchronisation entre les deux, apparaît dans les deux espaces. Il suffit de supprimer l'une des deux.
   - *Taille* : tous les espaces tiennent dans le même document, limité à 1 Mo.
   - *Mise à jour* : un appareil sur une version antérieure à la fusion envoie des copies entières et peut écraser des changements. Les versions récentes s'arrêtent d'elles-mêmes devant des données plus récentes (voir « Version des données ») : après une publication, ouvrir l'appli une fois sur chaque appareil pour qu'il se mette à jour. La toute première synchronisation après cette mise à jour décide comme l'ancienne version (copie du compte si rien n'a changé ici, sinon choix), les anciennes copies n'ayant pas de dates.
-- **Version des données** : l'état porte un numéro de version (`v`). Une copie enregistrée par une version plus ancienne d'Ancrage (navigateur, autre onglet ou compte) est mise à jour étape par étape (`migrate`, script `ancrage-core`). Une copie venue d'une version plus récente est affichée, mais rien n'est enregistré ni envoyé au compte par-dessus : un bandeau invite à recharger la page. La version 6 introduit les espaces : les données d'avant deviennent l'espace « Principal », avec le réglage de week-end du navigateur qui fait la mise à jour ; deux appareils qui la font chacun de leur côté obtiennent le même espace.
+- **Version des données** : l'état porte un numéro de version (`v`). Une copie enregistrée par une version plus ancienne d'Ancrage (navigateur, autre onglet ou compte) est mise à jour étape par étape (`migrate`, script `ancrage-core`). Une copie venue d'une version plus récente est affichée, mais rien n'est enregistré ni envoyé au compte par-dessus : un bandeau invite à recharger la page. La version 6 introduit les espaces : les données d'avant deviennent l'espace « Principal », avec le réglage de week-end du navigateur qui fait la mise à jour ; deux appareils qui la font chacun de leur côté obtiennent le même espace. La version 8 introduit les tâches non planifiées (`unplanned: true`) : rien ne change dans les données d'avant ; une tâche non planifiée garde une date, ignorée, pour qu'une version antérieure l'affiche comme une tâche à faire ordinaire au lieu d'échouer.
 - **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (Paramètres → Compte) efface le document et le compte, pas la copie locale.
 - Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
 
 ## Tests
 
-Les règles de l'appli (dates, week-end, jour où une tâche s'affiche, changements d'état, récurrence, couleurs des tags, version des données, fusion des copies, espaces et déplacement d'une tâche) sont regroupées dans le script `ancrage-core` de `ancrage.html`, sans accès à la page, à l'horloge ni aux données. [`test/core.test.js`](test/core.test.js) les lit directement dans ce fichier et les vérifie avec Node (18 ou plus, aucune dépendance) :
+Les règles de l'appli (dates, week-end, jour où une tâche s'affiche, tâches non planifiées, changements d'état, récurrence, couleurs des tags, version des données, fusion des copies, espaces et déplacement d'une tâche) sont regroupées dans le script `ancrage-core` de `ancrage.html`, sans accès à la page, à l'horloge ni aux données. [`test/core.test.js`](test/core.test.js) les lit directement dans ce fichier et les vérifie avec Node (18 ou plus, aucune dépendance) :
 
 ```bash
 npm test
@@ -95,6 +95,13 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 - Espaces de travail : chacun ses tâches, tags et répétitions (voir plus haut)
 - Réglage « Afficher le week-end » (Paramètres, page de l'espace ; propre à chaque espace) : samedi et dimanche dans les deux vues, comme les autres jours. Désactivé, les tâches datées d'un week-end gardent leur date et s'affichent le lundi suivant ; le samedi et le dimanche, c'est le lundi qui tient lieu d'aujourd'hui (colonne surlignée, progression, focus)
 - États : à faire, en cours, en attente, terminé ; compteurs de jours
+- Tâches non planifiées (réglage de chaque espace, désactivé par défaut : Paramètres → l'espace → « Tâches non planifiées » ; activé pour l'espace Démo) : des tâches à faire sans jour, dans un volet ouvert par le bouton « Non planifiées » (à côté de « Ajouter », avec leur nombre) ou `N`. Sur ordinateur, le volet se place après les jours et reste visible pendant le défilement ; sous 900 px de large, il flotte au-dessus des jours, et sur téléphone il monte du bas de l'écran. On y entre :
+  - en glissant une tâche à faire dans le volet (seule ou avec d'autres sélectionnées) ;
+  - par Date → « Non planifiée » (clic droit) ;
+  - par ✕ à côté du jour (création, détail) ;
+  - par « Ajouter une tâche » en bas du volet.
+
+  Une tâche non planifiée n'a ni deadline ni répétition (champs grisés) : retirer le jour d'une tâche qui en a une est refusé, avec un message qui dit quoi retirer d'abord. On la planifie en la glissant vers un jour, par Date, en touchant « Non planifiée » dans son détail, ou par l'icône calendrier de sa carte (aujourd'hui). Passée en cours, en attente ou terminée, elle va sur aujourd'hui. Ordre manuel : glisser pour classer. Recherche : « Non planifiée » à la place du jour, après les tâches datées ; Entrée ouvre le volet sur elle. Export : `date: null` (un fichier ainsi fait les réimporte non planifiées). Désactiver le réglage remet les tâches non planifiées de l'espace dans les jours, à leur ancien jour (aujourd'hui au plus tôt) ; un espace où il est désactivé ne garde aucune tâche non planifiée (une venue d'un autre appareil y redevient ordinaire)
 - Deadline sur une tâche (n'importe quelle date), pastille rouge en cas de retard
 - Mode focus sur aujourd'hui, barre de progression, carte « Journée bouclée » quand tout est terminé
 - Relances depuis une tâche en attente
@@ -104,6 +111,6 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 - Sur ordinateur, lasso depuis un espace vide (Maj ajoute, Ctrl / ⌘ + clic ajoute ou retire une tâche, Échap désélectionne) : les tâches sélectionnées se glissent ensemble vers un autre jour, chacune en fin de son groupe, ou entre deux tâches : celles du même groupe s'y placent à la suite, dans l'ordre où elles s'affichaient (y compris pour réordonner dans la journée), les autres vont en fin de leur groupe ; celles qui ne peuvent pas y aller (en cours, en attente, ou non terminée vers un jour passé) restent en place. Un clic droit sur l'une d'elles ouvre le menu du groupe : état, tag, date et suppression pour toutes (avec « Annuler »)
 - Export et import JSON, d'un espace ou de tous
 - Compte Google facultatif : mêmes espaces et tâches sur tous les appareils
-- Paramètres → Données → « Créer l'espace Démo » : deux semaines de tâches fictives dans un espace à part ; on s'en défait en supprimant l'espace
+- Paramètres → Données → « Créer l'espace Démo » : deux semaines de tâches fictives, et quelques non planifiées, dans un espace à part ; on s'en défait en supprimant l'espace
 
 Claudé par Mathieu Ney.
