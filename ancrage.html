@@ -309,15 +309,12 @@ body:has(.np) .theme-fab{display:none}
 .task[data-state="doing"] .quick{color:var(--solid-ink)}
 .quick:hover{background:color-mix(in oklab,currentColor 16%,transparent)}
 .quick:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.quick.del{color:var(--muted)}
-.task[data-state="doing"] .quick.del{color:var(--solid-ink)}
-.quick.del:hover{color:oklch(.55 .19 25);background:color-mix(in oklab,oklch(.55 .19 25) 14%,transparent)}
 .task[data-state="done"] .qa{--qa-bg:var(--surface)}
-/* touch: the action buttons are always shown, so every card keeps room for them (selectors outrank the per-state and compact-column paddings) */
+/* touch: the action buttons are always shown, so a card that has some keeps room for them (two at most; selectors outrank the
+   per-state and compact-column paddings) */
 @media (hover:none){
   .qa{opacity:1;pointer-events:auto}
-  .grid .list .task[data-state] .body{--pr:84px}
-  .grid .list .task[data-state="done"] .body{--pr:32px}
+  .grid .list .task[data-state]:has(> .qa) .body{--pr:60px}
 }
 .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding-top:1px}
 .t{font-size:13.5px;line-height:1.3;font-weight:500;overflow-wrap:anywhere;align-self:flex-start} /* hugs the text, so "on the text" is precise */
@@ -2208,21 +2205,20 @@ const AncrageCore = (() => {
       : '';
     const checkTip = t.state === 'done' ? 'Décocher la tâche' : 'Terminer la tâche';
     // Hover actions: ▶ start (to-do / waiting) and ⏸ put on hold (to-do / in progress), in today's column only
-    // (waiting tasks offer ↩ back to to-do, "+ relance" and delete on hover; their other states are in the menu and the detail).
-    // In the "Non planifiées" panel: plan for today, ▶ start (on today), delete
+    // (waiting tasks offer ↩ back to to-do and "+ relance" on hover; their other states are in the menu and the detail).
+    // In the "Non planifiées" panel: plan for today. Deleting: the menu (right click) and the detail
     const np = isUnplanned(t), onDay = np ? relDay(anchorDay()).toLowerCase() : '';
     const plan = np
       ? `<button class="quick" type="button" data-act="plan" title="Planifier ${onDay}" aria-label="Planifier « ${esc(t.title)} » ${onDay}">${PLAN_IC}</button>` : '';
     const follow = t.state === 'waiting'
       ? `<button class="quick" type="button" data-act="follow" title="Créer une relance" aria-label="Créer une relance pour « ${esc(t.title)} »">${PLUS}</button>` : '';
-    const start = (isToday || np) && t.state === 'todo'
+    const start = isToday && !np && t.state === 'todo'
       ? `<button class="quick" type="button" data-act="start" title="Passer en cours" aria-label="Passer « ${esc(t.title)} » en cours"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2.2v7.6L9.8 6z" fill="currentColor"/></svg></button>` : '';
     const hold = isToday && (t.state === 'todo' || t.state === 'doing')
       ? `<button class="quick hold" type="button" data-act="wait" title="Mettre en attente" aria-label="Mettre « ${esc(t.title)} » en attente"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="3" y="2.5" width="2.1" height="7" rx=".7" fill="currentColor"/><rect x="6.9" y="2.5" width="2.1" height="7" rx=".7" fill="currentColor"/></svg></button>` : '';
     const back = t.state === 'doing' || t.state === 'waiting'
       ? `<button class="quick hold" type="button" data-act="back" title="Remettre à faire" aria-label="Remettre « ${esc(t.title)} » à faire"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.3 2.6L2 4.9l2.3 2.3M2.3 4.9h4.6a2.6 2.6 0 0 1 0 5.2H5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
-    const del = `<button class="quick del" type="button" data-act="del" title="Supprimer" aria-label="Supprimer « ${esc(t.title)} »"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
-    const quick = `<span class="qa">${plan}${start}${back}${hold}${follow}${del}</span>`; // delete is offered on every task
+    const acts = plan + start + back + hold + follow, quick = acts ? `<span class="qa">${acts}</span>` : ''; // none: no group at all
     return `<li class="task hue${ui.flash === t.id ? ' new' : ''}${sel.has(t.id) ? ' selected' : ''}" data-id="${t.id}" data-state="${t.state}" draggable="true" style="${hueStyle(p)}" title="Cliquer pour voir le détail · coche : ${checkTip.toLowerCase()}${finePointer.matches && !mqPhone.matches ? ' · clic droit : plus d’options' : ''}">
       <div class="body">
         <button class="check" type="button" data-act="toggle" title="${checkTip}" aria-label="${checkTip} : ${esc(t.title)}"><span class="st">${ICON[t.state]}</span></button>
@@ -2680,7 +2676,6 @@ const AncrageCore = (() => {
     if (btn.dataset.act === 'start') { setState(t, 'doing'); return; }
     if (btn.dataset.act === 'wait') { setState(t, 'waiting'); return; }
     if (btn.dataset.act === 'back') { setState(t, 'todo'); return; }
-    if (btn.dataset.act === 'del') { deleteTask(t); return; }
     if (btn.dataset.act === 'follow') { openFollowUp(t); return; }
     // Desktop, today's column and the "Non planifiées" panel only: a click right on the words of the title (not the icons, the due date or the blank beside a short line) edits it in place (not for finished tasks).
     // Other days, phone layout or a tap with the finger: always the detail
