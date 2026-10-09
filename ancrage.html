@@ -4010,10 +4010,11 @@ const AncrageCore = (() => {
     else if (showWe !== we) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; syncWeekend(); }
   }
 
-  // ↑ / ↓ walk through the tasks of one day (or of the "Non planifiées" panel): the column of the focused task, else today (first task)
+  // ↑ / ↓ walk through the tasks of one day (or of the "Non planifiées" panel): the column of the focused task, else the open
+  // drawer's first task (if it has one), else today's
   function moveTaskFocus(dir) {
     const cur = document.activeElement?.closest?.('.task');
-    const day = cur?.closest('.day, .np') || grid.querySelector('.day.is-today') || grid.querySelector(`.day[data-date="${anchorDay()}"]`) || grid.querySelector('.day');
+    const day = cur?.closest('.day, .np') || grid.querySelector('.np:has(.task)') || grid.querySelector('.day.is-today') || grid.querySelector(`.day[data-date="${anchorDay()}"]`) || grid.querySelector('.day');
     const checks = day ? [...day.querySelectorAll('.task .check')] : [];
     if (!checks.length) return;
     const i = cur ? Math.max(0, Math.min(checks.length - 1, checks.indexOf(cur.querySelector('.check')) + dir)) : 0;
