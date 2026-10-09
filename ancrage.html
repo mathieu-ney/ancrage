@@ -213,26 +213,41 @@ button,input,select{font:inherit;color:inherit}
 .day-add:hover,.day-add:focus-visible{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .day.is-today .day-add{width:30px;height:30px;background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .day.is-today .day-add:hover{opacity:.85}
-/* "Non planifiées": a dashed panel after the days, staying in view while the page scrolls (its list scrolls inside; room left below
-   for the round dark-mode button); on a narrow screen it floats over the days, a sheet from the bottom on a phone */
-.np{align-self:start;position:sticky;top:12px;max-height:calc(100dvh - 84px);min-width:0;display:flex;flex-direction:column;background:var(--surface);border:1px dashed var(--line-2);border-radius:12px;transition:box-shadow .12s,border-color .12s}
-.np.drop{border-style:solid;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);background:var(--surface-2)}
-.np-head{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 8px 6px 12px;color:var(--ink-2)}
+/* "Non planifiées": a drawer over the days, along the window's right side, full height; no veil, so the days stay in reach (drag a
+   task to them and back). While a task is dragged it folds into a strip on that side (unfolded again under the pointer): the days
+   it covered can be dropped on, and the strip itself takes the task. On a phone, a sheet from the bottom */
+.np{--np-shadow:-10px 0 30px -14px rgb(20 26 36 / .28);position:fixed;z-index:9;top:0;right:0;bottom:0;width:min(360px,calc(100vw - 32px));min-width:0;display:flex;flex-direction:column;background:var(--surface);border-left:1px solid var(--line-2);box-shadow:var(--np-shadow);transition:width .16s ease-out,background-color .12s}
+:root[data-theme="dark"] .np{--np-shadow:-12px 0 30px -14px rgb(0 0 0 / .8)}
+.np.opening{animation:np-in .2s ease-out} /* only when opened, not on each render */
+@keyframes np-in{from{transform:translateX(100%)}}
+.np.drop{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--ink),var(--np-shadow)}
+.np-head{display:flex;align-items:center;gap:8px;min-height:56px;padding:14px 10px 4px 16px;color:var(--ink-2)}
 .np-head svg{flex:none}
-.np-title{font-family:var(--f-display);font-weight:700;font-size:17px;letter-spacing:-.015em;line-height:1.1;color:var(--ink)}
+.np-title{font-family:var(--f-display);font-weight:700;font-size:19px;letter-spacing:-.015em;line-height:1.1;color:var(--ink)}
 .np-n{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
-.np-close{flex:none;margin-left:auto;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.np-close{flex:none;margin-left:auto;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .np-close:hover{background:var(--surface-2);color:var(--ink)}
-.np .list{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:4px} /* room for the line showing where a dragged task lands */
+.np-hint{margin:0 16px 8px;font-size:12px;color:var(--muted)}
+.np .list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 0} /* room for the line showing where a dragged task lands */
 .np .empty{padding-inline:4px}
-@media (max-width:900px){
-  .np{position:fixed;z-index:9;top:auto;left:auto;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(380px,calc(100vw - 32px));max-height:min(70dvh,560px);border-style:solid;box-shadow:var(--shadow)}
-  body:has(.np) .theme-fab{display:none}
+.np .inline-add{flex:none;position:sticky;bottom:0;margin-top:auto;padding:6px 0 12px;background:inherit} /* "Ajouter une tâche" stays in sight, at the bottom */
+.np-strip{display:none}
+@media (min-width:600px){
+  .np.folded{width:48px}
+  .np.folded > :not(.np-strip){display:none}
+  .np.folded .np-strip{flex:1;display:flex;align-items:center;justify-content:center;margin:12px 6px;border:1.5px dashed var(--muted);border-radius:10px;color:var(--ink-2);pointer-events:none}
+  .np.folded.drop .np-strip{border-style:solid;border-color:var(--ink);color:var(--ink)}
+  .np-strip span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
 }
+@media (prefers-reduced-motion:reduce){ .np{transition:none} .np.opening{animation:none} }
+body:has(.np) .theme-fab{display:none}
 @media (max-width:599.98px){
-  .np{left:0;right:0;bottom:0;width:auto;max-height:72dvh;border-width:1px 0 0;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .np{top:auto;left:0;width:auto;max-height:72dvh;border-left:0;border-top:1px solid var(--line-2);border-radius:16px 16px 0 0;box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .np.opening{animation-name:np-up}
+  .np-hint{display:none}
   body:has(.np) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
 }
+@keyframes np-up{from{transform:translateY(100%)}}
 /* its button, on the tags' row before "Ajouter": the count of unplanned tasks; pressed while the panel is open */
 .bar .np-btn{flex:none;margin:4px 0 0 auto}
 .bar .np-btn + #add-open{margin-left:0}
@@ -923,8 +938,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="sr-txt">Rechercher</span><span class="kbd">S</span>
     </button>
     <div class="filters" id="filters" role="group" aria-label="Filtrer par tag"></div>
-    <!-- the "Non planifiées" panel (N): its count, always shown -->
-    <button class="chip np-btn" id="np-btn" type="button" aria-expanded="false" title="Ouvrir les tâches non planifiées (N)">
+    <!-- the "Non planifiées" panel (U): its count, always shown -->
+    <button class="chip np-btn" id="np-btn" type="button" aria-expanded="false" title="Ouvrir les tâches non planifiées (U)">
       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="np-txt">Non planifiées</span><span class="n">0</span>
     </button>
     <button class="primary" id="add-open" type="button" title="Nouvelle tâche (A)" aria-label="Ajouter une tâche"><span class="add-plus" aria-hidden="true">+</span><span class="add-txt">Ajouter</span><span class="kbd">A</span></button>
@@ -1239,7 +1254,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Tâches</h3>
             <dl class="help-list">
               <dt><span class="kbd">A</span></dt><dd>nouvelle tâche</dd>
-              <dt><span class="kbd">N</span></dt><dd>tâches non planifiées (ouvrir ou fermer le volet, si l’espace les active)</dd>
+              <dt><span class="kbd">U</span></dt><dd>tâches non planifiées (ouvrir ou fermer le volet, si l’espace les active)</dd>
               <dt><span class="kbd">←</span><span class="kbd">→</span></dt><dd>jours (colonnes depuis une tâche)</dd>
               <dt><span class="kbd">↑</span><span class="kbd">↓</span></dt><dd>tâches du jour</dd>
               <dt><span class="kbd">Entrée</span></dt><dd>cocher</dd>
@@ -1984,14 +1999,14 @@ const AncrageCore = (() => {
   // db put back in its place: "Annuler" replaces it with an older copy
   const whole = () => { if (cur) root.data[cur] = db; return root; };
 
-  /* Remembered in this browser, per space: the tag filter, folded groups, the view last picked with its buttons and the "Non planifiées"
-     panel open or not (.ui), the last tag given (.tag).
+  /* Remembered in this browser, per space: the tag filter, folded groups, the view last picked with its buttons (.ui), the last tag
+     given (.tag).
      Saved before workspaces, for the one space there was: now the first one's */
   function readUi() {
     let u = null; try { u = JSON.parse(localStorage.getItem(KEY + '.ui')); } catch {}
     return !u || typeof u !== 'object' ? {} : Array.isArray(u.filter) ? { [C.MAIN]:u } : u;
   }
-  function saveUi(extra) { // extra: { view } when picked, { np } when the panel opens or closes; a week opened by a search result or a date is not remembered
+  function saveUi(extra) { // extra: { view } when picked; a week opened by a search result or a date is not remembered
     if (!cur) return;
     const u = readUi(); u[cur] = { ...u[cur], filter:[...ui.filter], folded:ui.folded, ...extra }; // other tabs' spaces kept
     try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
@@ -2001,7 +2016,7 @@ const AncrageCore = (() => {
     ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
     ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done };
     ui.view = u?.view === 'week' ? 'week' : 'rolling';
-    ui.np = !!u?.np;
+    ui.np = false; // the "Non planifiées" drawer: closed on arrival, not remembered
   }
   function readTags() {
     let v = null, m = null; try { v = localStorage.getItem(KEY + '.tag'); m = JSON.parse(v); } catch {}
@@ -2085,7 +2100,6 @@ const AncrageCore = (() => {
   //   < 900 px: focus + 3 ahead · ≥ 900 px: 1 back + focus + 3 ahead. "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
   const mqSmall = matchMedia("(max-width: 899.98px)");
   const mqPhone = matchMedia("(max-width: 599.98px)"); // phone layout: tags in one scrolling row (no "+N"), floating add button
-  const mqFloat = matchMedia("(max-width: 900px)");    // days in one column: the "Non planifiées" panel floats over them (CSS)
   const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:1, ahead:3 };
   const weekDates = () => {
     if (ui.view === 'week') return DAYS.slice(0, showWe ? 7 : 5).map((_, i) => iso(addDays(ui.week, i)));
@@ -2244,8 +2258,7 @@ const AncrageCore = (() => {
 
   function renderGrid() {
     const today = anchorDay(), dates = weekDates(); // the "today" column: on a weekend with the weekend hidden, the Monday after
-    grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : 'minmax(0,1fr)').join(' ') // today ≈ 37 % of the row; weekend days (when shown) as wide as the others
-      + (npOpen() ? ' 264px' : '')); // the "Non planifiées" panel, last (a floating one on narrow screens: out of the grid)
+    grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : 'minmax(0,1fr)').join(' ')); // today ≈ 37 % of the row; weekend days (when shown) as wide as the others
     grid.classList.toggle('has-today', dates.includes(today));
     const npScroll = grid.querySelector('.np .list')?.scrollTop || 0; // the panel scrolls on its own: kept where it was
     const mine = db.tasks.filter(t => shownDate(t) === today), cnt = s => mine.filter(t => t.state === s).length;
@@ -2275,15 +2288,17 @@ const AncrageCore = (() => {
         ${date === today ? `<div class="dcount">${caption}</div>` : ""}
         <ul class="list">${date === today ? listHtml(shown, true, fin) : (shown.length ? listHtml(shown, false) : '<li class="empty">Rien de prévu.</li>') + (date > today ? inlineRow() : '')}</ul>
       </section>`;
-    }).join('') + (npOpen() ? npHtml() : '');
+    }).join('') + (npOpen() ? npHtml() : ''); // the "Non planifiées" drawer: fixed over the days, but in the grid like a day
     const npList = grid.querySelector('.np .list'); if (npList) npList.scrollTop = npScroll;
     ui.flash = null;
   }
 
-  /* ---------- "Non planifiées": the to-dos with no day yet, in a panel after the days (floating on a narrow screen), opened with its
-     button or N. Their own order (dragged to sort them); dragged to a day they are planned there; a to-do dragged in leaves the planning,
+  /* ---------- "Non planifiées": the to-dos with no day yet, in a drawer over the days (a sheet on a phone), opened with its button or
+     U, closed with ✕, U or Échap, and closed again on loading or changing space. Their own order (dragged to sort them); dragged to a day they are planned there; a to-do dragged in leaves the planning,
      unless it has a deadline or repeats (an error says why). Inside the grid, so the cards behave as everywhere else ---------- */
   const NP = 'np';    // ui.inlineDate of the panel's quick add
+  const NP_STRIP = 48; // px: the drawer folded while a task is dragged (CSS .np.folded)
+  let npOver = true;   // while dragging: the pointer over the drawer (unfolded), else folded (a render during the drag keeps it so)
   const TRAY = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
   const PLAN_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="10.2" r="1.7" fill="currentColor"/></svg>';
   const npTasks = () => db.tasks.filter(isUnplanned).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created);
@@ -2294,24 +2309,27 @@ const AncrageCore = (() => {
   }
   function npHtml() {
     const all = npTasks(), shown = all.filter(passes), hid = all.length - shown.length;
-    return `<section class="np" aria-label="Tâches non planifiées">
+    const opening = ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
+    return `<section class="np${opening ? ' opening' : ''}${dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         <header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
-          <button type="button" class="np-close" data-act="np-close" title="Fermer (N)" aria-label="Fermer les tâches non planifiées">${XICON}</button></header>
+          <button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button></header>
+        ${all.length ? '<p class="np-hint">Glissez une tâche vers un jour pour la planifier.</p>' : ''}
         <ul class="list">${shown.map(t => card(t, false)).join('')}${all.length ? '' : '<li class="empty">Aucune tâche sans jour. Glissez-en une ici pour la retirer du planning.</li>'}${hid ? `<li class="empty">${hid} autre${hid > 1 ? 's' : ''} masquée${hid > 1 ? 's' : ''} par le filtre</li>` : ''}${inlineRow()}</ul>
+        <div class="np-strip" aria-hidden="true"><span>Déposer ici pour retirer du planning</span></div>
       </section>`;
   }
-  const npOpen = () => npOn && !!ui.np; // ui.np: open or closed, remembered for each space
+  const npOpen = () => npOn && !!ui.np; // ui.np: open or closed, for the space shown
   function renderNpBtn() {
     const n = db.tasks.filter(isUnplanned).length, b = $('#np-btn');
     b.hidden = !npOn;
     b.setAttribute('aria-expanded', String(npOpen()));
     b.querySelector('.n').textContent = n;
-    b.title = `${ui.np ? 'Fermer' : 'Ouvrir'} les tâches non planifiées (N)`;
+    b.title = `${ui.np ? 'Fermer' : 'Ouvrir'} les tâches non planifiées (U)`;
     b.setAttribute('aria-label', `Tâches non planifiées : ${n}`);
   }
   function setNp(on) {
     if (!npOn || !!ui.np === on) return;
-    ui.np = on; saveUi({ np:on }); render();
+    ui.np = ui.npOpening = on; render();
   }
 
   /* ---------- add-form day: native date field (today or later; a weekend day goes to the Monday after while the weekend is hidden) ---------- */
@@ -3013,9 +3031,9 @@ const AncrageCore = (() => {
     markDragging();
     dragView = { roll:ui.roll, week:ui.week };
     e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
-    // the "Non planifiées" panel beside the days: the right band goes along its left side, so the panel stays a place to drop on
-    const np = grid.querySelector('.np'), beside = !!np && getComputedStyle(np).position !== 'fixed';
-    edgeR = beside ? np.getBoundingClientRect().left - 6 : innerWidth;
+    // the "Non planifiées" drawer, folded into a strip while dragging: the right band goes along the strip, which stays a place to drop on
+    const beside = npOpen() && !mqPhone.matches;
+    edgeR = innerWidth - (beside ? NP_STRIP + 6 : 0);
     dragEdges.forEach(n => { if (n.dataset.dir > 0) n.style.right = beside ? innerWidth - edgeR + 'px' : ''; });
     if (!ui.focus) dragEdges.forEach(n => { n.querySelector('span').textContent = $(n.dataset.dir < 0 ? '#prev' : '#next').getAttribute('aria-label'); n.hidden = false; });
   });
@@ -3024,6 +3042,7 @@ const AncrageCore = (() => {
   const endDrag = cancelled => {
     const back = cancelled === true && dragId && dragView && (ui.roll !== dragView.roll || +ui.week !== +dragView.week);
     dragId = null; dragIds = []; dropAt = null; stopEdgeScroll(); coolEdge(); nearEdges(null); dragEdges.forEach(n => { n.hidden = true; });
+    npOver = true; grid.querySelector('.np')?.classList.remove('folded');
     dragKeep.innerHTML = '';
     grid.querySelectorAll('.dragging').forEach(n => n.classList.remove('dragging')); clearDropMarks();
     if (back) { ui.roll = dragView.roll; ui.week = dragView.week; addDate = null; render(); }
@@ -3048,11 +3067,12 @@ const AncrageCore = (() => {
   }
   function coolEdge() { clearTimeout(edgeTimer); edgeEl?.classList.remove('hot'); edgeEl = null; }
   const EDGE_NEAR = 170;                     // px from the window's side where its band shows itself
-  let edgeR = 0;                             // right side of the days: the window's, or the left of the "Non planifiées" panel (dragstart)
+  let edgeR = 0;                             // right side of the days: the window's, or the left of the folded "Non planifiées" drawer (dragstart)
   const nearEdges = x => dragEdges.forEach(n => n.classList.toggle('near', x !== null && (n.dataset.dir < 0 ? x < EDGE_NEAR : x > edgeR - EDGE_NEAR && x < edgeR)));
   document.addEventListener('dragover', e => {
     if (!dragId) return;
     nearEdges(e.clientX);
+    npOver = !!e.target.closest?.('.np'); grid.querySelector('.np')?.classList.toggle('folded', !npOver); // unfolded under the pointer
     const el = ui.focus ? null : e.target.closest?.('.drag-edge, #prev, #next');
     if (el) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; edgeSeen = Date.now(); }
     if (el === edgeEl) return;
@@ -4161,7 +4181,7 @@ const AncrageCore = (() => {
     const grp = t.state === 'waiting' ? 'waiting' : t.state === 'done' && d === anchorDay() ? 'done' : null;
     if (grp && ui.folded[grp]) { ui.folded[grp] = false; saveUi(); }
     if (ui.focus && d !== anchorDay()) ui.focus = false;
-    if (d === null) { if (!npOpen()) { ui.np = true; saveUi({ np:true }); } }
+    if (d === null) { if (!npOpen()) ui.np = ui.npOpening = true; }
     else if (!weekDates().includes(d)) { ui.view = 'week'; ui.week = monday(parse(d)); addDate = null; }
     render();
     const el = grid.querySelector(`.task[data-id="${t.id}"]`); if (!el) return;
@@ -4469,10 +4489,10 @@ const AncrageCore = (() => {
     else if (e.key === 'ArrowRight') { if (!moveTaskColumn(1)) $('#next').click(); }
     else if (e.key === 't' || e.key === 'T') $('#today').click();
     else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); setFocus(!ui.focus); }
-    else if ((e.key === 'n' || e.key === 'N') && npOn) { e.preventDefault(); setNp(!ui.np); }
-    else if (e.key === 'Escape' && sel.size) clearSel(); // the picked tasks first, then focus mode, then the panel floating over the days
+    else if ((e.key === 'u' || e.key === 'U') && npOn) { e.preventDefault(); setNp(!ui.np); }
+    else if (e.key === 'Escape' && sel.size) clearSel(); // the picked tasks first, then focus mode, then the "Non planifiées" drawer
     else if (e.key === 'Escape' && ui.focus) setFocus(false);
-    else if (e.key === 'Escape' && npOpen() && mqFloat.matches) setNp(false);
+    else if (e.key === 'Escape' && npOpen()) setNp(false);
   });
   $('#np-btn').onclick = () => setNp(!ui.np);
 
