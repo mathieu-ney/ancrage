@@ -91,7 +91,8 @@ Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un 
 
 ## Fonctionnalités
 
-- Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi) ; la dernière choisie est retenue pour chaque espace, dans ce navigateur
+- Vues Adaptatif (autour d'aujourd'hui) et Semaine (lundi–vendredi), plus Backlog dans les espaces qui activent les tâches non planifiées ; la dernière choisie est retenue pour chaque espace, dans ce navigateur
+- Vue Backlog (bouton à côté de Semaine, menu ⋯ sur téléphone, ou `B`, qui ramène ensuite à la vue d'avant) : tout ce qui reste à faire, en une colonne, en deux blocs. D'abord « Planifiées » : les tâches à faire, en cours et en attente, par jour (à partir d'aujourd'hui, où vont les tâches en retard ; les jours sans tâche n'apparaissent pas ; un intertitre par semaine). Puis « Non planifiées », le contenu du volet posé dans la page. Les cartes, le glisser-déposer (d'un bloc à l'autre, vers un jour affiché, pour classer), la sélection, le clic droit et les filtres de tag marchent comme dans les autres vues ; ↑ / ↓ parcourent toute la liste, `U` va à la première tâche non planifiée. Pas de navigation par jour ou par semaine ni de mode focus. Désactiver les tâches non planifiées d'un espace en retire la vue (on revient à Adaptatif)
 - Espaces de travail : chacun ses tâches, tags et répétitions (voir plus haut)
 - Réglage « Afficher le week-end » (Paramètres, page de l'espace ; propre à chaque espace) : samedi et dimanche dans les deux vues, comme les autres jours. Désactivé, les tâches datées d'un week-end gardent leur date et s'affichent le lundi suivant ; le samedi et le dimanche, c'est le lundi qui tient lieu d'aujourd'hui (colonne surlignée, progression, focus)
 - États : à faire, en cours, en attente, terminé ; compteurs de jours

@@ -240,14 +240,33 @@ button,input,select{font:inherit;color:inherit}
   .np-strip span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
 }
 @media (prefers-reduced-motion:reduce){ .np{transition:none} .np.opening{animation:none} }
-body:has(.np) .theme-fab{display:none}
+body:has(.np:not(.in-list)) .theme-fab{display:none}
 @media (max-width:599.98px){
   .np{top:auto;left:0;width:auto;max-height:72dvh;border-left:0;border-top:1px solid var(--line-2);border-radius:16px 16px 0 0;box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom,0px)}
   .np.opening{animation-name:np-up}
   .np-hint{display:none}
-  body:has(.np) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
+  body:has(.np:not(.in-list)) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
 }
 @keyframes np-up{from{transform:translateY(100%)}}
+/* "Backlog": one column, two blocks one above the other: the planned tasks by day (each day a .day without its frame), then the
+   "Non planifiées" panel laid in the page. Cards as in the days' columns, at the size of the roomy ones */
+.grid.backlog{display:flex;flex-direction:column;gap:14px;max-width:760px;margin-inline:auto}
+.bl-block,.grid.backlog .np{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding-bottom:8px}
+.grid.backlog .np{position:static;z-index:auto;width:auto;max-height:none;box-shadow:none;animation:none;transition:none}
+.grid.backlog .np .list{overflow:visible;padding:0 8px}
+.grid.backlog .np .inline-add{position:static;padding-bottom:0}
+.grid.backlog .np-head{min-height:0;padding:14px 12px 6px 16px}
+.bl-week{margin:10px 16px 0;padding-top:10px;border-top:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.bl-block > .np-head + .bl-week{margin-top:0;padding-top:4px;border-top:0}
+.bl-empty{margin:4px 16px 8px;font-size:12.5px;color:var(--muted);font-style:italic}
+.grid.backlog .day,.grid.backlog .day.is-today{min-height:0;border:0;border-radius:10px;background:none;box-shadow:none;margin-inline:4px}
+.grid.backlog .day.drop{background:var(--surface-2);box-shadow:0 0 0 1px var(--ink)}
+.grid.backlog .day-head,.grid.backlog .day:not(.is-today) .day-head{min-height:0;padding:8px 8px 4px 12px}
+.grid.backlog .day .dname{font-size:14.5px}
+.grid.backlog .day-head .ddate{margin-left:0}
+.grid.backlog .day .list,.grid.backlog .day:not(.is-today) .list{padding:0 4px 6px;gap:5px}
+.grid.backlog .day:not(.is-today) .body{--py:6px;--pr:8px;--pl:6px;--gap:7px}
+.grid.backlog .day:not(.is-today) .t{font-size:13.5px}
 /* its button, on the tags' row before "Ajouter": the count of unplanned tasks; pressed while the panel is open */
 .bar .np-btn{flex:none;margin:4px 0 0 auto}
 .bar .np-btn + #add-open{margin-left:0}
@@ -606,7 +625,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .help-ic{display:block}
 /* Aide: its own button next to ⋯ on desktop; on a phone it stays inside the ⋯ menu */
 .app-menu .mi-help,.app-menu .mi-view{display:none}
-/* phone: help and the view (Adaptatif / Semaine) move into ⋯, leaving the space's name room in the header */
+/* phone: help and the view (Adaptatif / Semaine / Backlog) move into ⋯, leaving the space's name room in the header */
 @media (max-width:599.98px){ .help-btn,.top .views{display:none} .app-menu .mi-help,.app-menu .mi-view{display:flex} .app-menu hr.mi-view{display:block} }
 /* Search (S): a window near the top of the screen, whole screen on a phone; the field stays put while the results change */
 #search{width:min(600px,calc(100vw - 32px));margin:min(12vh,96px) auto auto;overflow:hidden}
@@ -916,6 +935,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     <div class="views" role="group" aria-label="Vue">
       <button type="button" data-view="rolling" aria-pressed="true" title="Autour d’aujourd’hui, selon la taille de l’écran">Adaptatif</button>
       <button type="button" data-view="week" aria-pressed="false" title="Du lundi au vendredi, semaine par semaine">Semaine</button>
+      <button type="button" data-view="backlog" aria-pressed="false" title="Tout ce qui reste à faire, en liste : planifiées puis non planifiées (B)" hidden>Backlog</button>
     </div>
     <button class="icon-btn help-btn" id="help-btn" type="button" aria-label="Aide" title="Aide">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>
@@ -1065,6 +1085,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.5 5.5L2 8l2.5 2.5M11.5 5.5L14 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Vue adaptative<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <button type="button" role="menuitemradio" data-act="view" data-view="week" class="mi-view" aria-checked="false">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M6 6.5V14M10 6.5V14" stroke="currentColor" stroke-width="1.5"/></svg>Vue semaine<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+  <button type="button" role="menuitemradio" data-act="view" data-view="backlog" class="mi-view" aria-checked="false" hidden>
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="2.6" cy="4" r="1" fill="currentColor"/><circle cx="2.6" cy="8" r="1" fill="currentColor"/><circle cx="2.6" cy="12" r="1" fill="currentColor"/></svg>Backlog<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <hr class="mi-view">
   <button type="button" role="menuitemcheckbox" data-act="theme" aria-checked="false">
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Mode sombre<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
@@ -1253,7 +1275,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Tâches</h3>
             <dl class="help-list">
               <dt><span class="kbd">A</span></dt><dd>nouvelle tâche</dd>
-              <dt><span class="kbd">U</span></dt><dd>tâches non planifiées (ouvrir ou fermer le volet, si l’espace les active)</dd>
+              <dt><span class="kbd">U</span></dt><dd>tâches non planifiées (ouvrir ou fermer le volet, si l’espace les active ; en vue Backlog, aller à la première)</dd>
               <dt><span class="kbd">←</span><span class="kbd">→</span></dt><dd>jours (colonnes depuis une tâche)</dd>
               <dt><span class="kbd">↑</span><span class="kbd">↓</span></dt><dd>tâches du jour</dd>
               <dt><span class="kbd">Entrée</span></dt><dd>cocher</dd>
@@ -1265,6 +1287,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <dl class="help-list">
               <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
               <dt><span class="kbd">F</span></dt><dd>focus</dd>
+              <dt><span class="kbd">B</span></dt><dd>vue Backlog, puis retour à la vue d’avant (si l’espace active les tâches non planifiées)</dd>
               <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
               <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
               <dt><span class="kbd">1</span>…<span class="kbd">9</span></dt><dd>ouvrir l’espace 1 à 9</dd>
@@ -1280,7 +1303,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>En cours, en attente</dt><dd>toujours sur aujourd’hui</dd>
               <dt>À faire en retard</dt><dd>reportées sur aujourd’hui</dd>
               <dt>Jours passés</dt><dd>tâches terminées uniquement</dd>
-              <dt>Non planifiées</dt><dd>réglage de chaque espace, désactivé par défaut (Paramètres → l’espace) ; tâches à faire sans jour, dans leur volet ; ni deadline ni répétition (retirer le jour d’une tâche qui en a une est refusé) ; passées en cours, en attente ou terminées, elles vont sur aujourd’hui</dd>
+              <dt>Non planifiées</dt><dd>réglage de chaque espace, désactivé par défaut (Paramètres → l’espace) ; tâches à faire sans jour, dans leur volet et la vue Backlog ; ni deadline ni répétition (retirer le jour d’une tâche qui en a une est refusé) ; passées en cours, en attente ou terminées, elles vont sur aujourd’hui</dd>
               <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
             </dl>
           </div>
@@ -1451,7 +1474,6 @@ const AncrageCore = (() => {
     t.state = s;
     return true;
   }
-
   // The "Backlog" view: what is left to do. Open tasks (to do, in progress, waiting) by the day they show on (today at the earliest),
   // days with none left out; then the unplanned ones (np on). Within a day as in its column: in progress, to do, waiting, each in its
   // own order (rank, then creation); the unplanned in theirs
@@ -2058,7 +2080,7 @@ const AncrageCore = (() => {
     const u = cur && readUi()[cur];
     ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
     ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done };
-    ui.view = u?.view === 'week' ? 'week' : 'rolling';
+    ui.view = ['week', 'backlog'].includes(u?.view) ? u.view : 'rolling'; // "Backlog" only while the space has "Non planifiées" on (render)
     ui.np = false; // the "Non planifiées" drawer: closed on arrival, not remembered
   }
   function readTags() {
@@ -2141,10 +2163,14 @@ const AncrageCore = (() => {
   const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
   // Dates on screen: "Adaptatif" = a focus day (today shifted by ui.roll days on screen) with a span that depends on the screen:
   //   < 900 px: focus + 3 ahead · ≥ 900 px: 1 back + focus + 3 ahead. "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
+  // "Backlog": what is left to do, in a list (AncrageCore.backlog): the days with open tasks, then the unplanned ones. A view of the
+  // spaces with "Non planifiées" on only
+  const backlogData = () => C.backlog(db.tasks, ctx());
   const mqSmall = matchMedia("(max-width: 899.98px)");
   const mqPhone = matchMedia("(max-width: 599.98px)"); // phone layout: tags in one scrolling row (no "+N"), floating add button
   const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:1, ahead:3 };
   const weekDates = () => {
+    if (ui.view === 'backlog') return backlogData().days.map(d => d.date);
     if (ui.view === 'week') return DAYS.slice(0, showWe ? 7 : 5).map((_, i) => iso(addDays(ui.week, i)));
     let a = parse(anchorDay()); for (let i = 0; i < Math.abs(ui.roll); i++) a = stepWeekday(a, Math.sign(ui.roll));
     const { back, ahead } = span(), out = [];
@@ -2185,6 +2211,13 @@ const AncrageCore = (() => {
 
   /* ---------- render ---------- */
   function renderHeader() {
+    const bl = ui.view === 'backlog';
+    document.querySelectorAll('.views [data-view="backlog"], .app-menu .mi-view[data-view="backlog"]').forEach(b => { b.hidden = !npOn; });
+    document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === ui.view)));
+    document.querySelectorAll('.app-menu .mi-view[data-view]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === ui.view)));
+    ['#prev', '#next', '#today'].forEach(id => { $(id).hidden = bl; }); // no days to move through: the whole list is there
+    $('#wk-num').hidden = bl;
+    if (bl) { $('#wk-range').textContent = 'Backlog'; return; }
     const dates = weekDates(), start = parse(dates[0]), end = parse(dates[dates.length - 1]);
     const sameMonth = end.getMonth() === start.getMonth();
     $('#wk-range').textContent = `${sameMonth ? start.getDate() : fmtShort.format(start)} – ${fmtShort.format(end)} ${end.getFullYear()}`;
@@ -2196,13 +2229,12 @@ const AncrageCore = (() => {
     $('#next').setAttribute('aria-label', unit + ' suivant' + (rolling ? '' : 'e')); $('#next').title = unit + ' suivant' + (rolling ? '' : 'e') + ' (→)';
     const diff = Math.round((ui.week - defaultWeek()) / (7 * 864e5));
     $('#today').disabled = rolling ? ui.roll === 0 : diff === 0;
-    document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === ui.view)));
-    document.querySelectorAll('.app-menu .mi-view[data-view]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === ui.view)));
   }
 
   function renderFilters() {
-    const dates = new Set(weekDates());
-    const inWeek = db.tasks.filter(t => dates.has(shownDate(t)) || (npOpen() && isUnplanned(t))); // the panel's tasks too, while it is open
+    const dates = new Set(weekDates()), bl = ui.view === 'backlog' && backlogData();
+    const inWeek = bl ? [...bl.days.flatMap(d => d.tasks), ...bl.unplanned] // "Backlog": its tasks
+      : db.tasks.filter(t => dates.has(shownDate(t)) || (npOpen() && isUnplanned(t))); // the panel's tasks too, while it is open
     const count = k => inWeek.filter(t => fkey(t) === k).length;
     const keys = new Set([...db.projects.map(p => p.id), ...(db.tasks.some(t => !t.projectId) ? ['none'] : [])]);
     ui.filter.forEach(k => { if (!keys.has(k)) ui.filter.delete(k); });
@@ -2281,14 +2313,14 @@ const AncrageCore = (() => {
   // The check draws itself only when the day becomes done while the page is open, not on load.
   const BIGCHECK = '<svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="currentColor"/><path class="ck" d="M14.5 24.5l6.5 6.5 12.5-13" fill="none" stroke="var(--surface)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const finCard = f => `<li class="fin${f.anim ? ' play' : ''}">${BIGCHECK}<b>Journée bouclée</b><span>${f.done} tâche${f.done > 1 ? 's' : ''} terminée${f.done > 1 ? 's' : ''} aujourd’hui</span>${f.waiting ? `<small>${f.waiting} en attente d’un retour</small>` : ''}</li>`;
-  function listHtml(tasks, isToday, fin) {
+  function listHtml(tasks, isToday, fin, quick = isToday) { // quick: today's hover actions (also on a "Backlog" day that is today)
     const by = s => tasks.filter(t => t.state === s);
     const open = tasks.filter(t => t.state === 'doing' || t.state === 'todo'), waiting = by('waiting'), done = by('done');
     const sep = (label, n, grp) => {
       const exp = !ui.folded[grp];
       return `<li class="done-sep${n ? '' : ' is-empty'}"><button type="button" class="grp-toggle" data-act="fold" data-grp="${grp}" aria-expanded="${exp}" title="${exp ? 'Replier' : 'Déplier'}">${CHEV}<span>${label} · ${n}</span></button></li>`;
     };
-    const cardIn = t => card(t, isToday);
+    const cardIn = t => card(t, quick);
     const group = (list, grp) => ui.folded[grp] ? '' : list.map(cardIn).join('');
     if (!isToday) return open.map(cardIn).join('')
       + (waiting.length ? sep('En attente', waiting.length, 'waiting') + group(waiting, 'waiting') : '') + done.map(cardIn).join('');
@@ -2299,6 +2331,8 @@ const AncrageCore = (() => {
   }
 
   function renderGrid() {
+    grid.classList.toggle('backlog', ui.view === 'backlog');
+    if (ui.view === 'backlog') { renderBacklog(); return; }
     const today = anchorDay(), dates = weekDates(); // the "today" column: on a weekend with the weekend hidden, the Monday after
     grid.style.setProperty('--cols', dates.map(d => d === today ? 'minmax(0,2.4fr)' : 'minmax(0,1fr)').join(' ')); // today ≈ 37 % of the row; weekend days (when shown) as wide as the others
     grid.classList.toggle('has-today', dates.includes(today));
@@ -2335,6 +2369,35 @@ const AncrageCore = (() => {
     ui.flash = null;
   }
 
+  /* ---------- "Backlog": two blocks one above the other, the planned tasks by day (days with none left out, a line between weeks),
+     then the "Non planifiées" panel laid in the page. The days are .day sections and the panel the .np one, as in the other views:
+     dragging, picking, the menu and the keyboard work the same ---------- */
+  function renderBacklog() {
+    const today = anchorDay(), { days, unplanned } = backlogData(), wk0 = +monday(parse(today));
+    for (const id of sel) if (!db.tasks.some(t => t.id === id)) sel.delete(id); // deleted, or another space opened
+    const shown = days.map(d => ({ ...d, tasks:d.tasks.filter(passes) })).filter(d => d.tasks.length);
+    const n = days.reduce((k, d) => k + d.tasks.length, 0), hid = n - shown.reduce((k, d) => k + d.tasks.length, 0);
+    const weekLabel = date => {
+      const w = Math.round((+monday(parse(date)) - wk0) / (7 * 864e5));
+      return w === 0 ? 'Cette semaine' : w === 1 ? 'Semaine prochaine' : `Semaine ${isoWeek(parse(date))} · ${fmtShort.format(monday(parse(date)))}`;
+    };
+    let week = null;
+    const dayHtml = ({ date, tasks }) => {
+      const w = weekLabel(date), sep = w !== week ? `<p class="bl-week">${w}</p>` : ''; week = w;
+      const dn = date === today ? 'Aujourd’hui' : dayName(date);
+      return `${sep}<section class="day${date === today ? ' is-today' : ''}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
+        <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span></header>
+        <ul class="list">${listHtml(tasks, false, null, date === today)}</ul>
+      </section>`;
+    };
+    grid.innerHTML = `<div class="bl-block" role="group" aria-label="Tâches planifiées">
+        <header class="np-head">${CAL_IC}<span class="np-title">Planifiées</span><span class="np-n">${n}</span></header>
+        ${shown.map(dayHtml).join('') || (n ? '' : '<p class="bl-empty">Rien de prévu.</p>')}
+        ${hid ? `<p class="bl-empty">${hid} autre${hid > 1 ? 's' : ''} masquée${hid > 1 ? 's' : ''} par le filtre</p>` : ''}
+      </div>${npHtml(unplanned, true)}`;
+    ui.flash = null;
+  }
+
   /* ---------- "Non planifiées": the to-dos with no day yet, in a drawer over the days (a sheet on a phone), opened with its button or
      U, closed with ✕, U or Échap, and closed again on loading or changing space. Their own order (dragged to sort them); dragged to a day they are planned there; a to-do dragged in leaves the planning,
      unless it has a deadline or repeats (an error says why). Inside the grid, so the cards behave as everywhere else ---------- */
@@ -2349,21 +2412,23 @@ const AncrageCore = (() => {
     ts.forEach(t => C.unplan(t));
     [...npTasks().filter(x => !ts.includes(x)), ...ts].forEach((x, i) => { x.rank = i; });
   }
-  function npHtml() {
-    const all = npTasks(), shown = all.filter(passes), hid = all.length - shown.length;
-    const opening = ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
-    return `<section class="np${opening ? ' opening' : ''}${dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
+  // inList: the "Backlog" block, laid in the page (never closed nor folded)
+  function npHtml(all = npTasks(), inList = false) {
+    const shown = all.filter(passes), hid = all.length - shown.length;
+    const opening = !inList && ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
+    return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         <header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
-          <button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button></header>
-        ${all.length ? '<p class="np-hint">Glissez une tâche vers un jour pour la planifier.</p>' : ''}
+          ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>
+        ${all.length ? `<p class="np-hint">${inList ? 'Glissez une tâche vers un jour ci-dessus, ou planifiez-la par l’icône calendrier.' : 'Glissez une tâche vers un jour pour la planifier.'}</p>` : ''}
         <ul class="list">${shown.map(t => card(t, false)).join('')}${all.length ? '' : '<li class="empty">Aucune tâche sans jour. Glissez-en une ici pour la retirer du planning.</li>'}${hid ? `<li class="empty">${hid} autre${hid > 1 ? 's' : ''} masquée${hid > 1 ? 's' : ''} par le filtre</li>` : ''}${inlineRow()}</ul>
         <div class="np-strip" aria-hidden="true"><span>Déposer ici pour retirer du planning</span></div>
       </section>`;
   }
-  const npOpen = () => npOn && !!ui.np; // ui.np: open or closed, for the space shown
+  const npOpen = () => npOn && !!ui.np && ui.view !== 'backlog'; // ui.np: the drawer open or closed, for the space shown
+  const npShown = () => npOpen() || npOn && ui.view === 'backlog'; // the unplanned tasks on screen: the drawer, or the "Backlog" block
   function renderNpBtn() {
     const n = db.tasks.filter(isUnplanned).length, b = $('#np-btn');
-    b.hidden = !npOn;
+    b.hidden = !npOn || ui.view === 'backlog'; // "Backlog" shows them already
     b.setAttribute('aria-expanded', String(npOpen()));
     b.querySelector('.n').textContent = n;
     b.title = `${ui.np ? 'Fermer' : 'Ouvrir'} les tâches non planifiées (U)`;
@@ -2477,6 +2542,7 @@ const AncrageCore = (() => {
 
   // Shows db and ui as they are: never changes the data (see save)
   function render() {
+    if (ui.view === 'backlog' && !npOn) { ui.view = 'rolling'; ui.roll = 0; } // "Non planifiées" off here: no "Backlog" (the choice stays remembered)
     renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderNpBtn(); renderAddControls();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#newer-note').hidden = !frozen;
@@ -2647,7 +2713,7 @@ const AncrageCore = (() => {
     setRepeat(t, $('#add-repeat').value);
     db.tasks.push(t); reveal(t); ui.flash = t.id; rememberTag(t.projectId); save(); creator.close(); render();
     const where = shownDate(t);
-    if (where === null) { npOpen() ? toast('Ajoutée aux non planifiées') : toast('Ajoutée aux non planifiées', 'Voir', () => setNp(true)); return; }
+    if (where === null) { npShown() ? toast('Ajoutée aux non planifiées') : toast('Ajoutée aux non planifiées', 'Voir', () => setNp(true)); return; }
     weekDates().includes(where)
       ? toast(`Ajoutée ${fmtLong.format(parse(where))}`)
       : toast(`Ajoutée ${fmtLong.format(parse(where))}`, 'Voir', () => goTo(where));
@@ -3019,6 +3085,7 @@ const AncrageCore = (() => {
     if (ui.view === v) return;
     ui.view = v; saveUi({ view:ui.view });
     ui.roll = 0; ui.week = defaultWeek();
+    if (v === 'backlog') { ui.focus = false; ui.np = false; } // neither focus mode nor the drawer there
     addDate = null; render();
   }
   document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
@@ -3076,7 +3143,7 @@ const AncrageCore = (() => {
     const beside = npOpen() && !mqPhone.matches;
     edgeR = innerWidth - (beside ? NP_STRIP + 6 : 0);
     dragEdges.forEach(n => { if (n.dataset.dir > 0) n.style.right = beside ? innerWidth - edgeR + 'px' : ''; });
-    if (!ui.focus) dragEdges.forEach(n => { n.querySelector('span').textContent = $(n.dataset.dir < 0 ? '#prev' : '#next').getAttribute('aria-label'); n.hidden = false; });
+    if (!ui.focus && ui.view !== 'backlog') dragEdges.forEach(n => { n.querySelector('span').textContent = $(n.dataset.dir < 0 ? '#prev' : '#next').getAttribute('aria-label'); n.hidden = false; });
   });
   // on document: after a drop the source card is re-rendered away, so its dragend never bubbles to the grid.
   // cancelled (Escape, dropped elsewhere): the days shown while dragging go back to where the drag began
@@ -3113,7 +3180,7 @@ const AncrageCore = (() => {
   document.addEventListener('dragover', e => {
     if (!dragId) return;
     nearEdges(e.clientX);
-    npOver = !!e.target.closest?.('.np'); grid.querySelector('.np')?.classList.toggle('folded', !npOver); // unfolded under the pointer
+    npOver = !!e.target.closest?.('.np'); grid.querySelector('.np:not(.in-list)')?.classList.toggle('folded', !npOver); // unfolded under the pointer
     const el = ui.focus ? null : e.target.closest?.('.drag-edge, #prev, #next');
     if (el) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; edgeSeen = Date.now(); }
     if (el === edgeEl) return;
@@ -4060,7 +4127,7 @@ const AncrageCore = (() => {
   // drawer's first task (if it has one), else today's
   function moveTaskFocus(dir) {
     const cur = document.activeElement?.closest?.('.task');
-    const day = cur?.closest('.day, .np') || grid.querySelector('.np:has(.task)') || grid.querySelector('.day.is-today') || grid.querySelector(`.day[data-date="${anchorDay()}"]`) || grid.querySelector('.day');
+    const day = ui.view === 'backlog' ? grid : cur?.closest('.day, .np') || grid.querySelector('.np:has(.task)') || grid.querySelector('.day.is-today') || grid.querySelector(`.day[data-date="${anchorDay()}"]`) || grid.querySelector('.day');
     const checks = day ? [...day.querySelectorAll('.task .check')] : [];
     if (!checks.length) return;
     const i = cur ? Math.max(0, Math.min(checks.length - 1, checks.indexOf(cur.querySelector('.check')) + dir)) : 0;
@@ -4223,7 +4290,7 @@ const AncrageCore = (() => {
     const grp = t.state === 'waiting' ? 'waiting' : t.state === 'done' && d === anchorDay() ? 'done' : null;
     if (grp && ui.folded[grp]) { ui.folded[grp] = false; saveUi(); }
     if (ui.focus && d !== anchorDay()) ui.focus = false;
-    if (d === null) { if (!npOpen()) ui.np = ui.npOpening = true; }
+    if (d === null) { if (!npShown()) ui.np = ui.npOpening = true; }
     else if (!weekDates().includes(d)) { ui.view = 'week'; ui.week = monday(parse(d)); addDate = null; }
     render();
     const el = grid.querySelector(`.task[data-id="${t.id}"]`); if (!el) return;
@@ -4426,7 +4493,8 @@ const AncrageCore = (() => {
   });
   const WE_NOTE = on => on ? 'Samedi et dimanche dans les deux vues, comme les autres jours.' : 'Masqué : les tâches du samedi et du dimanche s’affichent le lundi.';
   // "Tâches non planifiées" (off by default); turned off, the space's unplanned tasks go back to the days (their former day, today at the earliest)
-  const NP_NOTE = s => s.np ? 'Un volet pour les tâches sans jour.' : 'Chaque tâche a un jour.';
+  const NP_NOTE = s => s.np ? 'Un volet pour les tâches sans jour, et la vue Backlog : tout ce qui reste à faire, en liste.'
+    : 'Chaque tâche a un jour. Activé : un volet pour les tâches sans jour, et la vue Backlog.';
   $('#sp-set').addEventListener('change', e => {
     const s = sgSpace(); if (!s) return;
     wmSay('');
@@ -4561,6 +4629,9 @@ const AncrageCore = (() => {
     else if (digitSpace(e) && !wsBtn.hidden) { e.preventDefault(); openSpace(digitSpace(e).id); }
     else if (e.key === 's' || e.key === 'S') { e.preventDefault(); openSearch(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveTaskFocus(e.key === 'ArrowDown' ? 1 : -1); }
+    else if ((e.key === 'b' || e.key === 'B') && npOn) { e.preventDefault(); toggleBacklog(); }
+    else if (ui.view === 'backlog' && (e.key === 'u' || e.key === 'U')) { e.preventDefault(); focusNpBlock(); }
+    else if (ui.view === 'backlog' && /^(ArrowLeft|ArrowRight|[tTfF])$/.test(e.key)) return; // no days to move through, no focus mode
     else if (e.key === 'ArrowLeft') { if (!moveTaskColumn(-1)) $('#prev').click(); }
     else if (e.key === 'ArrowRight') { if (!moveTaskColumn(1)) $('#next').click(); }
     else if (e.key === 't' || e.key === 'T') $('#today').click();
@@ -4571,6 +4642,17 @@ const AncrageCore = (() => {
     else if (e.key === 'Escape' && npOpen()) setNp(false);
   });
   $('#np-btn').onclick = () => setNp(!ui.np);
+  // B: "Backlog", and back to the view it was opened from
+  let viewBefore = 'rolling';
+  function toggleBacklog() {
+    if (ui.view === 'backlog') setView(viewBefore);
+    else { viewBefore = ui.view; setView('backlog'); }
+  }
+  // U in "Backlog": to the first unplanned task (or the block's quick add)
+  function focusNpBlock() {
+    const el = grid.querySelector('.np .task .check, .np .ia-open'); if (!el) return;
+    el.focus({ preventScroll:true }); el.closest('li').scrollIntoView({ block:'nearest' });
+  }
 
   // "Adaptatif" re-lays out when the window crosses a size threshold
   [mqSmall].forEach(mq => mq.addEventListener('change', () => { if (ui.view === 'rolling') render(); }));
