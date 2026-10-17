@@ -1452,6 +1452,21 @@ const AncrageCore = (() => {
     return true;
   }
 
+  // The "Backlog" view: what is left to do. Open tasks (to do, in progress, waiting) by the day they show on (today at the earliest),
+  // days with none left out; then the unplanned ones (np on). Within a day as in its column: in progress, to do, waiting, each in its
+  // own order (rank, then creation); the unplanned in theirs
+  const OPEN_ORDER = { doing:0, todo:1, waiting:2 };
+  function backlog(tasks, c) {
+    const byRank = (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (a.created || 0) - (b.created || 0);
+    const open = tasks.filter(t => t.state in OPEN_ORDER), days = new Map();
+    open.forEach(t => { const d = shownDate(t, c); if (d !== null) days.set(d, [...(days.get(d) || []), t]); });
+    return {
+      days:[...days].sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, ts]) => ({ date, tasks:ts.sort((a, b) => OPEN_ORDER[a.state] - OPEN_ORDER[b.state] || byRank(a, b)) })),
+      unplanned:c.np ? open.filter(isUnplanned).sort(byRank) : [],
+    };
+  }
+
   /* ---------- recurring tasks: the rhythm of a rule { every, unit, start } ---------- */
   const REPEAT = {
     w1:{ every:1, unit:'week', label:'Toutes les semaines' },
@@ -1874,7 +1889,7 @@ const AncrageCore = (() => {
 
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
-    CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState,
+    CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,

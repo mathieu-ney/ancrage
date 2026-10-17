@@ -179,6 +179,32 @@ test('non planifiée : réglage de l’espace, désactivé par défaut', () => {
   assert.equal(r.spaces[1].np, true);
 });
 
+test('backlog : les tâches qui restent, par jour, puis les non planifiées', () => {
+  const tasks = [
+    { id:'fin', state:'done', date:TUE },
+    { id:'tard', state:'todo', date:'2026-09-10', rank:1 },     // en retard : aujourd'hui
+    { id:'att', state:'waiting', date:MON },
+    { id:'cours', state:'doing', date:MON },
+    { id:'auj', state:'todo', date:TUE, rank:0 },
+    { id:'ven', state:'todo', date:FRI },
+    { id:'sam', state:'todo', date:SAT },                        // week-end masqué : lundi suivant
+    { id:'np2', state:'todo', date:MON, unplanned:true, rank:1 },
+    { id:'np1', state:'todo', date:MON, unplanned:true, rank:0 },
+  ];
+  const ids = ts => Array.from(ts, t => t.id); // tableaux de l'autre contexte (vm) : recopiés ici
+  const b = C.backlog(tasks, withNp(TUE));
+  assert.deepEqual(Array.from(b.days, d => [d.date, ids(d.tasks)]), [
+    [TUE, ['cours', 'auj', 'tard', 'att']],                     // en cours, à faire (dans leur ordre), en attente ; pas de terminée
+    [FRI, ['ven']],
+    [NEXT_MON, ['sam']],                                        // jours sans tâche absents (mercredi, jeudi)
+  ]);
+  assert.deepEqual(ids(b.unplanned), ['np1', 'np2']);
+  const off = C.backlog(tasks, hidden(TUE));                    // réglage désactivé : aucune non planifiée, elles reprennent un jour
+  assert.equal(off.unplanned.length, 0);
+  assert.deepEqual(ids(off.days[0].tasks), ['cours', 'auj', 'np1', 'tard', 'np2', 'att']);
+  assert.deepEqual(Array.from(C.backlog(tasks, { ...shown(TUE), np:true }).days, d => d.date), [TUE, FRI, SAT]);
+});
+
 test('récurrence : dates du rythme', () => {
   const r = (unit, every, start) => ({ unit, every, start });
   assert.equal(C.occAt(r('week', 1, TUE), 1), '2026-10-06');
