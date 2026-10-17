@@ -771,6 +771,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .sg-card-txt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg-card-txt small{font-size:12px;color:var(--muted)}
 .sg-card .ghost{flex:none}
+.sp-merge-sel{flex:none;width:auto;max-width:220px}
 .sg-danger{display:grid;gap:4px;margin-top:10px;padding:12px 14px;border:1px solid color-mix(in oklab,var(--late) 45%,var(--line));border-radius:12px}
 .sg-danger b{display:block;font-weight:600;color:var(--late)}
 .sg-danger small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
@@ -1115,6 +1116,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             </form>
             <ul class="tm-list" id="tm-list"></ul>
           </div>
+          <div class="sg-block" id="sp-merge" hidden></div> <!-- from 2 spaces on: into another space, which takes everything -->
           <div class="sg-danger" id="sp-del"></div>
         </section>
 
@@ -1301,6 +1303,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>Créer, gérer</dt><dd>Paramètres → l’espace (ou Nouvel espace) : nom, couleur, week-end, tâches non planifiées, tags, suppression</dd>
               <dt>Changer d’espace</dt><dd>dès 2 espaces, son nom en haut à gauche, <span class="kbd">W</span> ou <span class="kbd">1</span>…<span class="kbd">9</span></dd>
               <dt>Déplacer une tâche</dt><dd>son détail → Déplacer vers… ; son tag suit, une tâche récurrente emporte sa répétition</dd>
+              <dt>Fusionner deux espaces</dt><dd>Paramètres → l’espace → Fusionner dans… : tâches, tags (ceux du même nom réunis) et répétitions passent dans l’autre espace, qui garde ses réglages ; le premier disparaît</dd>
               <dt>Exporter, importer</dt><dd>Paramètres → Données : exporter un espace au choix ou tous ; importer dans l’espace affiché ou dans tous</dd>
             </dl>
           </div>
@@ -1810,11 +1813,11 @@ const AncrageCore = (() => {
      takes its rule and every occurrence along. Its tag follows: the tag of `to` with the same name, else a copy (its colour kept
      unless a tag of `to` is too close to it); a tag added by hand (saved) makes that one saved too. Its manual order and its example
      mark stay behind. Returns the moved tasks, t's first. */
-  function moveTask(from, to, t, uid) {
-    const copy = x => JSON.parse(JSON.stringify(x));
-    const rule = t.seriesId ? serie(from, t.seriesId) : null, tasks = rule ? seriesTasks(from, rule) : [t];
+  const copy = x => JSON.parse(JSON.stringify(x));
+  // a tag of `from` → its id in `to` (found by name, else copied), each one looked up once
+  function tagMover(from, to, uid) {
     const tags = new Map(); // tag id in `from` → in `to`
-    const tagFor = id => {
+    return id => {
       if (!id) return null;
       if (tags.has(id)) return tags.get(id);
       const p = from.projects.find(q => q.id === id); if (!p) return null;
@@ -1827,6 +1830,10 @@ const AncrageCore = (() => {
       if (p.saved) q.saved = true; // added by hand ("Ajouter un tag"): kept without tasks there too, as when merging tags
       tags.set(id, q.id); return q.id;
     };
+  }
+  function moveTask(from, to, t, uid) {
+    const rule = t.seriesId ? serie(from, t.seriesId) : null, tasks = rule ? seriesTasks(from, rule) : [t];
+    const tagFor = tagMover(from, to, uid);
     const sid = rule ? uid() : null;
     if (rule) { const { mt, ...r } = copy(rule); to.series.push({ ...r, id:sid, tpl:{ ...r.tpl, projectId:tagFor(r.tpl.projectId) } }); }
     const moved = tasks.map(x => {
@@ -1841,6 +1848,30 @@ const AncrageCore = (() => {
     return [moved[i], ...moved.filter((_, j) => j !== i)];
   }
 
+  /* ---------- a space merged into another ----------
+     Everything in `from` goes to `to`, as moveTask would take it task by task: new ids, every rule with its occurrences, each tag
+     joining the tag of `to` with the same name (else copied, kept when added by hand even without tasks). Unlike a single move, the
+     manual order stays: `from`'s ranked tasks come after those of `to`, in their order. `from` is left empty (the caller deletes
+     the space). Returns { tasks, series, tags (new in `to`), joined (merged into a tag of `to` with the same name) } */
+  function mergeSpace(from, to, uid) {
+    const tagFor = tagMover(from, to, uid), had = new Set(to.projects.map(p => p.id));
+    const used = new Set([...from.tasks.map(t => t.projectId), ...from.series.map(s => s.tpl?.projectId)]);
+    const mapped = from.projects.filter(p => p.saved || used.has(p.id)).map(p => tagFor(p.id)); // in `from`'s order
+    const sids = new Map(from.series.map(s => [s.id, uid()]));
+    from.series.forEach(r => { const { mt, ...x } = copy(r); to.series.push({ ...x, id:sids.get(r.id), tpl:{ ...x.tpl, projectId:tagFor(x.tpl?.projectId) } }); });
+    const top = to.tasks.reduce((m, t) => t.rank != null ? Math.max(m, t.rank + 1) : m, 0);
+    const moved = from.tasks.map(x => {
+      const { id, mt, ex, rank, ...rest } = copy(x), y = { ...rest, id:uid(), projectId:tagFor(x.projectId) };
+      if (x.seriesId != null) { if (sids.has(x.seriesId)) y.seriesId = sids.get(x.seriesId); else { delete y.seriesId; delete y.occ; } }
+      if (rank != null) y.rank = top + rank;
+      return y;
+    });
+    to.tasks.push(...moved);
+    const out = { tasks:moved.length, series:from.series.length, tags:to.projects.filter(p => !had.has(p.id)).length, joined:new Set(mapped.filter(id => had.has(id))).size };
+    from.tasks = []; from.series = []; from.projects = [];
+    return out;
+  }
+
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState,
@@ -1849,7 +1880,7 @@ const AncrageCore = (() => {
     HUES, HUE_NEAR, hueGap, pickHue,
     DATA_VERSION, safeId, migrate, MAIN, DEMO, blank, isData, initial,
     snapshot, stamp, merge, digest, dropOthers,
-    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask };
+    snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask, mergeSpace };
 })();
 </script>
 
@@ -4256,6 +4287,17 @@ const AncrageCore = (() => {
     save(); render();
   }
 
+  /* s merged into `to` (mergeSpace): everything in it goes there, then it is deleted. Its unplanned tasks keep their panel:
+     "Non planifiées" turns on in `to` if needed. The space shown, if it was s, becomes `to` */
+  function mergeSpaces(s, to) {
+    const from = dataOf(s.id), into = dataOf(to.id);
+    if (from.tasks.some(t => t.unplanned)) to.np = true;
+    if (s.id === cur) openSpace(to.id);
+    else if (to.id === cur) npOn = !!to.np;
+    C.mergeSpace(from, into, uid);
+    deleteSpace(s); // saves and draws again
+  }
+
   // the list of spaces (W): open tasks of each, the one shown checked; 1…9 open the first nine directly
   function openWsMenu() {
     wsMenu.innerHTML = spaceList().map((s, i) => `<button type="button" role="menuitemradio" aria-checked="${s.id === cur}" class="hue" style="--h:${s.hue};--cm:1" data-id="${s.id}"${i < 9 ? ` title="Ouvrir (${i + 1})"` : ''}><span class="sw"></span><span class="ws-mn">${esc(s.name)}</span><span class="n" title="Tâches à venir">${openCount(s.id)}</span></button>`).join('')
@@ -4292,8 +4334,8 @@ const AncrageCore = (() => {
 
   /* Paramètres → a space (any of them): its name, colour and weekend, its tags (above), its deletion (confirmed inside the page);
      Paramètres → Nouvel espace: creates one and opens it */
-  let wmColor = false, wmPending = false; // the space's palette open · its deletion awaiting confirmation
-  const resetWsMgr = () => { wmColor = wmPending = false; wmHint.hidden = true; wnSay(''); };
+  let wmColor = false, wmPending = false, wmMerge = null; // the space's palette open · its deletion awaiting confirmation · the space it would merge into
+  const resetWsMgr = () => { wmColor = wmPending = false; wmMerge = null; wmHint.hidden = true; wnSay(''); };
   function wmSay(msg) { wmHint.textContent = msg; wmHint.hidden = !msg; }
   function wnSay(msg) { $('#wn-hint').textContent = msg; $('#wn-hint').hidden = !msg; }
   function renderWsPage(focusSel) {
@@ -4317,6 +4359,17 @@ const AncrageCore = (() => {
       ${pal}
       <label class="sp-we"><svg class="sp-we-ic" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="8.6" y="8.6" width="3.2" height="3.2" rx=".8" fill="currentColor"/></svg><span class="sp-we-txt"><b>Afficher le week-end</b><small>${WE_NOTE(s.we)}</small></span><input type="checkbox" role="switch" class="sw-toggle" data-act="we"${s.we ? ' checked' : ''}></label>
       <label class="sp-we"><svg class="sp-we-ic" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="sp-we-txt"><b>Tâches non planifiées</b><small>${NP_NOTE(s)}</small></span><input type="checkbox" role="switch" class="sw-toggle" data-act="np"${s.np ? ' checked' : ''}></label>`;
+    // into another space (from 2 on): the choice in a list, then confirmed in place, like a tag
+    const mg = $('#sp-merge'), others = list.filter(q => q !== s); mg.hidden = !others.length;
+    if (!others.some(q => q.id === wmMerge)) wmMerge = null; // that one deleted meanwhile
+    if (others.length) {
+      const to = others.find(q => q.id === wmMerge), tn = esc(to?.name || ''), np = d.tasks.filter(t => t.unplanned).length;
+      const what = n > 1 ? `Ses ${n} tâches, ses tags et ses répétitions passeront` : n ? 'Sa tâche, ses tags et ses répétitions passeront' : d.projects.length ? 'Ses tags passeront' : '';
+      mg.innerHTML = `<h3>Fusionner</h3>
+        <div class="sg-row"><p class="sg-note">Ses tâches, tags et répétitions passent dans l’espace choisi, puis « ${nm} » disparaît. Les tags du même nom sont réunis.</p>
+          <select class="tm-merge sp-merge-sel" aria-label="Fusionner « ${nm} » dans un autre espace"><option value="">Fusionner dans…</option>${others.map(q => `<option value="${q.id}"${q.id === wmMerge ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>`
+        + (to ? `<div class="tm-confirm"><span>Fusionner « ${nm} » dans « ${tn} » ? ${what ? `${what} dans « ${tn} », ` : ''}« ${nm} » disparaîtra.${np && !to.np ? ` « ${tn} » affichera les tâches non planifiées.` : ''}</span><button type="button" class="ghost" data-act="merge-cancel">Annuler</button><button type="button" class="primary tm-ok" data-act="merge">Fusionner</button></div>` : '');
+    }
     // never the last space: no deletion for it
     const del = $('#sp-del'); del.hidden = list.length < 2;
     if (list.length > 1) {
@@ -4328,7 +4381,7 @@ const AncrageCore = (() => {
   }
   // the space's colour or deletion changed: the grid, the list of sections and the page drawn again
   function wsChanged(focusSel) { save(); render(); renderSgNav(); renderWsPage(focusSel); }
-  ['#sp-head', '#sp-set', '#sp-del'].forEach(sel => $(sel).addEventListener('click', e => {
+  ['#sp-head', '#sp-set', '#sp-merge', '#sp-del'].forEach(sel => $(sel).addEventListener('click', e => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const s = sgSpace(); if (!s) return;
     const act = b.dataset.act;
@@ -4336,7 +4389,14 @@ const AncrageCore = (() => {
     if (act === 'open') { openSpace(s.id); $('#sp-name').focus(); }
     else if (act === 'color') { wmColor = !wmColor; wmPending = false; renderWsPage('#sp-set .tm-sw'); }
     else if (act === 'hue') { s.hue = Number(b.dataset.hue); wsChanged(`#sp-set .tm-hue[data-hue="${s.hue}"]`); }
-    else if (act === 'del') { wmPending = true; wmColor = false; renderWsPage('#sp-del .tm-ok'); }
+    else if (act === 'del') { wmPending = true; wmColor = false; wmMerge = null; renderWsPage('#sp-del .tm-ok'); }
+    else if (act === 'merge-cancel') { wmMerge = null; renderWsPage('#sp-merge select'); }
+    else if (act === 'merge') {
+      const to = spaceList().find(q => q.id === wmMerge && q !== s); if (!to) return;
+      mergeSpaces(s, to);
+      showSection('ws:' + to.id); wmSay(`« ${s.name} » a été fusionné dans « ${to.name} ».`); // the page of the space that took everything
+      sgNav.querySelector(`[data-sec="ws:${to.id}"]`)?.focus();
+    }
     else if (act === 'cancel') { wmPending = false; renderWsPage('#sp-del [data-act="del"]'); }
     else if (act === 'confirm') {
       deleteSpace(s);
@@ -4344,6 +4404,11 @@ const AncrageCore = (() => {
       sgNav.querySelector('[aria-selected="true"]')?.focus();
     }
   }));
+  $('#sp-merge').addEventListener('change', e => {
+    if (!e.target.matches('select')) return;
+    wmSay(''); wmMerge = e.target.value || null; wmPending = false; wmColor = false;
+    renderWsPage(wmMerge ? '#sp-merge .tm-ok' : '#sp-merge select');
+  });
   const WE_NOTE = on => on ? 'Samedi et dimanche dans les deux vues, comme les autres jours.' : 'Masqué : les tâches du samedi et du dimanche s’affichent le lundi.';
   // "Tâches non planifiées" (off by default); turned off, the space's unplanned tasks go back to the days (their former day, today at the earliest)
   const NP_NOTE = s => s.np ? 'Un volet pour les tâches sans jour.' : 'Chaque tâche a un jour.';

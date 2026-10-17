@@ -741,3 +741,45 @@ test('déplacer : sur un autre appareil, la tâche quitte aussi l’espace d’o
   assert.deepEqual(copy(main(m).tasks.map(t => t.title)), ['B', 'C', 'D']);
   assert.deepEqual(copy(m.data.perso.tasks.map(t => t.title)), ['A']);
 });
+
+/* ---------- fusionner un espace dans un autre ---------- */
+test('fusionner des espaces : tâches, tags et répétitions passent dans l’autre, l’espace fusionné est vidé', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso, c = hidden(TUE);
+  from.projects.push({ id:'w', name:'Travail', hue:28 }, { id:'g', name:'Gardé', hue:75, saved:true }, { id:'u', name:'Inutilisé', hue:200 });
+  from.tasks[2].projectId = 'w';
+  C.setRepeat(from, from.tasks[1], 'w1', c, () => 'rule');
+  to.projects.push({ id:'m', name:'perso', hue:155 });                // même nom, à la casse près : réuni
+  to.tasks.push({ id:'x', title:'X', projectId:'m', state:'todo', date:TUE });
+  const out = C.mergeSpace(from, to, newId);
+  assert.deepEqual(copy(out), { tasks:4, series:1, tags:2, joined:1 }); // Travail et Gardé créés, Perso réuni, Inutilisé laissé
+  assert.deepEqual([from.tasks.length, from.series.length, from.projects.length], [0, 0, 0]);
+  assert.deepEqual(copy(to.tasks.map(t => t.title)), ['X', 'A', 'B', 'C', 'D']);
+  assert.ok(to.tasks.slice(1).every(t => !['tA', 'tB', 'tC', 'tD'].includes(t.id))); // nouveaux identifiants
+  assert.deepEqual(copy(to.projects.map(p => [p.name, !!p.saved])), [['perso', false], ['Travail', false], ['Gardé', true]]);
+  const tag = name => to.projects.find(p => p.name === name).id;
+  assert.deepEqual(copy(to.tasks.map(t => t.projectId)), ['m', 'm', 'm', tag('Travail'), 'm']);
+  const [s] = to.series, b = to.tasks[2];
+  assert.notEqual(s.id, 'rule');
+  assert.deepEqual([b.seriesId, s.tpl.projectId], [s.id, 'm']);
+  assert.equal(C.syncSeries(to, c, newId), false);                    // l'occurrence ouverte est reconnue
+});
+
+test('fusionner des espaces : l’ordre manuel est gardé, après celui de l’autre espace', () => {
+  const r = twoSpaces(), from = main(r), to = r.data.perso;
+  from.tasks.forEach((t, i) => { t.rank = 3 - i; });                   // D, C, B, A
+  delete from.tasks[0].rank;                                          // A jamais classée
+  to.tasks.push({ id:'x', title:'X', state:'todo', date:TUE, rank:0 }, { id:'y', title:'Y', state:'todo', date:TUE, rank:1 });
+  C.mergeSpace(from, to, newId);
+  const rk = title => to.tasks.find(t => t.title === title).rank;
+  assert.deepEqual(['X', 'Y', 'D', 'C', 'B'].map(rk), [0, 1, 2, 3, 4]);
+  assert.equal(rk('A'), undefined);
+});
+
+test('fusionner des espaces : sur un autre appareil, l’espace fusionné disparaît et les tâches sont dans l’autre', () => {
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  C.mergeSpace(main(a.d), a.d.data.perso, newId);
+  a.d.spaces.shift(); delete a.d.data[C.MAIN]; saveAll(a, T0 + H);
+  const m = C.mergeAll(b.d, a.d, T0 + 2 * H);
+  assert.equal(names(m), 'Perso');
+  assert.deepEqual(copy(m.data.perso.tasks.map(t => t.title)), ['A', 'B', 'C', 'D']);
+});
