@@ -254,6 +254,17 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .bl-toggle{margin:-4px -6px;padding:4px 6px;gap:8px;color:var(--ink-2);border-radius:8px}
 .bl-toggle svg:first-child{color:var(--muted)}
 .grid.backlog .bl-folded .np-head{padding-bottom:8px}
+/* "Non planifiées" by tag: a bar in the tags' colours, then its legend (each segment and name filters on its tag) */
+.np-mix{margin:4px 16px 8px}
+.mix-bar{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden}
+.mix-seg{min-width:6px;padding:0;border:0;background:var(--tag);cursor:pointer;transition:opacity .12s}
+.mix-legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px}
+.mix-key{display:inline-flex;align-items:center;gap:5px;margin:0 -4px;padding:2px 4px;border:0;border-radius:5px;background:none;font-size:12px;color:var(--ink-2);cursor:pointer;transition:opacity .12s}
+.mix-key:hover{background:var(--surface-2);color:var(--ink)}
+.mix-key .sw{width:8px;height:8px;border-radius:50%;background:var(--tag)}
+.mix-key .n{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.mix-key[aria-pressed="true"]{color:var(--ink);font-weight:600}
+.mix-seg.dim,.mix-key.dim{opacity:.3}
 .bl-block,.grid.backlog .np{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding-bottom:8px}
 .grid.backlog .np{position:static;z-index:auto;width:auto;max-height:none;box-shadow:none;animation:none;transition:none}
 .grid.backlog .np .list{overflow:visible;padding:0 8px}
@@ -2228,7 +2239,7 @@ const AncrageCore = (() => {
     document.querySelectorAll('.app-menu .mi-view[data-view]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === ui.view)));
     ['#prev', '#next', '#today'].forEach(id => { $(id).hidden = bl; }); // no days to move through: the whole list is there
     $('#wk-num').hidden = bl;
-    if (bl) { $('#wk-range').textContent = 'Backlog'; return; }
+    if (bl) { $('#wk-range').textContent = ''; return; } // the view's button says it already
     const dates = weekDates(), start = parse(dates[0]), end = parse(dates[dates.length - 1]);
     const sameMonth = end.getMonth() === start.getMonth();
     $('#wk-range').textContent = `${sameMonth ? start.getDate() : fmtShort.format(start)} – ${fmtShort.format(end)} ${end.getFullYear()}`;
@@ -2430,12 +2441,27 @@ const AncrageCore = (() => {
     ts.forEach(t => C.unplan(t));
     [...npTasks().filter(x => !ts.includes(x)), ...ts].forEach((x, i) => { x.rank = i; });
   }
+  // "Backlog": the unplanned tasks by tag (filter or not), above them: a bar in the tags' colours, each as long as its count, and its
+  // legend, busiest first ("Sans tag" last). A segment or a name filters on that tag, again: the filter lifted (as the tags' row)
+  function npMix(all) {
+    if (!all.length) return '';
+    const by = new Map(); all.forEach(t => by.set(fkey(t), (by.get(fkey(t)) || 0) + 1));
+    const items = [...by].map(([key, n]) => ({ key, n, p:key === 'none' ? null : proj(key) }))
+      .map(it => ({ ...it, name:it.p ? it.p.name : 'Sans tag' }))
+      .sort((a, b) => (a.key === 'none') - (b.key === 'none') || b.n - a.n || a.name.localeCompare(b.name, 'fr'));
+    const on = it => ui.filter.has(it.key), dim = it => ui.filter.size && !on(it) ? ' dim' : '';
+    const attrs = (it, cls, css = '') => `class="${cls} hue${dim(it)}" style="${hueStyle(it.p)}${css}" data-act="mix" data-key="${it.key}" aria-pressed="${on(it)}" title="${on(it) ? 'Retirer le filtre' : `Filtrer : ${esc(it.name)}`}"`;
+    return `<div class="np-mix">
+        <div class="mix-bar" aria-hidden="true">${items.map(it => `<button type="button" tabindex="-1" ${attrs(it, 'mix-seg', `;flex:${it.n}`)}></button>`).join('')}</div>
+        <div class="mix-legend" role="group" aria-label="Répartition par tag">${items.map(it => `<button type="button" ${attrs(it, 'mix-key')}><span class="sw"></span>${esc(it.name)} <span class="n">${it.n}</span></button>`).join('')}</div>
+      </div>`;
+  }
   // inList: the "Backlog" block, laid in the page (never closed nor folded: the view is about these tasks)
   function npHtml(all = npTasks(), inList = false) {
     const shown = all.filter(passes), hid = all.length - shown.length;
     const opening = !inList && ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
     const head = `<header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
-          ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>`;
+          ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>${inList ? npMix(all) : ''}`;
     return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         ${head}
         ${all.length ? `<p class="np-hint">${inList ? 'Glissez une tâche vers un jour ci-dessus, ou planifiez-la par l’icône calendrier.' : 'Glissez une tâche vers un jour pour la planifier.'}</p>` : ''}
@@ -2794,6 +2820,10 @@ const AncrageCore = (() => {
     if (btn.dataset.act === 'fold') {
       const g = btn.dataset.grp; ui.folded[g] = !ui.folded[g]; saveUi(); render();
       grid.querySelector(`.grp-toggle[data-grp="${g}"]`)?.focus({ preventScroll:true }); return;
+    }
+    if (btn.dataset.act === 'mix') { // "Backlog": a tag of the unplanned tasks' bar, filtered on (or the filter lifted)
+      const k = btn.dataset.key, was = ui.filter.has(k); ui.filter.clear(); if (!was) ui.filter.add(k);
+      saveUi(); render(); grid.querySelector(`.mix-key[data-key="${k}"]`)?.focus({ preventScroll:true }); return;
     }
     if (btn.dataset.act === 'np-close') { setNp(false); $('#np-btn').focus(); return; }
     if (btn.dataset.act === 'ia') { ui.inlineDate = btn.closest('.np') ? NP : btn.closest('.day').dataset.date; ui.inlineDraft = ''; inlineTag = defaultTag(); ui.inlineFocus = true; render(); return; }
