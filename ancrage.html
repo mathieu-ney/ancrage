@@ -248,7 +248,7 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
   body:has(.np:not(.in-list)) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
 }
 @keyframes np-up{from{transform:translateY(100%)}}
-/* "Backlog": one column, two blocks one above the other, each folded by its header: the planned tasks by day (each day a .day without
+/* "Backlog": one column, two blocks one above the other: the planned tasks by day, folded by its header (each day a .day without
    its frame), then the "Non planifiées" panel laid in the page. Cards as in the days' columns, at the size of the roomy ones */
 .grid.backlog{display:flex;flex-direction:column;gap:14px;max-width:760px;margin-inline:auto}
 .bl-toggle{margin:-4px -6px;padding:4px 6px;gap:8px;color:var(--ink-2);border-radius:8px}
@@ -2090,7 +2090,7 @@ const AncrageCore = (() => {
   function loadUi() {
     const u = cur && readUi()[cur];
     ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
-    ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done, planned:u?.folded?.planned ?? true, unplanned:!!u?.folded?.unplanned }; // "Backlog": planned folded at first
+    ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done, planned:u?.folded?.planned ?? true }; // "Backlog": planned folded at first
     ui.view = ['week', 'backlog'].includes(u?.view) ? u.view : 'rolling'; // "Backlog" only while the space has "Non planifiées" on (render)
     ui.np = false; // the "Non planifiées" drawer: closed on arrival, not remembered
   }
@@ -2135,7 +2135,7 @@ const AncrageCore = (() => {
   let lastSpace = null; try { lastSpace = localStorage.getItem(KEY + '.ws'); } catch {}
   pick(lastSpace);
   let base = frozen ? null : C.snapshotAll(root); // the data as last saved or taken in: save() dates what differs from it
-  const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false, planned:true, unplanned:false } }; // view, filter and folded groups: the space's own (loadUi), "Adaptatif" and unfolded until picked ("Backlog": its planned block folded)
+  const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false, planned:true } }; // view, filter and folded groups: the space's own (loadUi), "Adaptatif" and unfolded until picked ("Backlog": its planned block folded)
   loadUi();
   const sel = new Set(); // ids of the tasks picked with the lasso (or Ctrl / ⌘ + click), desktop only: dragged together
 
@@ -2381,10 +2381,10 @@ const AncrageCore = (() => {
     ui.flash = null;
   }
 
-  /* ---------- "Backlog": two blocks one above the other, each folded by its header (planned folded at first), the planned tasks by day (days with none left out, a line between weeks),
+  /* ---------- "Backlog": two blocks one above the other ("Planifiées" folded by its header, at first), the planned tasks by day (days with none left out, a line between weeks),
      then the "Non planifiées" panel laid in the page. The days are .day sections and the panel the .np one, as in the other views:
      dragging, picking, the menu and the keyboard work the same ---------- */
-  // a "Backlog" block's header: folds or unfolds it (remembered like the groups of the days)
+  // the "Planifiées" block's header: folds or unfolds it (remembered like the groups of the days)
   const blHead = (grp, icon, title, n) => {
     const exp = !ui.folded[grp];
     return `<header class="np-head"><button type="button" class="grp-toggle bl-toggle" data-act="fold" data-grp="${grp}" aria-expanded="${exp}" title="${exp ? 'Replier' : 'Déplier'}">${CHEV}${icon}<span class="np-title">${title}</span><span class="np-n">${n}</span></button></header>`;
@@ -2430,14 +2430,12 @@ const AncrageCore = (() => {
     ts.forEach(t => C.unplan(t));
     [...npTasks().filter(x => !ts.includes(x)), ...ts].forEach((x, i) => { x.rank = i; });
   }
-  // inList: the "Backlog" block, laid in the page (never closed; folded by its header, then still a place to drop on)
+  // inList: the "Backlog" block, laid in the page (never closed nor folded: the view is about these tasks)
   function npHtml(all = npTasks(), inList = false) {
     const shown = all.filter(passes), hid = all.length - shown.length;
     const opening = !inList && ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
-    const head = inList ? blHead('unplanned', TRAY, 'Non planifiées', all.length)
-      : `<header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
-          <button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button></header>`;
-    if (inList && ui.folded.unplanned) return `<section class="np in-list bl-folded" aria-label="Tâches non planifiées">${head}</section>`;
+    const head = `<header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
+          ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>`;
     return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         ${head}
         ${all.length ? `<p class="np-hint">${inList ? 'Glissez une tâche vers un jour ci-dessus, ou planifiez-la par l’icône calendrier.' : 'Glissez une tâche vers un jour pour la planifier.'}</p>` : ''}
@@ -2446,7 +2444,7 @@ const AncrageCore = (() => {
       </section>`;
   }
   const npOpen = () => npOn && !!ui.np && ui.view !== 'backlog'; // ui.np: the drawer open or closed, for the space shown
-  const npShown = () => npOpen() || npOn && ui.view === 'backlog' && !ui.folded.unplanned; // the unplanned tasks on screen: the drawer, or the "Backlog" block unfolded
+  const npShown = () => npOpen() || npOn && ui.view === 'backlog'; // the unplanned tasks on screen: the drawer, or the "Backlog" block
   function renderNpBtn() {
     const n = db.tasks.filter(isUnplanned).length, b = $('#np-btn');
     b.hidden = !npOn || ui.view === 'backlog'; // "Backlog" shows them already
@@ -2456,7 +2454,7 @@ const AncrageCore = (() => {
     b.setAttribute('aria-label', `Tâches non planifiées : ${n}`);
   }
   function setNp(on) {
-    if (on && ui.view === 'backlog') { if (ui.folded.unplanned) { ui.folded.unplanned = false; saveUi(); render(); } return; } // "Backlog": its block unfolded
+    if (on && ui.view === 'backlog') return; // "Backlog": its block is always there
     if (!npOn || !!ui.np === on) return;
     ui.np = ui.npOpening = on; render();
   }
@@ -4311,8 +4309,7 @@ const AncrageCore = (() => {
     reveal(t);
     const grp = t.state === 'waiting' ? 'waiting' : t.state === 'done' && d === anchorDay() ? 'done' : null;
     if (grp && ui.folded[grp]) { ui.folded[grp] = false; saveUi(); }
-    const blk = ui.view === 'backlog' && (d === null ? 'unplanned' : 'planned'); // "Backlog": its block unfolded
-    if (blk && ui.folded[blk]) { ui.folded[blk] = false; saveUi(); }
+    if (ui.view === 'backlog' && d !== null && ui.folded.planned) { ui.folded.planned = false; saveUi(); } // "Backlog": "Planifiées" unfolded
     if (ui.focus && d !== anchorDay()) ui.focus = false;
     if (d === null) { if (!npShown() && ui.view !== 'backlog') ui.np = ui.npOpening = true; }
     else if (!weekDates().includes(d)) { ui.view = 'week'; ui.week = monday(parse(d)); addDate = null; }
@@ -4674,7 +4671,6 @@ const AncrageCore = (() => {
   }
   // U in "Backlog": to the first unplanned task (or the block's quick add)
   function focusNpBlock() {
-    if (ui.folded.unplanned) { ui.folded.unplanned = false; saveUi(); render(); } // folded: unfolded first
     const el = grid.querySelector('.np .task .check, .np .ia-open'); if (!el) return;
     el.focus({ preventScroll:true }); el.closest('li').scrollIntoView({ block:'nearest' });
   }
