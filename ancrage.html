@@ -279,12 +279,21 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .grid.backlog .day .list,.grid.backlog .day:not(.is-today) .list{padding:0 4px 6px;gap:5px}
 .grid.backlog .day:not(.is-today) .body{--py:6px;--pr:8px;--pl:6px;--gap:7px}
 .grid.backlog .day:not(.is-today) .t{font-size:13.5px}
-/* its cards: neutral, the tag as a stripe of its colour on the left and its name on the right (in progress keeps its solid fill) */
+/* its cards: neutral, the tag as a stripe of its colour on the left and its name on the right. In progress: as tall as the others,
+   tinted in the tag's colour, its title bold and "En cours · depuis N j" in a solid pill at the end of the line */
 .grid.backlog .task{--tint:var(--surface);--edge:var(--line);box-shadow:inset 3px 0 0 var(--tag)}
-.grid.backlog .task[data-state="doing"]{box-shadow:none}
+.grid.backlog .task[data-state="doing"]{--tint:oklch(var(--tint-l) calc(var(--tint-c) * var(--cm)) var(--h));--edge:oklch(var(--edge-l) calc(var(--edge-c) * var(--cm)) var(--h));
+  background:var(--tint);border-color:var(--edge);color:var(--ink)}
+.grid.backlog .task[data-state="doing"] + .task:not([data-state="doing"]){margin-top:0}
+.grid.backlog .day .task[data-state="doing"] .body{--py:6px;--pr:8px;--pl:6px;--gap:7px}
+.grid.backlog .task[data-state="doing"] .st{color:var(--tag);transform:none;margin-top:0}
+.grid.backlog .task[data-state="doing"] .qa{--qa-bg:var(--tint)}
+.grid.backlog .task[data-state="doing"] .quick{color:var(--tag)}
+.grid.backlog .task[data-state="doing"] .txt{flex-direction:row;align-items:center;gap:8px}
+.grid.backlog .day .task[data-state="doing"] .t{font-size:13.5px;font-weight:650;line-height:1.3;letter-spacing:0}
+.grid.backlog .task[data-state="doing"] .p{flex:none;margin:0 0 0 auto;padding:1px 7px;border-radius:999px;background:var(--solid);color:var(--solid-ink);opacity:1;font-size:10px;letter-spacing:.06em;line-height:1.5;white-space:nowrap}
 .tg{flex:none;align-self:flex-start;max-width:40%;margin:1px 0 0 8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.45;
   color:var(--tag);background:var(--hatch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.task[data-state="doing"] .tg{color:var(--solid-ink);background:rgb(255 255 255 / .18)}
 .task[data-state="waiting"] .tg,.task[data-state="done"] .tg{align-self:center;margin-top:0}
 /* its button, on the tags' row before "Ajouter": the count of unplanned tasks; pressed while the panel is open */
 .bar .np-btn{flex:none;margin:4px 0 0 auto}
@@ -347,6 +356,7 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .task[data-state="doing"] .quick{color:var(--solid-ink)}
 .quick:hover{background:color-mix(in oklab,currentColor 16%,transparent)}
 .quick:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.quick.del:hover{color:oklch(.55 .19 25)} /* deleting: red under the pointer only */
 .task[data-state="done"] .qa{--qa-bg:var(--surface)}
 /* touch: the action buttons are always shown, so a card that has some keeps room for them (two at most; selectors outrank the
    per-state and compact-column paddings) */
@@ -2305,10 +2315,11 @@ const AncrageCore = (() => {
     const checkTip = t.state === 'done' ? 'Décocher la tâche' : 'Terminer la tâche';
     // Hover actions: ▶ start (to-do / waiting) and ⏸ put on hold (to-do / in progress), in today's column only
     // (waiting tasks offer ↩ back to to-do and "+ relance" on hover; their other states are in the menu and the detail).
-    // In the "Non planifiées" panel: plan for today. Deleting: the menu (right click) and the detail
+    // Unplanned (drawer and "Backlog"): plan for today, and delete (undone from the toast). Elsewhere deleting is in the menu (right click) and the detail
     const np = isUnplanned(t), onDay = np ? relDay(anchorDay()).toLowerCase() : '';
     const plan = np
-      ? `<button class="quick" type="button" data-act="plan" title="Planifier ${onDay}" aria-label="Planifier « ${esc(t.title)} » ${onDay}">${PLAN_IC}</button>` : '';
+      ? `<button class="quick" type="button" data-act="plan" title="Planifier ${onDay}" aria-label="Planifier « ${esc(t.title)} » ${onDay}">${PLAN_IC}</button>`
+        + `<button class="quick del" type="button" data-act="delete" title="Supprimer" aria-label="Supprimer « ${esc(t.title)} »">${DEL_IC}</button>` : '';
     const follow = t.state === 'waiting'
       ? `<button class="quick" type="button" data-act="follow" title="Créer une relance" aria-label="Créer une relance pour « ${esc(t.title)} »">${PLUS}</button>` : '';
     const start = isToday && !np && t.state === 'todo'
@@ -2836,6 +2847,7 @@ const AncrageCore = (() => {
     if (btn.dataset.act === 'wait') { setState(t, 'waiting'); return; }
     if (btn.dataset.act === 'back') { setState(t, 'todo'); return; }
     if (btn.dataset.act === 'follow') { openFollowUp(t); return; }
+    if (btn.dataset.act === 'delete') { deleteTask(t); return; }
     // Desktop, today's column and the whole "Backlog" view only: a click right on the words of the title (not the icons, the due date or the blank beside a short line) edits it in place (not for finished tasks).
     // Other days, the "Non planifiées" drawer, phone layout or a tap with the finger: always the detail
     const canInline = finePointer.matches && !mqPhone.matches && e.pointerType !== 'touch' && (ui.view === 'backlog' || btn.closest('.day.is-today'));
