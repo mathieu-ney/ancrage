@@ -2441,7 +2441,7 @@ const AncrageCore = (() => {
     ts.forEach(t => C.unplan(t));
     [...npTasks().filter(x => !ts.includes(x)), ...ts].forEach((x, i) => { x.rank = i; });
   }
-  // "Backlog": the unplanned tasks by tag (filter or not), above them: a bar in the tags' colours, each as long as its count, and its
+  // the unplanned tasks by tag (filter or not), above them (drawer and "Backlog"): a bar in the tags' colours, each as long as its count, and its
   // legend, busiest first ("Sans tag" last). A segment or a name filters on that tag, again: the filter lifted (as the tags' row)
   function npMix(all) {
     if (!all.length) return '';
@@ -2461,7 +2461,7 @@ const AncrageCore = (() => {
     const shown = all.filter(passes), hid = all.length - shown.length;
     const opening = !inList && ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
     const head = `<header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
-          ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>${inList ? npMix(all) : ''}`;
+          ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>${npMix(all)}`;
     return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         ${head}
         ${all.length && !inList ? '<p class="np-hint">Glissez une tâche vers un jour pour la planifier.</p>' : ''}
@@ -2821,7 +2821,7 @@ const AncrageCore = (() => {
       const g = btn.dataset.grp; ui.folded[g] = !ui.folded[g]; saveUi(); render();
       grid.querySelector(`.grp-toggle[data-grp="${g}"]`)?.focus({ preventScroll:true }); return;
     }
-    if (btn.dataset.act === 'mix') { // "Backlog": a tag of the unplanned tasks' bar, filtered on (or the filter lifted)
+    if (btn.dataset.act === 'mix') { // a tag of the unplanned tasks' bar (drawer or "Backlog"), filtered on (or the filter lifted)
       const k = btn.dataset.key, was = ui.filter.has(k); ui.filter.clear(); if (!was) ui.filter.add(k);
       saveUi(); render(); grid.querySelector(`.mix-key[data-key="${k}"]`)?.focus({ preventScroll:true }); return;
     }
