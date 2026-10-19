@@ -248,9 +248,11 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
   body:has(.np:not(.in-list)) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
 }
 @keyframes np-up{from{transform:translateY(100%)}}
-/* "Backlog": one column, two blocks one above the other: the planned tasks by day (each day a .day without its frame), then the
-   "Non planifiées" panel laid in the page. Cards as in the days' columns, at the size of the roomy ones */
-.grid.backlog{display:flex;flex-direction:column;gap:14px;max-width:760px;margin-inline:auto}
+/* "Backlog": two blocks side by side, the planned tasks by day (each day a .day without its frame) on the left, the "Non planifiées"
+   panel laid in the page on the right (kept in sight while the list scrolls, its own list scrolling); one above the other below 900 px.
+   Cards as in the days' columns, at the size of the roomy ones */
+.grid.backlog{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px;max-width:1240px;margin-inline:auto}
+@media (max-width:899.98px){ .grid.backlog{grid-template-columns:minmax(0,1fr);max-width:760px} }
 .bl-block,.grid.backlog .np{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding-bottom:8px}
 .grid.backlog .np{position:static;z-index:auto;width:auto;max-height:none;box-shadow:none;animation:none;transition:none}
 .grid.backlog .np .list{overflow:visible;padding:0 8px}
@@ -267,6 +269,11 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .grid.backlog .day .list,.grid.backlog .day:not(.is-today) .list{padding:0 4px 6px;gap:5px}
 .grid.backlog .day:not(.is-today) .body{--py:6px;--pr:8px;--pl:6px;--gap:7px}
 .grid.backlog .day:not(.is-today) .t{font-size:13.5px}
+@media (min-width:900px){ /* side by side: the unplanned block stays in sight, its list scrolling, "Ajouter une tâche" at its bottom */
+  .grid.backlog .np{position:sticky;top:12px;max-height:calc(100dvh - 24px)}
+  .grid.backlog .np .list{overflow-y:auto}
+  .grid.backlog .np .inline-add{position:sticky;bottom:0}
+}
 /* its button, on the tags' row before "Ajouter": the count of unplanned tasks; pressed while the panel is open */
 .bar .np-btn{flex:none;margin:4px 0 0 auto}
 .bar .np-btn + #add-open{margin-left:0}
@@ -935,7 +942,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     <div class="views" role="group" aria-label="Vue">
       <button type="button" data-view="rolling" aria-pressed="true" title="Autour d’aujourd’hui, selon la taille de l’écran">Adaptatif</button>
       <button type="button" data-view="week" aria-pressed="false" title="Du lundi au vendredi, semaine par semaine">Semaine</button>
-      <button type="button" data-view="backlog" aria-pressed="false" title="Tout ce qui reste à faire, en liste : planifiées puis non planifiées (B)" hidden>Backlog</button>
+      <button type="button" data-view="backlog" aria-pressed="false" title="Tout ce qui reste à faire : planifiées à gauche, non planifiées à droite (B)" hidden>Backlog</button>
     </div>
     <button class="icon-btn help-btn" id="help-btn" type="button" aria-label="Aide" title="Aide">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>
@@ -1475,16 +1482,17 @@ const AncrageCore = (() => {
     return true;
   }
   // The "Backlog" view: what is left to do. Open tasks (to do, in progress, waiting) by the day they show on (today at the earliest),
-  // days with none left out; then the unplanned ones (np on). Within a day as in its column: in progress, to do, waiting, each in its
+  // days with none left out, except today and the BACKLOG_AHEAD days on screen after it (always there, "fixed"); then the unplanned ones (np on). Within a day as in its column: in progress, to do, waiting, each in its
   // own order (rank, then creation); the unplanned in theirs
-  const OPEN_ORDER = { doing:0, todo:1, waiting:2 };
+  const OPEN_ORDER = { doing:0, todo:1, waiting:2 }, BACKLOG_AHEAD = 3;
   function backlog(tasks, c) {
     const byRank = (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || (a.created || 0) - (b.created || 0);
-    const open = tasks.filter(t => t.state in OPEN_ORDER), days = new Map();
+    const open = tasks.filter(t => t.state in OPEN_ORDER), days = new Map(), fixed = new Set();
+    for (let i = 0, d = parse(anchorDay(c.today, c.showWe)); i <= BACKLOG_AHEAD; i++, d = stepDay(d, 1, c.showWe)) { fixed.add(iso(d)); days.set(iso(d), []); }
     open.forEach(t => { const d = shownDate(t, c); if (d !== null) days.set(d, [...(days.get(d) || []), t]); });
     return {
       days:[...days].sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, ts]) => ({ date, tasks:ts.sort((a, b) => OPEN_ORDER[a.state] - OPEN_ORDER[b.state] || byRank(a, b)) })),
+        .map(([date, ts]) => ({ date, fixed:fixed.has(date), tasks:ts.sort((a, b) => OPEN_ORDER[a.state] - OPEN_ORDER[b.state] || byRank(a, b)) })),
       unplanned:c.np ? open.filter(isUnplanned).sort(byRank) : [],
     };
   }
@@ -2369,13 +2377,13 @@ const AncrageCore = (() => {
     ui.flash = null;
   }
 
-  /* ---------- "Backlog": two blocks one above the other, the planned tasks by day (days with none left out, a line between weeks),
+  /* ---------- "Backlog": two blocks side by side (one above the other on a narrow screen), the planned tasks by day (days with none left out, a line between weeks),
      then the "Non planifiées" panel laid in the page. The days are .day sections and the panel the .np one, as in the other views:
      dragging, picking, the menu and the keyboard work the same ---------- */
   function renderBacklog() {
     const today = anchorDay(), { days, unplanned } = backlogData(), wk0 = +monday(parse(today));
     for (const id of sel) if (!db.tasks.some(t => t.id === id)) sel.delete(id); // deleted, or another space opened
-    const shown = days.map(d => ({ ...d, tasks:d.tasks.filter(passes) })).filter(d => d.tasks.length);
+    const shown = days.map(d => ({ ...d, tasks:d.tasks.filter(passes) })).filter(d => d.fixed || d.tasks.length); // today and the 3 days after: always
     const n = days.reduce((k, d) => k + d.tasks.length, 0), hid = n - shown.reduce((k, d) => k + d.tasks.length, 0);
     const weekLabel = date => {
       const w = Math.round((+monday(parse(date)) - wk0) / (7 * 864e5));
@@ -2387,7 +2395,7 @@ const AncrageCore = (() => {
       const dn = date === today ? 'Aujourd’hui' : dayName(date);
       return `${sep}<section class="day${date === today ? ' is-today' : ''}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
         <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span></header>
-        <ul class="list">${listHtml(tasks, false, null, date === today)}</ul>
+        <ul class="list">${tasks.length ? listHtml(tasks, false, null, date === today) : '<li class="empty">Rien de prévu</li>'}</ul>
       </section>`;
     };
     grid.innerHTML = `<div class="bl-block" role="group" aria-label="Tâches planifiées">
@@ -2419,7 +2427,7 @@ const AncrageCore = (() => {
     return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         <header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
           ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>
-        ${all.length ? `<p class="np-hint">${inList ? 'Glissez une tâche vers un jour ci-dessus, ou planifiez-la par l’icône calendrier.' : 'Glissez une tâche vers un jour pour la planifier.'}</p>` : ''}
+        ${all.length ? `<p class="np-hint">${inList ? 'Glissez une tâche vers un jour des planifiées, ou planifiez-la par l’icône calendrier.' : 'Glissez une tâche vers un jour pour la planifier.'}</p>` : ''}
         <ul class="list">${shown.map(t => card(t, false)).join('')}${all.length ? '' : '<li class="empty">Aucune tâche sans jour. Glissez-en une ici pour la retirer du planning.</li>'}${hid ? `<li class="empty">${hid} autre${hid > 1 ? 's' : ''} masquée${hid > 1 ? 's' : ''} par le filtre</li>` : ''}${inlineRow()}</ul>
         <div class="np-strip" aria-hidden="true"><span>Déposer ici pour retirer du planning</span></div>
       </section>`;
