@@ -227,7 +227,6 @@ button,input,select{font:inherit;color:inherit}
 .np-n{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
 .np-close{flex:none;margin-left:auto;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .np-close:hover{background:var(--surface-2);color:var(--ink)}
-.np-hint{margin:0 16px 8px;font-size:12px;color:var(--muted)}
 .np .list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 0} /* room for the line showing where a dragged task lands */
 .np .empty{padding-inline:4px}
 .np .inline-add{flex:none;position:sticky;bottom:0;margin-top:auto;padding:6px 0 12px;background:inherit} /* "Ajouter une tâche" stays in sight, at the bottom */
@@ -244,7 +243,6 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 @media (max-width:599.98px){
   .np{top:auto;left:0;width:auto;max-height:72dvh;border-left:0;border-top:1px solid var(--line-2);border-radius:16px 16px 0 0;box-shadow:var(--shadow);padding-bottom:env(safe-area-inset-bottom,0px)}
   .np.opening{animation-name:np-up}
-  .np-hint{display:none}
   body:has(.np:not(.in-list)) .bar #add-open{display:none} /* the sheet has its own "Ajouter une tâche" */
 }
 @keyframes np-up{from{transform:translateY(100%)}}
@@ -358,7 +356,7 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 }
 .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding-top:1px}
 .t{font-size:13.5px;line-height:1.3;font-weight:500;overflow-wrap:anywhere;align-self:flex-start} /* hugs the text, so "on the text" is precise */
-@media (hover:hover) and (pointer:fine) and (min-width:600px){ .day.is-today .task:not([data-state="done"]) .open .tt{cursor:text} } /* only on the words themselves (.tt is inline); other days, the "Non planifiées" panel and phone layout: the title opens the detail */
+@media (hover:hover) and (pointer:fine) and (min-width:600px){ .day.is-today .task:not([data-state="done"]) .open .tt,.grid.backlog .task:not([data-state="done"]) .open .tt{cursor:text} } /* only on the words themselves (.tt is inline), today and in "Backlog"; other days, the "Non planifiées" drawer and phone layout: the title opens the detail */
 .open.editing{cursor:default}
 .task.is-editing .qa{display:none}
 .t-edit{display:block;width:100%;align-self:stretch;margin:0;padding:0 2px;border:0;border-radius:3px;background:var(--surface);color:var(--ink);font:inherit;font-weight:inherit;resize:none;overflow:hidden;
@@ -2464,7 +2462,6 @@ const AncrageCore = (() => {
           ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>${npMix(all)}`;
     return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         ${head}
-        ${all.length && !inList ? '<p class="np-hint">Glissez une tâche vers un jour pour la planifier.</p>' : ''}
         <ul class="list">${shown.map(t => card(t, false)).join('')}${all.length ? '' : '<li class="empty">Aucune tâche sans jour. Glissez-en une ici pour la retirer du planning.</li>'}${hid ? `<li class="empty">${hid} autre${hid > 1 ? 's' : ''} masquée${hid > 1 ? 's' : ''} par le filtre</li>` : ''}${inlineRow()}</ul>
         <div class="np-strip" aria-hidden="true"><span>Déposer ici pour retirer du planning</span></div>
       </section>`;
@@ -2839,9 +2836,9 @@ const AncrageCore = (() => {
     if (btn.dataset.act === 'wait') { setState(t, 'waiting'); return; }
     if (btn.dataset.act === 'back') { setState(t, 'todo'); return; }
     if (btn.dataset.act === 'follow') { openFollowUp(t); return; }
-    // Desktop, today's column only: a click right on the words of the title (not the icons, the due date or the blank beside a short line) edits it in place (not for finished tasks).
-    // Other days, the "Non planifiées" panel, phone layout or a tap with the finger: always the detail
-    const canInline = finePointer.matches && !mqPhone.matches && e.pointerType !== 'touch' && btn.closest('.day.is-today');
+    // Desktop, today's column and the whole "Backlog" view only: a click right on the words of the title (not the icons, the due date or the blank beside a short line) edits it in place (not for finished tasks).
+    // Other days, the "Non planifiées" drawer, phone layout or a tap with the finger: always the detail
+    const canInline = finePointer.matches && !mqPhone.matches && e.pointerType !== 'touch' && (ui.view === 'backlog' || btn.closest('.day.is-today'));
     if (btn.dataset.act === 'detail' && e.target.closest('.tt') && t.state !== 'done' && canInline) {
       inlineEdit(btn.closest('.task'), t, e.clientX, e.clientY); return;
     }
