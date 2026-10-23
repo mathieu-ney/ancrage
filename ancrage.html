@@ -227,6 +227,11 @@ button,input,select{font:inherit;color:inherit}
 .np-n{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
 .np-close{flex:none;margin-left:auto;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
 .np-close:hover{background:var(--surface-2);color:var(--ink)}
+/* "Trier par tag": a quiet button, in today's header and the "Non planifiées" one (before ✕) */
+.tag-sort{flex:none;align-self:center;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.tag-sort:hover{background:var(--surface-2);color:var(--ink)}
+.np-head .tag-sort{margin-left:auto}
+.tag-sort + .np-close{margin-left:0}
 .np .list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 0} /* room for the line showing where a dragged task lands */
 .np .empty{padding-inline:4px}
 .np .inline-add{flex:none;position:sticky;bottom:0;margin-top:auto;padding:6px 0 12px;background:inherit} /* "Ajouter une tâche" stays in sight, at the bottom */
@@ -1293,6 +1298,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>Clic sur la tâche</dt><dd>détail</dd>
               <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
               <dt>Glisser une tâche</dt><dd>changer de jour ; tenue contre un bord de la fenêtre, les jours défilent</dd>
+              <dt><svg class="inl-ic" width="12" height="12" viewBox="0 0 16 16" role="img" aria-label="Lignes"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> (aujourd’hui, non planifiées)</dt><dd>trier par tag, une fois : ensuite, l’ordre manuel</dd>
               <dt>Non planifiées</dt><dd>si l’espace les active (Paramètres → l’espace) : bouton à côté de « Ajouter », le volet des tâches sans jour ; glisser une tâche à faire dans le volet la retire du planning, l’en sortir vers un jour la planifie ; dans le volet, glisser pour les classer</dd>
               <dt>Glisser depuis un espace vide (ordinateur)</dt><dd>lasso : sélectionne les tâches touchées, à glisser ensemble vers un autre jour, ou entre deux tâches pour les placer là, dans l’ordre ; <span class="kbd">Maj</span> ajoute à la sélection, <span class="kbd">Ctrl</span> + clic ajoute ou retire une tâche, <span class="kbd">Échap</span> désélectionne ; clic droit sur l’une d’elles : état, tag, date ou suppression pour toutes</dd>
             </dl>
@@ -2389,7 +2395,7 @@ const AncrageCore = (() => {
       const cls = (date === today ? ' is-today' : date < today ? ' is-past' : '') +(ui.focus && date === anchorDay() ? ' focus-day' : '');
       const dn = dayName(date);
       return `<section class="day${cls}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
-        <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span>${date === anchorDay() /* focus toggle: on today (next Monday on weekends) */
+        <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span>${date === today ? sortBtn(mine, 'les tâches d’aujourd’hui') : ''}${date === anchorDay() /* focus toggle: on today (next Monday on weekends) */
           ? `<button type="button" class="focus-toggle" data-act="focus" aria-pressed="${!!ui.focus}" title="${ui.focus ? 'Quitter le mode focus' : 'Mode focus sur ce jour'} (F)" aria-label="Mode focus"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>` : ''}${date === today /* the header (+) is only on today; other days use the inline add */
           ? `<button type="button" class="day-add" data-act="add" title="Ajouter une tâche à ${dn.toLowerCase()}" aria-label="Ajouter une tâche à ${dn.toLowerCase()}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : ''}</header>
         ${date === today ? `<div class="dist" aria-hidden="true">${dist}</div>` : ""}
@@ -2423,7 +2429,7 @@ const AncrageCore = (() => {
       const w = weekLabel(date), sep = w !== week ? `<p class="bl-week">${w}</p>` : ''; week = w;
       const dn = date === today ? 'Aujourd’hui' : dayName(date);
       return `${sep}<section class="day${date === today ? ' is-today' : ''}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
-        <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span></header>
+        <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span>${date === today ? sortBtn(db.tasks.filter(t => shownDate(t) === today), 'les tâches d’aujourd’hui') : ''}</header>
         <ul class="list">${tasks.length ? listHtml(tasks, false, null, date === today) : '<li class="empty">Rien de prévu</li>'}</ul>
       </section>`;
     };
@@ -2450,14 +2456,18 @@ const AncrageCore = (() => {
     ts.forEach(t => C.unplan(t));
     [...npTasks().filter(x => !ts.includes(x)), ...ts].forEach((x, i) => { x.rank = i; });
   }
+  // the tags of tasks ts, busiest first ("Sans tag" last): { key, n, p, name }
+  function tagsOf(ts) {
+    const by = new Map(); ts.forEach(t => by.set(fkey(t), (by.get(fkey(t)) || 0) + 1));
+    return [...by].map(([key, n]) => ({ key, n, p:key === 'none' ? null : proj(key) }))
+      .map(it => ({ ...it, name:it.p ? it.p.name : 'Sans tag' }))
+      .sort((a, b) => (a.key === 'none') - (b.key === 'none') || b.n - a.n || a.name.localeCompare(b.name, 'fr'));
+  }
   // the unplanned tasks by tag (filter or not), above them (drawer and "Backlog"): a bar in the tags' colours, each as long as its count, and its
   // legend, busiest first ("Sans tag" last). A segment or a name filters on that tag, again: the filter lifted (as the tags' row)
   function npMix(all) {
     if (!all.length) return '';
-    const by = new Map(); all.forEach(t => by.set(fkey(t), (by.get(fkey(t)) || 0) + 1));
-    const items = [...by].map(([key, n]) => ({ key, n, p:key === 'none' ? null : proj(key) }))
-      .map(it => ({ ...it, name:it.p ? it.p.name : 'Sans tag' }))
-      .sort((a, b) => (a.key === 'none') - (b.key === 'none') || b.n - a.n || a.name.localeCompare(b.name, 'fr'));
+    const items = tagsOf(all);
     const on = it => ui.filter.has(it.key), dim = it => ui.filter.size && !on(it) ? ' dim' : '';
     const attrs = (it, cls, css = '') => `class="${cls} hue${dim(it)}" style="${hueStyle(it.p)}${css}" data-act="mix" data-key="${it.key}" aria-pressed="${on(it)}" title="${on(it) ? 'Retirer le filtre' : `Filtrer : ${esc(it.name)}`}"`;
     return `<div class="np-mix">
@@ -2465,11 +2475,31 @@ const AncrageCore = (() => {
         <div class="mix-legend" role="group" aria-label="Répartition par tag">${items.map(it => `<button type="button" ${attrs(it, 'mix-key')}><span class="sw"></span>${esc(it.name)} <span class="n">${it.n}</span></button>`).join('')}</div>
       </div>`;
   }
+  /* "Trier par tag" (today's column, the unplanned tasks; shown from 2 tags): once, their tasks put together by tag, in the order of the
+     panel's bar (busiest first, "Sans tag" last), each tag's tasks in the order they had, each state group apart. Nothing is kept: from
+     then on it is the manual order, a task added or dragged goes where it is put. "Annuler" brings the order of before back */
+  const SORT_IC = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const sortBtn = (ts, what) => new Set(ts.map(fkey)).size > 1
+    ? `<button type="button" class="tag-sort" data-act="tag-sort" title="Trier par tag" aria-label="Trier ${what} par tag">${SORT_IC}</button>` : '';
+  function sortByTag(date) { // date null: the "Non planifiées" panel
+    const ts = (date === null ? npTasks() : db.tasks.filter(t => shownDate(t) === date))
+      .sort((a, b) => ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
+    const at = new Map(tagsOf(ts).map((it, i) => [it.key, i]));
+    const sorted = [...ts].sort((a, b) => ORDER[a.state] - ORDER[b.state] || at.get(fkey(a)) - at.get(fkey(b))); // stable: within a tag, as they were
+    if (sorted.every((t, i) => t === ts[i])) { toast('Déjà triées par tag'); return; }
+    const before = ts.map(t => ({ id:t.id, rank:t.rank }));
+    sorted.forEach((t, i) => { t.rank = i; });
+    save(); render();
+    toast('Triées par tag', 'Annuler', () => {
+      before.forEach(b => { const x = db.tasks.find(y => y.id === b.id); if (!x) return; if (b.rank === undefined) delete x.rank; else x.rank = b.rank; });
+      save(); render();
+    });
+  }
   // inList: the "Backlog" block, laid in the page (never closed nor folded: the view is about these tasks)
   function npHtml(all = npTasks(), inList = false) {
     const shown = all.filter(passes), hid = all.length - shown.length;
     const opening = !inList && ui.npOpening; ui.npOpening = false; // slides in when opened, not on each render
-    const head = `<header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>
+    const head = `<header class="np-head">${TRAY}<span class="np-title">Non planifiées</span><span class="np-n">${all.length}</span>${sortBtn(all, 'les tâches non planifiées')}
           ${inList ? '' : `<button type="button" class="np-close" data-act="np-close" title="Fermer (U)" aria-label="Fermer les tâches non planifiées">${XICON}</button>`}</header>${npMix(all)}`;
     return `<section class="np${inList ? ' in-list' : ''}${opening ? ' opening' : ''}${!inList && dragId && !npOver ? ' folded' : ''}" aria-label="Tâches non planifiées">
         ${head}
@@ -2832,6 +2862,10 @@ const AncrageCore = (() => {
     if (btn.dataset.act === 'mix') { // a tag of the unplanned tasks' bar (drawer or "Backlog"), filtered on (or the filter lifted)
       const k = btn.dataset.key, was = ui.filter.has(k); ui.filter.clear(); if (!was) ui.filter.add(k);
       saveUi(); render(); grid.querySelector(`.mix-key[data-key="${k}"]`)?.focus({ preventScroll:true }); return;
+    }
+    if (btn.dataset.act === 'tag-sort') {
+      const inNp = !!btn.closest('.np'), date = inNp ? null : btn.closest('.day').dataset.date;
+      sortByTag(date); grid.querySelector(`${inNp ? '.np' : `.day[data-date="${date}"]`} .tag-sort`)?.focus({ preventScroll:true }); return;
     }
     if (btn.dataset.act === 'np-close') { setNp(false); $('#np-btn').focus(); return; }
     if (btn.dataset.act === 'ia') { ui.inlineDate = btn.closest('.np') ? NP : btn.closest('.day').dataset.date; ui.inlineDraft = ''; inlineTag = defaultTag(); ui.inlineFocus = true; render(); return; }
