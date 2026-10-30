@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "965748377884",
+    "project_id": "ancrage-tasks",
+    "storage_bucket": "ancrage-tasks.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:965748377884:android:ce85951aed39a1aa4bd2d9",
+        "android_client_info": {
+          "package_name": "fr.ney.ancrage"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "965748377884-44uu42kjv8p9l7htpgld5g1vrkopib0q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "fr.ney.ancrage",
+            "certificate_hash": "d0b45e9576657a0d9fcf1fd41790da800e49000a"
+          }
+        },
+        {
+          "client_id": "965748377884-dpdm1u6pceiq4sgs9tho3n8got21m0io.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmyIslZdLKTgeERGH-6cPitobLVBhNEcM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "965748377884-dpdm1u6pceiq4sgs9tho3n8got21m0io.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
