@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "965748377884-44uu42kjv8p9l7htpgld5g1vrkopib0q.apps.googleusercontent.com",
+          "client_id": "965748377884-akfdk6r3kf0k9c8sjtlo0c9p860uj5uo.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "fr.ney.ancrage",
-            "certificate_hash": "d0b45e9576657a0d9fcf1fd41790da800e49000a"
+            "certificate_hash": "f0db53e661f86fdadb71d1ce408c7a83fc29fd5e"
           }
         },
         {
