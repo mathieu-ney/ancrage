@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's palette (ancrage.html, :root): surface, ink, ink-2, muted, late -->
+<resources>
+    <color name="surface">#FFFFFF</color>
+    <color name="ink">#151A24</color>
+    <color name="ink2">#465063</color>
+    <color name="muted">#7A8394</color>
+    <color name="late">#C62F2F</color>
+    <color name="icon_bg">#141413</color>
+    <color name="icon_fg">#FAF9F5</color>
+</resources>

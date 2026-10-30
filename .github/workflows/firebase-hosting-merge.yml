@@ -7,7 +7,7 @@ name: Publication Firebase
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', '.claude/**', '.agents/**', 'skills-lock.json'] # rien à publier : ces fichiers sont exclus par firebase.json
+    paths-ignore: ['README.md', '.claude/**', '.agents/**', 'skills-lock.json', 'android/**', '.github/workflows/android.yml'] # rien à publier : ces fichiers sont exclus par firebase.json
   workflow_dispatch:
 
 concurrency: # une publication à la fois, dans l'ordre des pushs
