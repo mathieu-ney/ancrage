@@ -89,6 +89,7 @@ Une petite appli Android ([`android/`](android), Kotlin) pose sur l'écran d'acc
 - **Compte** : l'appli se connecte avec Google au même compte Firebase qu'Ancrage et lit le même document `users/{uid}` ; sans compte, pas de widget. Elle écrit comme l'appli web : une transaction sur la copie du compte, `by: "android"`, les éléments changés datés (`mt`) pour la fusion. Les règles Firestore ne changent pas.
 - **Les mêmes règles que l'appli** : le widget fait tourner le script `ancrage-core` d'`ancrage.html` (dans le moteur JavaScript d'Android, celui d'Android System WebView), plus [`widget.js`](android/app/src/main/assets/widget.js) par-dessus : jour où s'affiche une tâche, week-end masqué, changement d'état, occurrence suivante d'une tâche récurrente, dates de fusion. Le cœur est celui du site, relu au plus une fois par jour : une publication du site atteint le widget sans nouvel APK ; à défaut, la copie faite à la compilation. Une copie du compte faite par une version plus récente d'Ancrage est affichée mais pas modifiée (comme dans l'appli).
 - **Espace affiché** : celui choisi dans l'appli Android (dès deux espaces), sinon le premier.
+- **Thème** (appli Android) : Système, Clair ou Sombre, pour le widget et l'écran de l'appli Android ; Système suit le réglage du téléphone.
 - **Actualisation** : toutes les 30 minutes, juste après minuit, à l'ouverture de l'appli Android, par ↻ et après chaque tâche touchée. Une modification faite dans Ancrage n'arrive donc pas en direct sur le widget.
 - Android 12 ou plus.
 

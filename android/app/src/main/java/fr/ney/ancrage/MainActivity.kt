@@ -1,7 +1,9 @@
 package fr.ney.ancrage
 
+import android.app.UiModeManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -27,8 +29,8 @@ import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-/* The app around the widget: the Google account whose tasks it shows (the same as in Ancrage), the space it shows, adding it to the
-   home screen. Ancrage itself stays the web app. */
+/* The app around the widget: the Google account whose tasks it shows (the same as in Ancrage), the space it shows, its theme, adding
+   it to the home screen. Ancrage itself stays the web app. */
 class MainActivity : ComponentActivity() {
     private val store by lazy { Store(this) }
     private lateinit var who: TextView
@@ -51,6 +53,17 @@ class MainActivity : ComponentActivity() {
         findViewById<Button>(R.id.open).setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Core.SITE))) }
         findViewById<Button>(R.id.pin).setOnClickListener {
             AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, TasksWidget::class.java), null, null)
+        }
+        // the theme of the widget and of this screen: the system's, light or dark
+        val themes = mapOf(R.id.theme_system to Colors.SYSTEM, R.id.theme_light to Colors.LIGHT, R.id.theme_dark to Colors.DARK)
+        val theme = findViewById<RadioGroup>(R.id.theme)
+        theme.check(themes.entries.first { it.value == store.theme }.key)
+        theme.setOnCheckedChangeListener { _, id ->
+            val picked = themes[id] ?: return@setOnCheckedChangeListener
+            if (picked == store.theme) return@setOnCheckedChangeListener
+            store.theme = picked
+            TasksWidget.updateAll(this)
+            applyTheme(this, picked) // this screen redrawn in it
         }
         spaces.setOnCheckedChangeListener { group, id ->
             val tag = group.findViewById<RadioButton>(id)?.tag as? String ?: return@setOnCheckedChangeListener
@@ -88,6 +101,15 @@ class MainActivity : ComponentActivity() {
         else ""
         findViewById<Button>(R.id.pin).visibility =
             if (AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported) View.VISIBLE else View.GONE
+    }
+
+    companion object {
+        /** This app shown in the theme picked (kept by Android across launches), as the widget is. */
+        fun applyTheme(context: Context, theme: String) = context.getSystemService(UiModeManager::class.java).setApplicationNightMode(when (theme) {
+            Colors.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            Colors.DARK -> UiModeManager.MODE_NIGHT_YES
+            else -> UiModeManager.MODE_NIGHT_AUTO
+        })
     }
 
     private fun refresh() = lifecycleScope.launch {
