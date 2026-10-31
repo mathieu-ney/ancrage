@@ -4809,7 +4809,7 @@ const AncrageCore = (() => {
       return { tasks:tasks.length, open:tasks.filter(t => t.state !== 'done').length, spaces:d.spaces.length };
     },
     // the account's copy merged into this tab's: false when not taken, else { extra } (this tab has changes the account lacks)
-    take(json) { const r = takeData(json, 'sur un autre appareil'); if (r) keep(); return r; },
+    take(json) { const r = takeData(json, 'sur un autre appareil'); if (r) { keep(); followLink(); } return r; },
     // the account's copy instead of this tab's ("Celles du compte" when signing in)
     replace(json) { const r = takeData(json, 'sur un autre appareil', true); if (r) keep(); return r; },
     // what to write to the account: this tab's data merged with its current copy (null: not Ancrage data)
@@ -4828,9 +4828,34 @@ const AncrageCore = (() => {
     account: null, // address of the account signed in (module script), for the name of an export of every space
   };
 
+  /* ---------- links from the Android widget (android/): #espace=<id> opens that space; with &tache=<id>, brings to the task (as a
+     search result does); with &ajouter, opens "Nouvelle tâche" there. Read on load and when the address changes (the installed app
+     already open), then taken out of the address. A space or task not here yet (the account's copy still on its way) is looked for
+     again with each copy taken, for a few seconds ---------- */
+  let link = null;
+  function readLink() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (!h.has('espace') && !h.has('tache') && !h.has('ajouter')) return;
+    link = { space:h.get('espace'), task:h.get('tache'), add:h.has('ajouter'), until:Date.now() + 8000 };
+    history.replaceState(null, '', location.pathname + location.search);
+    followLink();
+  }
+  function followLink() {
+    if (!link) return;
+    if (Date.now() > link.until) { link = null; return; }
+    if (link.space && link.space !== cur) { if (!spaceList().some(s => s.id === link.space)) return; openSpace(link.space); }
+    const t = link.task && db.tasks.find(x => x.id === link.task);
+    if (link.task && !t) return;
+    const add = link.add; link = null;
+    if (t) jumpTo(t);
+    else if (add && !creator.open) openCreator();
+  }
+  addEventListener('hashchange', readLink);
+
   fixHueClashes();
   if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence (data saved elsewhere): its next one
   render();
+  readLink();
 })();
 </script>
 

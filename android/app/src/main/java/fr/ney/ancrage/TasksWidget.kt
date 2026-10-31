@@ -6,20 +6,27 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
+import android.text.style.StyleSpan
+import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
-/* The home-screen widget: today's tasks of one space, as in today's column of the app (in progress, to do, waiting, done).
-   A tap on a task finishes it, or reopens it when done: shown at once, sent to the account in the background (Work.setDone).
-   The header opens Ancrage (the installed app, or the site); ↻ refreshes; ⚙ opens this app (account, space shown). */
+/* The home-screen widget: today's column of one space, as the app draws it (the day, its progress bar, the task in progress in the
+   colour of its tag, the to-dos tinted with theirs, then waiting and finished ones). One widget for every height: on a single row,
+   the bar and the task of the moment; from two rows, the header and as many tasks as fit; tall enough, the groups too.
+   A tap on a task's icon finishes it, or reopens it when done: shown at once, sent to the account in the background (Work.setDone).
+   A tap on the task opens it in Ancrage; + opens « Nouvelle tâche » there; the day opens the space; ↻ refreshes; ⋯ opens this app. */
 class TasksWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { manager.updateAppWidget(it, views(context)) }
@@ -67,7 +74,21 @@ class TasksWidget : AppWidgetProvider() {
         const val TAP = "fr.ney.ancrage.TAP"
         const val REFRESH = "fr.ney.ancrage.REFRESH"
         const val MIDNIGHT = "fr.ney.ancrage.MIDNIGHT"
-        private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
+        private val DATE = DateTimeFormatter.ofPattern("d MMM", Locale.FRENCH)
+        private val DUE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
+
+        // the heights (dp) a layout is made for: Android shows the tallest one that fits the widget
+        private val HEIGHTS = listOf(50f, 110f, 150f, 190f, 230f, 270f, 320f, 370f, 430f, 500f, 580f)
+        private const val MINI = 110f  // below: a single row (bar, one task, +)
+        private const val FULL = 190f  // from: the caption and the groups (waiting, finished)
+        // heights of what a layout stacks, in dp (from the layouts' sizes): what fits is decided before Android lays it out
+        private const val HEAD = 8 + 36 + 12 + 8 + 10 // padding, header, bar, cards' margin, bottom padding
+        private const val CAPTION = 20
+        private const val NOTE = 34
+        private const val MORE = 18
+        private const val CARD = 43
+        private const val CARD_DOING = 52
+        private const val GROUP = 22
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -75,75 +96,199 @@ class TasksWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) { val v = views(context); ids.forEach { manager.updateAppWidget(it, v) } }
         }
 
-        private fun views(context: Context): RemoteViews {
-            val store = Store(context)
-            val sp = store.shown()
-            val rv = RemoteViews(context.packageName, R.layout.widget)
-
-            // header: the day the list is for, the space when there are several, finished / to finish (waiting ones left out, as in the app)
-            val tasks = sp?.optJSONArray("tasks")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
-            val day = sp?.optString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
+        /** What the widget shows: the space picked in the app, its tasks of today, the last problem met. */
+        private class Today(store: Store) {
+            val space: JSONObject? = store.shown()
+            val id: String? = space?.optString("id")
+            val tasks: List<JSONObject> = space?.optJSONArray("tasks")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
             val several = (store.view?.optJSONArray("spaces")?.length() ?: 0) > 1
-            rv.setTextViewText(R.id.title, if (day == LocalDate.now()) "Aujourd'hui" else DAY.format(day).replaceFirstChar { it.uppercase() })
-            rv.setTextViewText(R.id.sub, listOfNotNull(if (day == LocalDate.now()) DAY.format(day) else null, if (several) sp?.optString("name") else null).joinToString(" · "))
-            if (several && sp != null) {
-                rv.setViewVisibility(R.id.dot, View.VISIBLE)
-                val hue = sp.optDouble("hue", 255.0)
-                rv.setColorInt(R.id.dot, "setColorFilter", Colors.solid(hue, false), Colors.solid(hue, true))
-            } else rv.setViewVisibility(R.id.dot, View.GONE)
-            val counted = tasks.filter { it.optString("state") != "waiting" }
-            rv.setTextViewText(R.id.count, if (counted.isEmpty()) "" else "${counted.count { it.optString("state") == "done" }} / ${counted.size}")
+            val problem: String? = store.problem
+            val day: LocalDate = space?.optString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
+            fun of(state: String) = tasks.filter { it.optString("state") == state }
+        }
 
-            val problem = store.problem
-            rv.setTextViewText(R.id.note, problem ?: "")
-            rv.setViewVisibility(R.id.note, if (problem != null && tasks.isNotEmpty()) View.VISIBLE else View.GONE)
-            rv.setTextViewText(R.id.empty, if (sp == null) problem ?: "Actualisation…" else problem ?: "Rien de prévu aujourd'hui.")
+        private fun views(context: Context): RemoteViews {
+            val today = Today(Store(context))
+            return RemoteViews(HEIGHTS.associate { SizeF(110f, it) to build(context, today, it) })
+        }
 
-            val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-            tasks.forEach { t -> items.addItem(t.optString("id").hashCode().toLong(), item(context, sp!!.getString("id"), t)) }
-            rv.setRemoteAdapter(R.id.list, items.build())
-            rv.setEmptyView(R.id.list, R.id.empty)
-            rv.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(context, 1,
-                Intent(context, TasksWidget::class.java).setAction(TAP), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        private fun build(context: Context, m: Today, h: Float): RemoteViews {
+            val mini = h < MINI
+            val full = h >= FULL
+            val rv = RemoteViews(context.packageName, if (mini) R.layout.widget_mini else R.layout.widget)
+            val doing = m.of("doing"); val todo = m.of("todo"); val waiting = m.of("waiting"); val done = m.of("done")
 
-            rv.setOnClickPendingIntent(R.id.head, PendingIntent.getActivity(context, 2,
-                Intent(Intent.ACTION_VIEW, Uri.parse(Core.SITE)), PendingIntent.FLAG_IMMUTABLE))
+            // progress: one segment per task, finished first, then in progress, then to do; waiting ones left out (as in the app)
+            rv.removeAllViews(R.id.bar)
+            (done.map { R.drawable.seg_done } + doing.map { R.drawable.seg_doing } + todo.map { R.drawable.seg_todo }).take(40).forEach {
+                rv.addView(R.id.bar, RemoteViews(context.packageName, R.layout.segment).apply { setImageViewResource(R.id.seg, it) })
+            }
+            rv.setViewVisibility(R.id.bar, if (m.tasks.any { it.optString("state") != "waiting" }) View.VISIBLE else View.INVISIBLE)
+            rv.setOnClickPendingIntent(R.id.add, open(context, m.id, add = true))
+
+            rv.removeAllViews(R.id.cards)
+            if (mini) {
+                // the task of the moment: in progress, else the next one to do, else the day's summary
+                val t = doing.firstOrNull() ?: todo.firstOrNull()
+                rv.addView(R.id.cards, if (t != null) card(context, m, t, wide = false) else fin(context, m))
+                return rv
+            }
+
+            val day = m.day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH).replaceFirstChar { it.uppercase() }
+            rv.setTextViewText(R.id.day, day)
+            rv.setTextViewText(R.id.date, DATE.format(m.day))
+            val counted = done.size + doing.size + todo.size
+            rv.setTextViewText(R.id.count, if (!full && counted > 0) "${done.size} / $counted" else "")
+            rv.setViewVisibility(R.id.caprow, if (full) View.VISIBLE else View.GONE)
+            rv.setTextViewText(R.id.caption, caption(done.size, doing.size, todo.size, m.tasks.isNotEmpty()))
+            rv.setTextViewText(R.id.space, if (m.several) "● " + m.space?.optString("name").orEmpty() else "")
+            if (m.several) { val c = Colors.solid(m.space?.optDouble("hue")); rv.setColorInt(R.id.space, "setTextColor", c.light, c.dark) }
+            rv.setTextViewText(R.id.note, m.problem ?: "")
+            rv.setViewVisibility(R.id.note, if (m.problem != null) View.VISIBLE else View.GONE)
+            rv.setOnClickPendingIntent(R.id.head, open(context, m.id))
             rv.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(context, 3,
                 Intent(context, TasksWidget::class.java).setAction(REFRESH), PendingIntent.FLAG_IMMUTABLE))
             rv.setOnClickPendingIntent(R.id.settings, PendingIntent.getActivity(context, 4,
                 Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+
+            // as many cards as fit, in the column's order; what is left goes into the last line
+            var room = h - HEAD - MORE - (if (full) CAPTION else 0) - (if (m.problem != null) NOTE else 0)
+            val left = mutableMapOf("todo" to 0, "waiting" to 0, "done" to 0)
+            fun put(t: JSONObject) {
+                val state = t.optString("state")
+                val need = if (state == "doing") CARD_DOING else CARD
+                if (room < need) { val k = if (state == "doing") "todo" else state; left[k] = left.getValue(k) + 1; return }
+                rv.addView(R.id.cards, card(context, m, t, wide = full)); room -= need
+            }
+            if (doing.isEmpty() && todo.isEmpty() && m.space != null) { rv.addView(R.id.cards, fin(context, m)); room -= CARD }
+            doing.forEach(::put); todo.forEach(::put)
+            for ((state, label, list) in listOf(Triple("waiting", "En attente", waiting), Triple("done", if (done.size > 1) "Terminées" else "Terminée", done))) {
+                if (list.isEmpty()) continue
+                if (!full || room < GROUP + CARD) { left[state] = left.getValue(state) + list.size; continue }
+                rv.addView(R.id.cards, RemoteViews(context.packageName, R.layout.group).apply { setTextViewText(R.id.label, "$label · ${list.size}") })
+                room -= GROUP
+                list.forEach(::put)
+            }
+            val more = listOfNotNull(
+                left.getValue("todo").takeIf { it > 0 }?.let { "$it à faire" },
+                left.getValue("waiting").takeIf { it > 0 }?.let { "$it en attente" },
+                left.getValue("done").takeIf { it > 0 }?.let { "$it terminée" + if (it > 1) "s" else "" })
+            rv.setTextViewText(R.id.more, if (more.isEmpty()) "" else "+ " + more.joinToString(" · "))
+            rv.setViewVisibility(R.id.more, if (more.isEmpty()) View.GONE else View.VISIBLE)
+            rv.setOnClickPendingIntent(R.id.more, open(context, m.id))
             return rv
         }
 
-        private fun item(context: Context, space: String, t: JSONObject): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_item)
+        // the caption under the bar, as in the app: « 2 terminées · 1 en cours · 8 à faire »
+        private fun caption(done: Int, doing: Int, todo: Int, any: Boolean): String {
+            val parts = listOfNotNull(
+                done.takeIf { it > 0 }?.let { "$it terminée" + if (it > 1) "s" else "" },
+                doing.takeIf { it > 0 }?.let { "$it en cours" },
+                todo.takeIf { it > 0 }?.let { "$it à faire" })
+            return if (parts.isNotEmpty()) parts.joinToString(" · ") else if (any) "Rien à traiter" else "Aucune tâche"
+        }
+
+        private fun card(context: Context, m: Today, t: JSONObject, wide: Boolean): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.card)
             val state = t.optString("state")
-            rv.setImageViewResource(R.id.check, when (state) {
-                "done" -> R.drawable.state_done
-                "doing" -> R.drawable.state_doing
-                "waiting" -> R.drawable.state_waiting
-                else -> R.drawable.state_todo
-            })
+            val hue = if (t.isNull("hue")) null else t.optDouble("hue")
             val title = t.optString("title")
-            rv.setTextViewText(R.id.task, if (state == "done") SpannableString(title).apply {
-                setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            } else title)
-            if (state == "done") rv.setColorInt(R.id.task, "setTextColor", 0xFF7A8394.toInt(), 0xFF7C8494.toInt()) // --muted
-            else rv.setColorInt(R.id.task, "setTextColor", 0xFF151A24.toInt(), 0xFFE6E9EF.toInt())             // --ink
-
-            val tag = if (t.isNull("tag")) null else t.optString("tag")
-            rv.setViewVisibility(R.id.tag, if (tag != null) View.VISIBLE else View.GONE)
-            if (tag != null) {
-                val hue = t.optDouble("hue", 0.0)
-                rv.setTextViewText(R.id.tag, tag)
-                rv.setColorInt(R.id.tag, "setTextColor", Colors.tag(hue, false), Colors.tag(hue, true))
+            val since = if (t.isNull("since")) 0 else t.optInt("since")
+            fun tint(id: Int, c: Colors.Pair) = rv.setColorInt(id, "setColorFilter", c.light, c.dark)
+            fun text(id: Int, c: Colors.Pair) = rv.setColorInt(id, "setTextColor", c.light, c.dark)
+            when (state) {
+                "doing" -> { // the card in the tag's colour, its title in bold, « EN COURS · DEPUIS 2 J »
+                    val solid = Colors.solid(hue)
+                    tint(R.id.edge, solid); tint(R.id.fill, solid)
+                    rv.setImageViewResource(R.id.check, R.drawable.state_doing); tint(R.id.check, Colors.solidInk)
+                    rv.setTextViewText(R.id.title, SpannableString(title).apply { setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) })
+                    rv.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, 15f)
+                    if (wide) rv.setInt(R.id.title, "setMaxLines", 2)
+                    text(R.id.title, Colors.solidInk); text(R.id.sub, Colors.solidInk)
+                    rv.setTextViewText(R.id.sub, if (since > 0) "EN COURS · DEPUIS $since J" else "EN COURS")
+                    rv.setViewVisibility(R.id.sub, View.VISIBLE)
+                }
+                "waiting" -> { // dashed border, the days it has been waiting
+                    rv.setImageViewResource(R.id.edge, R.drawable.card_dashed); tint(R.id.edge, Colors.edge(hue))
+                    rv.setViewVisibility(R.id.fill, View.GONE)
+                    rv.setImageViewResource(R.id.check, R.drawable.state_wait); tint(R.id.check, Colors.tag(hue))
+                    rv.setTextViewText(R.id.title, title); text(R.id.title, Colors.ink2)
+                    if (since > 0) { rv.setTextViewText(R.id.days, "$since j"); rv.setViewVisibility(R.id.days, View.VISIBLE) }
+                }
+                "done" -> { // no card, struck out
+                    rv.setViewVisibility(R.id.edge, View.GONE); rv.setViewVisibility(R.id.fill, View.GONE)
+                    rv.setImageViewResource(R.id.check, R.drawable.state_done)
+                    rv.setTextViewText(R.id.title, SpannableString(title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) })
+                    text(R.id.title, Colors.muted)
+                }
+                else -> { // to do: tinted with its tag
+                    tint(R.id.edge, Colors.edge(hue)); tint(R.id.fill, Colors.tint(hue))
+                    rv.setImageViewResource(R.id.check, R.drawable.state_ring); tint(R.id.check, Colors.tag(hue))
+                    rv.setTextViewText(R.id.title, title); text(R.id.title, Colors.ink)
+                }
             }
-            rv.setViewVisibility(R.id.late, if (t.optBoolean("late")) View.VISIBLE else View.GONE)
-            rv.setViewVisibility(R.id.repeat, if (t.optBoolean("repeat")) View.VISIBLE else View.GONE)
+            due(rv, t, m.day)
 
-            rv.setOnClickFillInIntent(R.id.row, Intent()
-                .putExtra("space", space).putExtra("task", t.optString("id")).putExtra("done", state != "done"))
+            val space = m.id.orEmpty(); val id = t.optString("id")
+            rv.setOnClickPendingIntent(R.id.check, PendingIntent.getBroadcast(context, 0,
+                Intent(context, TasksWidget::class.java).setAction(TAP).setData(Uri.parse("ancrage://tap/${Uri.encode(space)}/${Uri.encode(id)}"))
+                    .putExtra("space", space).putExtra("task", id).putExtra("done", state != "done"),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            rv.setOnClickPendingIntent(R.id.card, open(context, m.id, task = id))
             return rv
+        }
+
+        // the deadline of a task still open, as the app shows it: « 3 j de retard » (red), « auj. », « lun. 2 nov. »
+        private fun due(rv: RemoteViews, t: JSONObject, day: LocalDate) {
+            if (t.isNull("due")) return
+            val due = runCatching { LocalDate.parse(t.optString("due")) }.getOrNull() ?: return
+            val lateBy = t.optInt("lateBy")
+            val (bg, flag, color, label) = when {
+                lateBy > 0 -> Quad(R.drawable.chip_late, R.drawable.flag_late_ink, Colors.Pair(0xFFFFFFFF.toInt(), 0xFF1A0D0D.toInt()), "$lateBy j de retard")
+                due == day -> Quad(R.drawable.chip_due, R.drawable.flag_due, Colors.Pair(0xFF9D6300.toInt(), 0xFFE1AD63.toInt()), "auj.")
+                else -> Quad(R.drawable.chip_muted, R.drawable.flag_muted, Colors.ink2, DUE.format(due))
+            }
+            rv.setTextViewText(R.id.due, label)
+            rv.setInt(R.id.due, "setBackgroundResource", bg)
+            rv.setTextViewCompoundDrawablesRelative(R.id.due, flag, 0, 0, 0)
+            rv.setColorInt(R.id.due, "setTextColor", color.light, color.dark)
+            rv.setViewVisibility(R.id.due, View.VISIBLE)
+        }
+        private data class Quad(val bg: Int, val flag: Int, val color: Colors.Pair, val label: String)
+
+        // nothing left to do today: « Journée bouclée » (as the app's card), or an empty day; not signed in or not loaded yet: why
+        private fun fin(context: Context, m: Today): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.card)
+            rv.setImageViewResource(R.id.edge, R.drawable.card_fin)
+            rv.setViewVisibility(R.id.fill, View.GONE)
+            val done = m.of("done").size
+            val (icon, title, sub) = when {
+                m.space == null -> Triple(R.drawable.state_ring, m.problem ?: "Actualisation…", null)
+                done > 0 -> Triple(R.drawable.state_done, "Journée bouclée", "$done terminée" + (if (done > 1) "s" else "") +
+                    m.of("waiting").size.let { if (it > 0) " · $it en attente" else "" })
+                m.tasks.isNotEmpty() -> Triple(R.drawable.state_wait, "Rien à traiter", "${m.tasks.size} en attente")
+                else -> Triple(R.drawable.state_ring, "Aucune tâche aujourd'hui", null)
+            }
+            rv.setImageViewResource(R.id.check, icon)
+            if (icon != R.drawable.state_done) rv.setColorInt(R.id.check, "setColorFilter", Colors.muted.light, Colors.muted.dark)
+            rv.setTextViewText(R.id.title, title)
+            rv.setColorInt(R.id.title, "setTextColor", Colors.ink.light, Colors.ink.dark)
+            if (sub != null) {
+                rv.setTextViewText(R.id.sub, sub.uppercase(Locale.FRENCH))
+                rv.setColorInt(R.id.sub, "setTextColor", Colors.muted.light, Colors.muted.dark)
+                rv.setViewVisibility(R.id.sub, View.VISIBLE)
+            }
+            rv.setOnClickPendingIntent(R.id.card, if (m.space == null)
+                PendingIntent.getActivity(context, 4, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                else open(context, m.id))
+            return rv
+        }
+
+        /** Ancrage (the installed app, else the site) on a space; on a task of it, or on « Nouvelle tâche » there (#… read by ancrage.html). */
+        private fun open(context: Context, space: String?, task: String? = null, add: Boolean = false): PendingIntent {
+            val hash = listOfNotNull(space?.let { "espace=" + Uri.encode(it) }, task?.let { "tache=" + Uri.encode(it) }, if (add) "ajouter" else null)
+            val url = Core.SITE + if (hash.isEmpty()) "" else "#" + hash.joinToString("&")
+            return PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, Uri.parse(url)), PendingIntent.FLAG_IMMUTABLE)
         }
     }
 }
