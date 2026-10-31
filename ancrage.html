@@ -1047,9 +1047,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <div class="field"><label for="add-due">Deadline</label><span class="due-wrap"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
     <label class="field"><span>Note</span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Contexte, lien, personne à relancer…"></textarea></label>
-    <div class="ed-actions ed-actions-end">
-      <button class="primary" type="submit">Ajouter la tâche</button>
-    </div>
+    <!-- no "Ajouter" button: closing the dialog (Entrée, Échap, ✕, a click beside it) saves the task if something was typed, a title given -->
   </form>
 </dialog>
 
@@ -2763,6 +2761,7 @@ const AncrageCore = (() => {
     addPP.set(defaultTag());
     creator.showModal();
     addTitle.focus();
+    addSnap = addSnapshot();
   }
   // Follow-up of a waiting task: same tag, same day, "À faire", title prefilled (still editable)
   function openFollowUp(t) {
@@ -2771,6 +2770,7 @@ const AncrageCore = (() => {
     addTitle.value = `Relance - ${t.title}`.slice(0, 160);
     addPP.set(t.projectId);
     addTitle.setSelectionRange(addTitle.value.length, addTitle.value.length);
+    addSnap = addSnapshot();
   }
   addForm.querySelectorAll('input[name="add-state"]').forEach(r => r.addEventListener('change', () => {
     addHint.hidden = addStateVal() === 'todo';
@@ -2779,15 +2779,25 @@ const AncrageCore = (() => {
     if (addDue.disabled) syncAddDue();
   }));
   $('#add-open').onclick = () => openCreator();
-  $('#cr-close').onclick = () => creator.close();
-  creator.addEventListener('click', e => { if (e.target === creator) creator.close(); });
+  $('#cr-close').onclick = () => closeCreator();
+  creator.addEventListener('click', e => { if (e.target === creator) closeCreator(); });
+  creator.addEventListener('cancel', e => { e.preventDefault(); closeCreator(); }); // Échap: saves too
   creator.addEventListener('close', () => addPP.close(false));
+  addForm.addEventListener('submit', e => { e.preventDefault(); closeCreator(); });
+  // Entrée in a field (no submit button left to do it): saves and closes, as Échap
+  addForm.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.target.matches('input:not([type="radio"])') && !addPP.isOpen()) { e.preventDefault(); closeCreator(); }
+  });
 
-  addForm.addEventListener('submit', e => {
-    e.preventDefault();
+  /* No "Ajouter" button: closing the dialog saves the task, if the form was changed since it opened and has a title
+     (no title, or nothing changed: closed without a task). A day that cannot be used keeps it open, the hint saying why */
+  let addSnap = '';
+  const addSnapshot = () => JSON.stringify([addTitle.value, $('#add-note').value, addDay.value, addNp, addPP.get(), addStateVal(), $('#add-repeat').value, addDue.value]);
+  function closeCreator() {
+    if (!creator.open) return;
     const title = addTitle.value.trim();
-    if (!title) { addTitle.focus(); return; }
-    if (!addNp && (!addDate || addDate < todayIso())) { if (!addDayHint.textContent || addDayHint.hidden) dayHint('Choisissez un jour.'); addDay.focus(); return; }
+    if (!title || addSnapshot() === addSnap) { creator.close(); return; }
+    if (!addNp && (!addDate || addDate < todayIso())) { if (!addDayHint.textContent || addDayHint.hidden) dayHint('Choisissez un jour.', true); addDay.focus(); return; }
     const p = proj(addPP.get());
     const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:addNp ? anchorDay() : addDate, created:Date.now(), createdAt:Date.now() };
     if (addNp) t.unplanned = true;
@@ -2801,7 +2811,7 @@ const AncrageCore = (() => {
     weekDates().includes(where)
       ? toast(`Ajoutée ${fmtLong.format(parse(where))}`)
       : toast(`Ajoutée ${fmtLong.format(parse(where))}`, 'Voir', () => goTo(where));
-  });
+  }
 
   const taskOf = el => db.tasks.find(x => x.id === el?.closest('.task')?.dataset.id);
   // keeps keyboard focus on the task after a re-render, without scrolling to where it moved (e.g. down into "Terminées")
