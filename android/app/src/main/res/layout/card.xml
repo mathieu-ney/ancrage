@@ -5,7 +5,7 @@
     android:id="@+id/card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="5dp">
+    android:paddingBottom="5dp">
 
     <ImageView
         android:id="@+id/edge"
@@ -52,7 +52,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="@font/figtree"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:textColor="@color/ink"
                 android:textSize="14sp" />
@@ -61,7 +61,7 @@
                 android:id="@+id/sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/figtree_semibold"
+                android:fontFamily="sans-serif-medium"
                 android:letterSpacing="0.08"
                 android:maxLines="1"
                 android:textSize="10sp"
@@ -74,7 +74,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:drawablePadding="3dp"
-            android:fontFamily="@font/jetbrains_mono_medium"
+            android:fontFamily="monospace"
             android:maxLines="1"
             android:paddingStart="4dp"
             android:paddingEnd="5dp"
@@ -86,7 +86,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:fontFamily="@font/jetbrains_mono_medium"
+            android:fontFamily="monospace"
             android:textColor="@color/muted"
             android:textSize="11sp"
             android:visibility="gone" />
