@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app's palette (ancrage.html, :root): surface, ink, ink-2, muted, late -->
+<!-- The app's palette (ancrage.html, :root), light; values-night: dark -->
 <resources>
     <color name="surface">#FFFFFF</color>
+    <color name="surface2">#F4F6F9</color>
+    <color name="line">#DCE1E8</color>
+    <color name="line2">#C5CCD7</color>
     <color name="ink">#151A24</color>
     <color name="ink2">#465063</color>
     <color name="muted">#7A8394</color>
-    <color name="late">#C62F2F</color>
+    <color name="late">#C92F33</color>
+    <color name="late_ink">#FFFFFF</color>
+    <color name="due">#9D6300</color>
     <color name="icon_bg">#141413</color>
     <color name="icon_fg">#FAF9F5</color>
 </resources>

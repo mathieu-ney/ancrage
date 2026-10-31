@@ -38,7 +38,19 @@ test('widget : les tâches du jour, dans l’ordre de la colonne d’aujourd’h
   const [sp] = v.spaces;
   assert.equal(sp.name, 'Principal'); assert.equal(sp.day, TUE);
   assert.deepEqual(sp.tasks.map(t => t.id), ['e', 'c', 'b', 'f', 'i', 'd', 'a']);
-  assert.deepEqual(sp.tasks[1], { id:'c', title:'Tâche c', state:'todo', tag:'Interne', hue:75, late:false, repeat:false });
+  assert.deepEqual(sp.tasks[1], { id:'c', title:'Tâche c', state:'todo', tag:'Interne', hue:75, late:false, repeat:false, since:null, due:null, lateBy:0 });
+});
+
+test('widget : depuis combien de jours, deadline et retard', () => {
+  const json = copy([
+    task('a', 'doing', TUE, { doingAt:at('2026-09-27') }), task('b', 'waiting', TUE, { waitingSince:'2026-09-25' }),
+    task('c', 'todo', TUE, { due:'2026-09-25' }), task('d', 'todo', TUE, { due:WED }), task('e', 'done', TUE, { due:'2026-09-25' })
+  ]);
+  const t = Object.fromEntries(view(json, TUE).spaces[0].tasks.map(x => [x.id, x]));
+  assert.equal(t.a.since, 2); assert.equal(t.b.since, 4); assert.equal(t.c.since, null);
+  assert.deepEqual([t.c.due, t.c.late, t.c.lateBy], ['2026-09-25', true, 4]);
+  assert.deepEqual([t.d.due, t.d.late, t.d.lateBy], [WED, false, 0]);
+  assert.deepEqual([t.e.due, t.e.late], [null, false]); // terminée : plus de deadline affichée
 });
 
 test('widget : week-end masqué, le samedi montre le lundi ; non planifiées activées, elles n’y sont pas', () => {

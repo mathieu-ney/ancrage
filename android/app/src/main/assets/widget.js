@@ -27,7 +27,11 @@ const AncrageWidget = (() => {
         .sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.rank ?? Infinity) - (b.rank ?? Infinity) || (a.created || 0) - (b.created || 0))
         .map(t => {
           const p = tags.get(t.projectId);
-          return { id:t.id, title:t.title, state:t.state, tag:p ? p.name : null, hue:p ? p.hue : null, late:C.isLate(t, today), repeat:!!t.seriesId };
+          // since: days in progress or waiting, as the app counts them; due: the deadline of a task still open, lateBy: its days late
+          const since = t.state === 'doing' ? C.doingDays(t, today) : t.state === 'waiting' ? C.waitDays(t, today) : null;
+          const due = t.due && t.state !== 'done' ? t.due : null;
+          return { id:t.id, title:t.title, state:t.state, tag:p ? p.name : null, hue:p ? p.hue : null, late:C.isLate(t, today),
+            repeat:!!t.seriesId, since, due, lateBy:C.isLate(t, today) ? C.dayDiff(today, t.due) : 0 };
         });
       return { id:sp.id, name:sp.name, hue:sp.hue, day, tasks };
     });
@@ -54,7 +58,7 @@ const AncrageWidget = (() => {
   }
 
   // the core this file needs: a copy fetched from the site is used only when it passes
-  const fits = () => ['migrate', 'anchorDay', 'shownDate', 'isLate', 'applyState', 'dropSuccessor', 'tidy', 'snapshotAll', 'stampAll']
+  const fits = () => ['migrate', 'anchorDay', 'shownDate', 'isLate', 'doingDays', 'waitDays', 'dayDiff', 'applyState', 'dropSuccessor', 'tidy', 'snapshotAll', 'stampAll']
     .every(k => typeof C[k] === 'function') && Number.isInteger(C.DATA_VERSION);
 
   return { view, set, fits };
