@@ -102,3 +102,20 @@ test('widget : copie d’une version plus récente ou plus ancienne, tâche disp
   assert.deepEqual(set(copy([]), 'a', true, TUE), { ok:false, why:'gone' });
   assert.deepEqual(view('pas du json', TUE), { ok:false, why:'bad' });
 });
+
+test('widget : les jours suivants, comme la vue Adaptatif sur téléphone (à faire seulement)', () => {
+  const FRI = '2026-10-02';
+  const json = copy([
+    task('a', 'todo', NEXT_MON, { rank:1 }), task('b', 'todo', NEXT_MON, { rank:0 }), task('c', 'done', NEXT_MON),
+    task('d', 'todo', SAT), task('e', 'todo', '2026-10-06', { unplanned:true }), task('f', 'todo', '2026-10-07'),
+    task('g', 'todo', FRI)
+  ]);
+  const [sp] = view(json, FRI).spaces;
+  assert.deepEqual(sp.tasks.map(t => t.id), ['g']);
+  // week-end masqué : la tâche du samedi s'affiche le lundi, après celles déjà classées
+  assert.deepEqual(sp.days.map(x => [x.date, x.tasks.map(t => t.id)]),
+    [[NEXT_MON, ['b', 'a', 'd']], ['2026-10-06', ['e']], ['2026-10-07', ['f']]]);
+  const r = JSON.parse(json); r.spaces[0].we = true; r.spaces[0].np = true;
+  assert.deepEqual(view(JSON.stringify(r), FRI).spaces[0].days.map(x => [x.date, x.tasks.map(t => t.id)]),
+    [[SAT, ['d']], ['2026-10-04', []], [NEXT_MON, ['b', 'a']]]); // week-end affiché ; non planifiées activées : e n'a plus de jour
+});
