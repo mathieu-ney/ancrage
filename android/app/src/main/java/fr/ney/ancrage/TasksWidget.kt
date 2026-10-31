@@ -255,16 +255,15 @@ class TasksWidget : AppWidgetProvider() {
             if (t.isNull("due")) return
             val due = runCatching { LocalDate.parse(t.optString("due")) }.getOrNull() ?: return
             val lateBy = t.optInt("lateBy")
-            // the chip: its shape, its colour (border or fill), its text and flag's colour, its text
+            // the chip: its shape, its colour (border or fill), its text's colour, its text
             val (bg, chip, ink, label) = when {
                 lateBy > 0 -> Quad(R.drawable.chip_late, Colors.late, Colors.lateInk, "$lateBy j de retard")
                 due == day -> Quad(R.drawable.chip_due, Colors.due, Colors.due, "auj.")
                 else -> Quad(R.drawable.chip_muted, Colors.line2, Colors.ink2, DUE.format(due))
             }
-            rv.setTextViewText(R.id.due, label)
+            // the flag as a character, in the text's colour: a widget may not recolour a TextView's icon (the card would not show)
+            rv.setTextViewText(R.id.due, "⚑ $label")
             rv.setInt(R.id.due, "setBackgroundResource", bg); rv.back(R.id.due, chip)
-            rv.setTextViewCompoundDrawablesRelative(R.id.due, R.drawable.flag, 0, 0, 0)
-            ink.themed().let { rv.setColorStateList(R.id.due, "setCompoundDrawableTintList", ColorStateList.valueOf(it.light), ColorStateList.valueOf(it.dark)) }
             rv.text(R.id.due, ink)
             rv.setViewVisibility(R.id.due, View.VISIBLE)
         }
