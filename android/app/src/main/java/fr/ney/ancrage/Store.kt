@@ -24,6 +24,9 @@ class Store(context: Context) {
     var problem: String?
         get() = prefs.getString("problem", null)
         set(v) = prefs.edit { putString("problem", v) }
+    var theme: String // the widget's and this app's: Colors.SYSTEM, LIGHT or DARK
+        get() = prefs.getString("theme", null) ?: Colors.SYSTEM
+        set(v) = prefs.edit { putString("theme", v) }
     var coreAt: Long // last fetch of the site's core
         get() = prefs.getLong("coreAt", 0)
         set(v) = prefs.edit { putLong("coreAt", v) }

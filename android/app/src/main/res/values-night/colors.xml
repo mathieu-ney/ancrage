@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="surface">#161A21</color>
-    <color name="surface2">#1C212A</color>
-    <color name="line">#262C36</color>
-    <color name="line2">#363E4B</color>
     <color name="ink">#E6E9EF</color>
     <color name="ink2">#B0B7C4</color>
     <color name="muted">#7C8494</color>
     <color name="late">#F97770</color>
-    <color name="late_ink">#1A0D0D</color>
-    <color name="due">#E1AD63</color>
 </resources>

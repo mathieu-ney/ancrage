@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
 import android.text.SpannableString
@@ -116,7 +117,9 @@ class TasksWidget : AppWidgetProvider() {
         }
 
         private fun views(context: Context): RemoteViews {
-            val today = Today(Store(context))
+            val store = Store(context)
+            Colors.theme = store.theme
+            val today = Today(store)
             return RemoteViews(HEIGHTS.associate { SizeF(110f, it) to build(context, today, it) })
         }
 
@@ -128,9 +131,12 @@ class TasksWidget : AppWidgetProvider() {
 
             // progress: one segment per task, finished first, then in progress, then to do; waiting ones left out (as in the app)
             rv.removeAllViews(R.id.bar)
-            (done.map { R.drawable.seg_done } + doing.map { R.drawable.seg_doing } + todo.map { R.drawable.seg_todo }).take(40).forEach {
-                rv.addView(R.id.bar, RemoteViews(context.packageName, R.layout.segment).apply { setImageViewResource(R.id.seg, it) })
-            }
+            (done.map { R.drawable.seg_done to Colors.ink } + doing.map { R.drawable.seg_doing to Colors.ink } + todo.map { R.drawable.seg_todo to Colors.line })
+                .take(40).forEach { (shape, color) ->
+                    rv.addView(R.id.bar, RemoteViews(context.packageName, R.layout.segment).apply { setImageViewResource(R.id.seg, shape); tint(R.id.seg, color) })
+                }
+            rv.back(android.R.id.background, Colors.surface)
+            rv.back(R.id.add, Colors.ink); rv.tint(R.id.add, Colors.surface)
             rv.setViewVisibility(R.id.bar, if (m.tasks.any { it.optString("state") != "waiting" }) View.VISIBLE else View.INVISIBLE)
             rv.setOnClickPendingIntent(R.id.add, open(context, m.id, add = true))
 
@@ -143,14 +149,16 @@ class TasksWidget : AppWidgetProvider() {
             }
 
             val day = m.day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH).replaceFirstChar { it.uppercase() }
-            rv.setTextViewText(R.id.day, day)
-            rv.setTextViewText(R.id.date, DATE.format(m.day))
+            rv.setTextViewText(R.id.day, day); rv.text(R.id.day, Colors.ink)
+            rv.setTextViewText(R.id.date, DATE.format(m.day)); rv.back(R.id.date, Colors.ink); rv.text(R.id.date, Colors.surface)
+            rv.text(R.id.count, Colors.muted); rv.text(R.id.caption, Colors.muted); rv.text(R.id.note, Colors.late)
+            rv.tint(R.id.refresh, Colors.muted); rv.tint(R.id.settings, Colors.muted)
             val counted = done.size + doing.size + todo.size
             rv.setTextViewText(R.id.count, if (!full && counted > 0) "${done.size} / $counted" else "")
             rv.setViewVisibility(R.id.caprow, if (full) View.VISIBLE else View.GONE)
             rv.setTextViewText(R.id.caption, caption(done.size, doing.size, todo.size, m.tasks.isNotEmpty()))
             rv.setTextViewText(R.id.space, if (m.several) "● " + m.space?.optString("name").orEmpty() else "")
-            if (m.several) { val c = Colors.solid(m.space?.optDouble("hue")); rv.setColorInt(R.id.space, "setTextColor", c.light, c.dark) }
+            if (m.several) rv.text(R.id.space, Colors.solid(m.space?.optDouble("hue")))
             rv.setTextViewText(R.id.note, m.problem ?: "")
             rv.setViewVisibility(R.id.note, if (m.problem != null) View.VISIBLE else View.GONE)
             rv.setOnClickPendingIntent(R.id.head, open(context, m.id))
@@ -181,6 +189,7 @@ class TasksWidget : AppWidgetProvider() {
             rv.setTextViewText(R.id.dname, date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH).replaceFirstChar { it.uppercase() })
             rv.setTextViewText(R.id.ddate, DATE.format(date))
             rv.setViewVisibility(R.id.dnone, if (empty) View.VISIBLE else View.GONE)
+            rv.text(R.id.dname, Colors.ink); rv.text(R.id.ddate, Colors.ink2); rv.text(R.id.dnone, Colors.muted)
             rv.setOnClickFillInIntent(R.id.dayrow, Intent().putExtra("url", link(m.id)))
             return rv
         }
@@ -205,8 +214,8 @@ class TasksWidget : AppWidgetProvider() {
             val hue = if (t.isNull("hue")) null else t.optDouble("hue")
             val title = t.optString("title")
             val since = if (t.isNull("since")) 0 else t.optInt("since")
-            fun tint(id: Int, c: Colors.Pair) = rv.setColorInt(id, "setColorFilter", c.light, c.dark)
-            fun text(id: Int, c: Colors.Pair) = rv.setColorInt(id, "setTextColor", c.light, c.dark)
+            fun tint(id: Int, c: Colors.Pair) = rv.tint(id, c)
+            fun text(id: Int, c: Colors.Pair) = rv.text(id, c)
             when (state) {
                 "doing" -> { // the card in the tag's colour, its title in bold, « EN COURS · DEPUIS 2 J »
                     val solid = Colors.solid(hue)
@@ -246,18 +255,27 @@ class TasksWidget : AppWidgetProvider() {
             if (t.isNull("due")) return
             val due = runCatching { LocalDate.parse(t.optString("due")) }.getOrNull() ?: return
             val lateBy = t.optInt("lateBy")
-            val (bg, flag, color, label) = when {
-                lateBy > 0 -> Quad(R.drawable.chip_late, R.drawable.flag_late_ink, Colors.Pair(0xFFFFFFFF.toInt(), 0xFF1A0D0D.toInt()), "$lateBy j de retard")
-                due == day -> Quad(R.drawable.chip_due, R.drawable.flag_due, Colors.Pair(0xFF9D6300.toInt(), 0xFFE1AD63.toInt()), "auj.")
-                else -> Quad(R.drawable.chip_muted, R.drawable.flag_muted, Colors.ink2, DUE.format(due))
+            // the chip: its shape, its colour (border or fill), its text and flag's colour, its text
+            val (bg, chip, ink, label) = when {
+                lateBy > 0 -> Quad(R.drawable.chip_late, Colors.late, Colors.lateInk, "$lateBy j de retard")
+                due == day -> Quad(R.drawable.chip_due, Colors.due, Colors.due, "auj.")
+                else -> Quad(R.drawable.chip_muted, Colors.line2, Colors.ink2, DUE.format(due))
             }
             rv.setTextViewText(R.id.due, label)
-            rv.setInt(R.id.due, "setBackgroundResource", bg)
-            rv.setTextViewCompoundDrawablesRelative(R.id.due, flag, 0, 0, 0)
-            rv.setColorInt(R.id.due, "setTextColor", color.light, color.dark)
+            rv.setInt(R.id.due, "setBackgroundResource", bg); rv.back(R.id.due, chip)
+            rv.setTextViewCompoundDrawablesRelative(R.id.due, R.drawable.flag, 0, 0, 0)
+            ink.themed().let { rv.setColorStateList(R.id.due, "setCompoundDrawableTintList", ColorStateList.valueOf(it.light), ColorStateList.valueOf(it.dark)) }
+            rv.text(R.id.due, ink)
             rv.setViewVisibility(R.id.due, View.VISIBLE)
         }
-        private data class Quad(val bg: Int, val flag: Int, val color: Colors.Pair, val label: String)
+        private data class Quad(val bg: Int, val chip: Colors.Pair, val ink: Colors.Pair, val label: String)
+
+        // colours, as the theme picked in the app has them (Colors.Pair.themed): of an image, of a text, of a view's background shape
+        private fun RemoteViews.tint(id: Int, c: Colors.Pair) = c.themed().let { setColorInt(id, "setColorFilter", it.light, it.dark) }
+        private fun RemoteViews.text(id: Int, c: Colors.Pair) = c.themed().let { setColorInt(id, "setTextColor", it.light, it.dark) }
+        private fun RemoteViews.back(id: Int, c: Colors.Pair) = c.themed().let {
+            setColorStateList(id, "setBackgroundTintList", ColorStateList.valueOf(it.light), ColorStateList.valueOf(it.dark))
+        }
 
         // nothing left to do today: « Journée bouclée » (as the app's card), or an empty day; not signed in or not loaded yet: why
         private fun fin(context: Context, m: Today, list: Boolean = false): RemoteViews {
@@ -267,23 +285,19 @@ class TasksWidget : AppWidgetProvider() {
             rv.setImageViewResource(R.id.fill, R.drawable.card_inner); rv.setViewVisibility(R.id.fill, View.VISIBLE)
             rv.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, 14f); rv.setInt(R.id.title, "setMaxLines", 1)
             rv.setViewVisibility(R.id.sub, View.GONE); rv.setViewVisibility(R.id.due, View.GONE); rv.setViewVisibility(R.id.days, View.GONE)
-            rv.setImageViewResource(R.id.edge, R.drawable.card_fin)
-            rv.setViewVisibility(R.id.fill, View.GONE)
+            rv.tint(R.id.edge, Colors.line); rv.tint(R.id.fill, Colors.surface2)
             val done = m.of("done").size
             val (icon, title, sub) = when {
                 m.space == null -> Triple(R.drawable.state_ring, m.problem ?: "Actualisation…", null)
-                done > 0 -> Triple(R.drawable.state_done, "Journée bouclée", "$done terminée" + (if (done > 1) "s" else "") +
+                done > 0 -> Triple(R.drawable.state_check, "Journée bouclée", "$done terminée" + (if (done > 1) "s" else "") +
                     m.of("waiting").size.let { if (it > 0) " · $it en attente" else "" })
                 m.tasks.isNotEmpty() -> Triple(R.drawable.state_wait, "Rien à traiter", "${m.tasks.size} en attente")
                 else -> Triple(R.drawable.state_ring, "Aucune tâche aujourd'hui", null)
             }
-            rv.setImageViewResource(R.id.check, icon)
-            if (icon != R.drawable.state_done) rv.setColorInt(R.id.check, "setColorFilter", Colors.muted.light, Colors.muted.dark)
-            rv.setTextViewText(R.id.title, title)
-            rv.setColorInt(R.id.title, "setTextColor", Colors.ink.light, Colors.ink.dark)
+            rv.setImageViewResource(R.id.check, icon); rv.tint(R.id.check, Colors.muted)
+            rv.setTextViewText(R.id.title, title); rv.text(R.id.title, Colors.ink)
             if (sub != null) {
-                rv.setTextViewText(R.id.sub, sub.uppercase(Locale.FRENCH))
-                rv.setColorInt(R.id.sub, "setTextColor", Colors.muted.light, Colors.muted.dark)
+                rv.setTextViewText(R.id.sub, sub.uppercase(Locale.FRENCH)); rv.text(R.id.sub, Colors.muted)
                 rv.setViewVisibility(R.id.sub, View.VISIBLE)
             }
             if (list) rv.setOnClickFillInIntent(R.id.card, Intent().putExtra("url", link(m.id)))
