@@ -10,7 +10,6 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
-import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.util.SizeF
 import android.util.TypedValue
@@ -23,8 +22,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /* The home-screen widget: today's column of one space, as the app draws it (the day, its progress bar, the task in progress in the
-   colour of its tag, the to-dos tinted with theirs, then waiting and finished ones). One widget for every height: on a single row,
-   the bar and the task of the moment; from two rows, the header and every task in a list that scrolls.
+   colour of its tag, the to-dos tinted with theirs; waiting and finished ones stay out, the finished ones counted in the bar).
+   One widget for every height: on a single row, the bar and the task of the moment; from two rows, the header and what is left
+   to do in a list that scrolls.
    A tap on a task's icon finishes it, or reopens it when done: shown at once, sent to the account in the background (Work.setDone).
    A tap on the task opens it in Ancrage (in the list, both go through TapActivity: a list takes one click action only);
    + opens « Nouvelle tâche » there; the day opens the space; ↻ refreshes; ⋯ opens this app. */
@@ -113,7 +113,7 @@ class TasksWidget : AppWidgetProvider() {
             val mini = h < MINI
             val full = h >= FULL
             val rv = RemoteViews(context.packageName, if (mini) R.layout.widget_mini else R.layout.widget)
-            val doing = m.of("doing"); val todo = m.of("todo"); val waiting = m.of("waiting"); val done = m.of("done")
+            val doing = m.of("doing"); val todo = m.of("todo"); val done = m.of("done")
 
             // progress: one segment per task, finished first, then in progress, then to do; waiting ones left out (as in the app)
             rv.removeAllViews(R.id.bar)
@@ -148,15 +148,11 @@ class TasksWidget : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.settings, PendingIntent.getActivity(context, 4,
                 Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
 
-            // every task of the day in a list that scrolls, in the column's order: in progress, to do, then the groups
-            val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2)
+            // what is left to do today in a list that scrolls, in the column's order: in progress, then to do (waiting and finished
+            // ones stay out of the widget; the finished ones still count in the bar)
+            val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
             if (doing.isEmpty() && todo.isEmpty()) items.addItem(0L, fin(context, m, list = true))
             (doing + todo).forEach { items.addItem(key(it), card(context, m, it, wide = true, list = true)) }
-            for ((label, list) in listOf("En attente" to waiting, (if (done.size > 1) "Terminées" else "Terminée") to done)) {
-                if (list.isEmpty()) continue
-                items.addItem(label.hashCode().toLong(), RemoteViews(context.packageName, R.layout.group).apply { setTextViewText(R.id.label, "$label · ${list.size}") })
-                list.forEach { items.addItem(key(it), card(context, m, it, wide = true, list = true)) }
-            }
             rv.setRemoteAdapter(R.id.list, items.build())
             rv.setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(context, 5,
                 Intent(context, TapActivity::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -175,6 +171,11 @@ class TasksWidget : AppWidgetProvider() {
 
         private fun card(context: Context, m: Today, t: JSONObject, wide: Boolean, list: Boolean = false): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.card)
+            // a list reuses the views of cards scrolled away: every property a card may change is set again, from the layout's defaults
+            rv.setImageViewResource(R.id.edge, R.drawable.card_shape); rv.setViewVisibility(R.id.edge, View.VISIBLE)
+            rv.setImageViewResource(R.id.fill, R.drawable.card_inner); rv.setViewVisibility(R.id.fill, View.VISIBLE)
+            rv.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, 14f); rv.setInt(R.id.title, "setMaxLines", 1)
+            rv.setViewVisibility(R.id.sub, View.GONE); rv.setViewVisibility(R.id.due, View.GONE); rv.setViewVisibility(R.id.days, View.GONE)
             val state = t.optString("state")
             val hue = if (t.isNull("hue")) null else t.optDouble("hue")
             val title = t.optString("title")
@@ -192,19 +193,6 @@ class TasksWidget : AppWidgetProvider() {
                     text(R.id.title, Colors.solidInk); text(R.id.sub, Colors.solidInk)
                     rv.setTextViewText(R.id.sub, if (since > 0) "EN COURS · DEPUIS $since J" else "EN COURS")
                     rv.setViewVisibility(R.id.sub, View.VISIBLE)
-                }
-                "waiting" -> { // dashed border, the days it has been waiting
-                    rv.setImageViewResource(R.id.edge, R.drawable.card_dashed); tint(R.id.edge, Colors.edge(hue))
-                    rv.setViewVisibility(R.id.fill, View.GONE)
-                    rv.setImageViewResource(R.id.check, R.drawable.state_wait); tint(R.id.check, Colors.tag(hue))
-                    rv.setTextViewText(R.id.title, title); text(R.id.title, Colors.ink2)
-                    if (since > 0) { rv.setTextViewText(R.id.days, "$since j"); rv.setViewVisibility(R.id.days, View.VISIBLE) }
-                }
-                "done" -> { // no card, struck out
-                    rv.setViewVisibility(R.id.edge, View.GONE); rv.setViewVisibility(R.id.fill, View.GONE)
-                    rv.setImageViewResource(R.id.check, R.drawable.state_done)
-                    rv.setTextViewText(R.id.title, SpannableString(title).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) })
-                    text(R.id.title, Colors.muted)
                 }
                 else -> { // to do: tinted with its tag
                     tint(R.id.edge, Colors.edge(hue)); tint(R.id.fill, Colors.tint(hue))
@@ -249,6 +237,11 @@ class TasksWidget : AppWidgetProvider() {
         // nothing left to do today: « Journée bouclée » (as the app's card), or an empty day; not signed in or not loaded yet: why
         private fun fin(context: Context, m: Today, list: Boolean = false): RemoteViews {
             val rv = RemoteViews(context.packageName, R.layout.card)
+            // a list reuses the views of cards scrolled away: every property a card may change is set again, from the layout's defaults
+            rv.setImageViewResource(R.id.edge, R.drawable.card_shape); rv.setViewVisibility(R.id.edge, View.VISIBLE)
+            rv.setImageViewResource(R.id.fill, R.drawable.card_inner); rv.setViewVisibility(R.id.fill, View.VISIBLE)
+            rv.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, 14f); rv.setInt(R.id.title, "setMaxLines", 1)
+            rv.setViewVisibility(R.id.sub, View.GONE); rv.setViewVisibility(R.id.due, View.GONE); rv.setViewVisibility(R.id.days, View.GONE)
             rv.setImageViewResource(R.id.edge, R.drawable.card_fin)
             rv.setViewVisibility(R.id.fill, View.GONE)
             val done = m.of("done").size
