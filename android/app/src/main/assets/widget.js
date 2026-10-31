@@ -16,14 +16,17 @@ const AncrageWidget = (() => {
     return res === 'ok' ? { d, was } : { why:res };
   }
 
-  // Today in every space: its tasks as they show in today's column (in progress, to do, waiting, done; each in its manual order)
+  // Today in every space: its tasks as they show in today's column (in progress, to do, waiting, done; each in its manual order);
+  // then the AHEAD days after it on screen, as the app's "Adaptatif" view on a phone lays them out (weekend shown or not), with
+  // their to-dos (in progress and waiting ones only ever live on today; finished ones are left out)
+  const AHEAD = 3;
   function view(json, today, now) {
     const { d, why } = load(json, now);
     if (why) return JSON.stringify({ ok:false, why });
     const spaces = d.spaces.map(sp => {
       const s = d.data[sp.id], c = ctxOf(sp, today, now), day = C.anchorDay(today, c.showWe);
       const tags = new Map(s.projects.map(p => [p.id, p]));
-      const tasks = s.tasks.filter(t => C.shownDate(t, c) === day)
+      const on = (date, keep) => s.tasks.filter(t => keep(t) && C.shownDate(t, c) === date)
         .sort((a, b) => ORDER[a.state] - ORDER[b.state] || (a.rank ?? Infinity) - (b.rank ?? Infinity) || (a.created || 0) - (b.created || 0))
         .map(t => {
           const p = tags.get(t.projectId);
@@ -33,7 +36,9 @@ const AncrageWidget = (() => {
           return { id:t.id, title:t.title, state:t.state, tag:p ? p.name : null, hue:p ? p.hue : null, late:C.isLate(t, today),
             repeat:!!t.seriesId, since, due, lateBy:C.isLate(t, today) ? C.dayDiff(today, t.due) : 0 };
         });
-      return { id:sp.id, name:sp.name, hue:sp.hue, day, tasks };
+      const days = [];
+      for (let i = 0, x = C.parse(day); i < AHEAD; i++) { x = C.stepDay(x, 1, c.showWe); days.push({ date:C.iso(x), tasks:on(C.iso(x), t => t.state === 'todo') }); }
+      return { id:sp.id, name:sp.name, hue:sp.hue, day, tasks:on(day, () => true), days };
     });
     return JSON.stringify({ ok:true, spaces });
   }
@@ -58,7 +63,7 @@ const AncrageWidget = (() => {
   }
 
   // the core this file needs: a copy fetched from the site is used only when it passes
-  const fits = () => ['migrate', 'anchorDay', 'shownDate', 'isLate', 'doingDays', 'waitDays', 'dayDiff', 'applyState', 'dropSuccessor', 'tidy', 'snapshotAll', 'stampAll']
+  const fits = () => ['migrate', 'anchorDay', 'shownDate', 'isLate', 'doingDays', 'waitDays', 'dayDiff', 'stepDay', 'parse', 'iso', 'applyState', 'dropSuccessor', 'tidy', 'snapshotAll', 'stampAll']
     .every(k => typeof C[k] === 'function') && Number.isInteger(C.DATA_VERSION);
 
   return { view, set, fits };

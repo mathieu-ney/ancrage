@@ -24,7 +24,7 @@ import java.util.Locale
 /* The home-screen widget: today's column of one space, as the app draws it (the day, its progress bar, the task in progress in the
    colour of its tag, the to-dos tinted with theirs; waiting and finished ones stay out, the finished ones counted in the bar).
    One widget for every height: on a single row, the bar and the task of the moment; from two rows, the header and what is left
-   to do in a list that scrolls.
+   to do in a list that scrolls; from about three, the next days too, as the app's « Adaptatif » view on a phone.
    A tap on a task's icon finishes it, or reopens it when done: shown at once, sent to the account in the background (Work.setDone).
    A tap on the task opens it in Ancrage (in the list, both go through TapActivity: a list takes one click action only);
    + opens « Nouvelle tâche » there; the day opens the space; ↻ refreshes; ⋯ opens this app. */
@@ -69,8 +69,9 @@ class TasksWidget : AppWidgetProvider() {
             for (i in 0 until spaces.length()) {
                 val sp = spaces.getJSONObject(i)
                 if (sp.getString("id") != space) continue
-                val tasks = sp.getJSONArray("tasks")
-                for (j in 0 until tasks.length()) {
+                val lists = listOf(sp.getJSONArray("tasks")) + sp.optJSONArray("days").let { d ->
+                    if (d == null) emptyList() else (0 until d.length()).map { d.getJSONObject(it).getJSONArray("tasks") } }
+                for (tasks in lists) for (j in 0 until tasks.length()) {
                     val t = tasks.getJSONObject(j)
                     if (t.getString("id") == task) t.put("state", if (done) "done" else "todo") // reopened: its former state comes with the refresh
                 }
@@ -83,9 +84,10 @@ class TasksWidget : AppWidgetProvider() {
         private val DUE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
 
         // the heights (dp) a layout is made for: Android shows the tallest one that fits the widget
-        private val HEIGHTS = listOf(50f, 110f, 190f)
+        private val HEIGHTS = listOf(50f, 110f, 190f, 260f)
         private const val MINI = 110f  // below: a single row (bar, one task, +)
         private const val FULL = 190f  // from: the caption under the bar
+        private const val DAYS = 260f  // from: the days after today, as « Adaptatif » on a phone
 
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -102,6 +104,15 @@ class TasksWidget : AppWidgetProvider() {
             val problem: String? = store.problem
             val day: LocalDate = space?.optString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
             fun of(state: String) = tasks.filter { it.optString("state") == state }
+            // the days after today (AncrageWidget.view): each with its to-dos (one just ticked in the widget left out)
+            val days: List<kotlin.Pair<LocalDate, List<JSONObject>>> = space?.optJSONArray("days")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    val d = a.getJSONObject(i)
+                    val date = runCatching { LocalDate.parse(d.optString("date")) }.getOrNull() ?: return@mapNotNull null
+                    val ts = d.optJSONArray("tasks")?.let { t -> (0 until t.length()).map { t.getJSONObject(it) } } ?: emptyList()
+                    date to ts.filter { it.optString("state") == "todo" }
+                }
+            } ?: emptyList()
         }
 
         private fun views(context: Context): RemoteViews {
@@ -150,15 +161,29 @@ class TasksWidget : AppWidgetProvider() {
 
             // what is left to do today in a list that scrolls, in the column's order: in progress, then to do (waiting and finished
             // ones stay out of the widget; the finished ones still count in the bar)
-            val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+            val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2)
             if (doing.isEmpty() && todo.isEmpty()) items.addItem(0L, fin(context, m, list = true))
             (doing + todo).forEach { items.addItem(key(it), card(context, m, it, wide = true, list = true)) }
+            // tall enough: the next days on screen, each under its heading, with its to-dos
+            if (h >= DAYS) m.days.forEach { (date, tasks) ->
+                items.addItem(date.hashCode().toLong() shl 1, dayHead(context, m, date, tasks.isEmpty()))
+                tasks.forEach { items.addItem(key(it), card(context, m, it, wide = true, list = true)) }
+            }
             rv.setRemoteAdapter(R.id.list, items.build())
             rv.setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(context, 5,
                 Intent(context, TapActivity::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             return rv
         }
         private fun key(t: JSONObject) = t.optString("id").hashCode().toLong() shl 1 or 1L
+
+        private fun dayHead(context: Context, m: Today, date: LocalDate, empty: Boolean): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.day_head)
+            rv.setTextViewText(R.id.dname, date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.FRENCH).replaceFirstChar { it.uppercase() })
+            rv.setTextViewText(R.id.ddate, DATE.format(date))
+            rv.setViewVisibility(R.id.dnone, if (empty) View.VISIBLE else View.GONE)
+            rv.setOnClickFillInIntent(R.id.dayrow, Intent().putExtra("url", link(m.id)))
+            return rv
+        }
 
         // the caption under the bar, as in the app: « 2 terminées · 1 en cours · 8 à faire »
         private fun caption(done: Int, doing: Int, todo: Int, any: Boolean): String {
