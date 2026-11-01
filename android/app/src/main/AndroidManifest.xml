@@ -57,6 +57,19 @@
             </intent-filter>
         </activity>
 
+        <!-- what LauncherActivity uses besides, declared as in Google's TWA template (Bubblewrap): the « site settings » shortcut
+             it enables or disables at every launch (undeclared, the app crashed as soon as Chrome had opened), the return to an Ancrage
+             already open, the WebView when no browser can show it -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="@string/site" />
+        </activity>
+        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
+            android:configChanges="orientation|screenSize" />
+
         <!-- the widget's settings: opened by its ⋯, by the widget before sign-in, and by a long press on the app's icon (shortcuts.xml);
              a task of its own, apart from Ancrage's -->
         <activity
