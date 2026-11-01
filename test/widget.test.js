@@ -119,3 +119,22 @@ test('widget : les jours suivants, comme la vue Adaptatif sur téléphone (à fa
   assert.deepEqual(view(JSON.stringify(r), FRI).spaces[0].days.map(x => [x.date, x.tasks.map(t => t.id)]),
     [[SAT, ['d']], ['2026-10-04', []], [NEXT_MON, ['b', 'a']]]); // week-end affiché ; non planifiées activées : e n'a plus de jour
 });
+
+test('widget : les deadlines du jour, pour les notifications', () => {
+  const series = [{ id:'s1', every:1, unit:'week', start:TUE, last:TUE, tpl:{ title:'Point hebdo', projectId:'int', note:'' } }];
+  const json = copy([
+    task('a', 'todo', TUE, { due:TUE }), task('b', 'doing', '2026-09-28', { due:'2026-10-02' }),   // aujourd'hui ; plus tard
+    task('c', 'todo', '2026-09-25', { due:'2026-09-25' }), task('d', 'waiting', '2026-09-25', { due:'2026-09-28' }), // en retard, reportées
+    task('e', 'done', TUE, { due:TUE }), task('f', 'todo', TUE), task('g', 'todo', WED, { due:WED }),    // terminée, sans deadline, demain
+    task('h', 'todo', TUE, { title:'Point hebdo', projectId:'int', seriesId:'s1', occ:TUE, due:TUE })      // récurrente : gardée
+  ], { series });
+  const v = view(json, TUE);
+  assert.deepEqual(v.deadlines.map(t => t.id), ['b', 'a', 'c', 'h', 'd']);
+  assert.deepEqual(v.deadlines.find(t => t.id === 'c'),
+    { space:C.MAIN, spaceName:'Principal', id:'c', title:'Tâche c', state:'todo', tag:'Portail RH', due:'2026-09-25', late:true, lateBy:4, repeat:false });
+  assert.equal(v.deadlines.find(t => t.id === 'h').repeat, true);
+  // week-end masqué : le samedi, l'espace montre lundi, rien n'est annoncé
+  assert.deepEqual(view(copy([task('a', 'todo', NEXT_MON, { due:NEXT_MON })]), SAT).deadlines, []);
+  const r = JSON.parse(copy([task('a', 'todo', SAT, { due:SAT })])); r.spaces[0].we = true;
+  assert.deepEqual(view(JSON.stringify(r), SAT).deadlines.map(t => t.id), ['a']);
+});

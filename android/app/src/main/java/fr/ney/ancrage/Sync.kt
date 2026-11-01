@@ -74,12 +74,14 @@ class Sync(private val context: Context) {
             else "Les tâches du compte sont illisibles.")
         store.view = view; store.day = today; store.at = System.currentTimeMillis(); store.problem = null
         TasksWidget.updateAll(context)
+        Notifier.update(context)
     }
 
     private fun show(view: org.json.JSONObject?, problem: String) {
         if (view == null) store.clear()
         store.problem = problem
         TasksWidget.updateAll(context)
+        Notifier.update(context)
     }
 
     private class Refused(val why: String) : Exception(why)
