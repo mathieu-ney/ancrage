@@ -9,4 +9,6 @@
     <color name="late">#C92F33</color>
     <color name="icon_bg">#141413</color>
     <color name="icon_fg">#FAF9F5</color>
+    <color name="icon_tag">#D35F00</color> <!-- the tag « widget » of the icon: oklch(.62 .17 50), an orange of the tags -->
+    <color name="icon_tag_ink">#FFFFFF</color>
 </resources>
