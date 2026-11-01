@@ -1398,8 +1398,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     <p class="sr-only" id="sr-status" role="status"></p>
     <div class="sr-foot" aria-hidden="true">
       <span><span class="kbd">↑</span><span class="kbd">↓</span>choisir</span>
-      <span><span class="kbd">Entrée</span>aller à la tâche</span>
-      <span><span class="kbd">Maj</span><span class="kbd">Entrée</span>ouvrir le détail</span>
+      <span><span class="kbd">Entrée</span>ouvrir la tâche</span>
       <span><span class="kbd">Échap</span>fermer</span>
     </div>
   </div>
@@ -4282,7 +4281,7 @@ const AncrageCore = (() => {
 
   /* ---------- search (S): title, note and tag of every task, whatever the week and the tag filter ----------
      Every word typed must be found somewhere (accents, case and ’ / ' do not count). Open tasks first, by day
-     (the unplanned ones last), then finished ones, latest first. Entrée or a click goes to the task, Maj + Entrée opens its detail. */
+     (the unplanned ones last), then finished ones, latest first. Entrée or a click goes to the task (its week on screen) and opens its detail. */
   const search = $('#search'), srInput = $('#sr-input'), srList = $('#sr-list'), srEmpty = $('#sr-empty'), srStatus = $('#sr-status');
   const SR_MAX = 50; // rows per group; past that, a line asks for more words
   const FOLD = { 'œ':'oe', 'Œ':'oe', 'æ':'ae', 'Æ':'ae', 'ß':'ss', '’':"'", '‘':"'" };
@@ -4385,9 +4384,9 @@ const AncrageCore = (() => {
     runSearch();
   }
   // a found task: its week on screen if needed (an unplanned one: the panel opened), its group unfolded, the tag filter lifted if it
-  // hides it; it is selected (keyboard focus)
+  // hides it; it is selected (keyboard focus) and its detail opens (closing it hands the focus back to the task)
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  function jumpTo(t, detail) {
+  function jumpTo(t, detail = true) { // detail: false from a widget link, which only brings to the task
     search.close();
     const d = shownDate(t);
     reveal(t);
@@ -4401,11 +4400,16 @@ const AncrageCore = (() => {
     const el = grid.querySelector(`.task[data-id="${t.id}"]`); if (!el) return;
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block:'center', behavior:reduceMotion.matches ? 'auto' : 'smooth' });
-    const check = el.querySelector('.check');
-    el.classList.add('picked'); // selected as from the keyboard, until the focus leaves it
-    check.addEventListener('blur', () => el.classList.remove('picked'), { once:true });
-    check.focus({ preventScroll:true });
-    if (detail) openEditor(t);
+    // selected as from the keyboard, until the focus leaves it; with the detail, once it closes and hands the focus back to the task
+    const pick = () => {
+      const c = document.activeElement, li = c?.closest?.('.task');
+      if (editor.open || !li) return;
+      li.classList.add('picked');
+      c.addEventListener('blur', () => li.classList.remove('picked'), { once:true });
+    };
+    el.querySelector('.check').focus({ preventScroll:true });
+    if (detail) { openEditor(t); editor.addEventListener('close', pick, { once:true }); }
+    else pick();
   }
   $('#search-btn').onclick = openSearch;
   $('#sr-close').onclick = () => search.close();
@@ -4417,10 +4421,10 @@ const AncrageCore = (() => {
       if (srRows.length) { srAt = Math.max(0, Math.min(srRows.length - 1, srAt + (e.key === 'ArrowDown' ? 1 : -1))); syncActive(); }
     } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      if (srRows[srAt]) jumpTo(srRows[srAt].t, e.shiftKey);
+      if (srRows[srAt]) jumpTo(srRows[srAt].t);
     }
   });
-  srList.addEventListener('click', e => { const o = e.target.closest('.sr-opt'); if (o) jumpTo(srRows[+o.dataset.i].t, e.shiftKey); });
+  srList.addEventListener('click', e => { const o = e.target.closest('.sr-opt'); if (o) jumpTo(srRows[+o.dataset.i].t); });
   srList.addEventListener('mousemove', e => { const o = e.target.closest('.sr-opt'); if (o && +o.dataset.i !== srAt) { srAt = +o.dataset.i; syncActive(false); } });
 
   /* ---------- workspaces: the space shown (next to the logo, from 2 spaces on), the list to switch, the manager ---------- */
@@ -4840,7 +4844,7 @@ const AncrageCore = (() => {
   };
 
   /* ---------- links from the Android widget (android/): #espace=<id> opens that space; with &tache=<id>, brings to the task (as a
-     search result does); with &ajouter, opens "Nouvelle tâche" there. Read on load and when the address changes (the installed app
+     search result does, its detail left closed); with &ajouter, opens "Nouvelle tâche" there. Read on load and when the address changes (the installed app
      already open), then taken out of the address. A space or task not here yet (the account's copy still on its way) is looked for
      again with each copy taken, for a few seconds ---------- */
   let link = null;
@@ -4858,7 +4862,7 @@ const AncrageCore = (() => {
     const t = link.task && db.tasks.find(x => x.id === link.task);
     if (link.task && !t) return;
     const add = link.add; link = null;
-    if (t) jumpTo(t);
+    if (t) jumpTo(t, false);
     else if (add && !creator.open) openCreator();
   }
   addEventListener('hashchange', readLink);
