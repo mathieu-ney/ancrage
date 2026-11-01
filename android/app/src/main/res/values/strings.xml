@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ancrage</string>
+    <string name="app_name">Ancrage Widget</string>
     <string name="widget_name">Ancrage · Aujourd\'hui</string>
     <string name="widget_description">Les tâches du jour ; toucher une tâche la termine.</string>
 </resources>
