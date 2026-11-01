@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ancrage</string>
-    <string name="settings_name">Widget Ancrage</string>
     <string name="widget_name">Ancrage · Aujourd\'hui</string>
     <string name="widget_description">Les tâches du jour ; toucher une tâche la termine.</string>
-    <string name="shortcut_settings">Réglages du widget</string>
-    <!-- Ancrage, shown by the app in Chrome (Trusted Web Activity); Core.SITE is the same address -->
-    <string name="site" translatable="false">https://ancrage-tasks.web.app/ancrage.html</string>
-    <!-- the site whose pages this app shows without the address bar: it must say the same of this app, in
-         https://ancrage-tasks.web.app/.well-known/assetlinks.json (assetlinks.json at the root of the repository) -->
-    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://ancrage-tasks.web.app\"}}]</string>
 </resources>

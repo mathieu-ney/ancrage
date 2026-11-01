@@ -75,7 +75,6 @@ dependencies {
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
-    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.7.4") // Ancrage itself, in Chrome (TWA)
     implementation("androidx.javascriptengine:javascriptengine:1.0.0")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
     implementation("androidx.work:work-runtime-ktx:2.10.2")

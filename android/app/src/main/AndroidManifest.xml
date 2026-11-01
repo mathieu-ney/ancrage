@@ -3,13 +3,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- the browsers that can show Ancrage (Trusted Web Activity), visible to the app from Android 11 on -->
-    <queries>
-        <intent>
-            <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
-    </queries>
-
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -17,66 +10,14 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
-        <!-- the site this app may show without the address bar; the site says the same of this app (assetlinks.json) -->
-        <meta-data
-            android:name="asset_statements"
-            android:resource="@string/asset_statements" />
-
-        <!-- Ancrage itself: the site, full screen in Chrome (Trusted Web Activity). Opened by the app's icon, and by the widget on a
-             link (#espace=…&tache=…), given as the intent's data -->
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
-            android:alwaysRetainTaskState="true"
-            android:exported="true"
-            android:label="@string/app_name">
-            <meta-data
-                android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="@string/site" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
-                android:resource="@color/bar" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
-                android:resource="@color/bar" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK"
-                android:resource="@color/bar_dark" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK"
-                android:resource="@color/bar_dark" />
-            <!-- Ancrage already open: the widget's link loads in it (a change of #…, read by ancrage.html), no second window -->
-            <meta-data
-                android:name="android.support.customtabs.trusted.LAUNCH_HANDLER_CLIENT_MODE"
-                android:value="navigate-existing" />
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
+            android:name=".MainActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- what LauncherActivity uses besides, declared as in Google's TWA template (Bubblewrap): the « site settings » shortcut
-             it enables or disables at every launch (undeclared, the app crashed as soon as Chrome had opened), the return to an Ancrage
-             already open, the WebView when no browser can show it -->
-        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
-            <meta-data
-                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
-                android:value="@string/site" />
-        </activity>
-        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
-        <activity
-            android:name="com.google.androidbrowserhelper.trusted.WebViewFallbackActivity"
-            android:configChanges="orientation|screenSize" />
-
-        <!-- the widget's settings: opened by its ⋯, by the widget before sign-in, and by a long press on the app's icon (shortcuts.xml);
-             a task of its own, apart from Ancrage's -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="true"
-            android:label="@string/settings_name"
-            android:taskAffinity="fr.ney.ancrage.widget" />
 
         <activity
             android:name=".TapActivity"
