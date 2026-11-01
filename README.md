@@ -7,7 +7,7 @@ L'application tient dans un seul fichier : [`ancrage.html`](ancrage.html).
 ## Utilisation
 
 - **En ligne** : https://ancrage-tasks.web.app (Firebase Hosting).
-- **Sur mobile** : ouvrir l'adresse ci-dessus, puis « Installer l'application » (Chrome Android) ou Partager → « Sur l'écran d'accueil » (Safari iOS). L'application s'ouvre ensuite sans réseau grâce au service worker (`sw.js`).
+- **Sur mobile** : ouvrir l'adresse ci-dessus, puis « Installer l'application » (Chrome Android) ou Partager → « Sur l'écran d'accueil » (Safari iOS). L'application s'ouvre ensuite sans réseau grâce au service worker (`sw.js`). Sur Android, l'[appli Android](#appli-android) fait la même chose, avec le widget en plus.
 - **En local** : ouvrir `ancrage.html` dans un navigateur (double-clic), ou lancer le serveur de test :
 
   ```bash
@@ -79,18 +79,28 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
 - **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (Paramètres → Compte) efface le document et le compte, pas la copie locale.
 - Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
 
-## Widget Android
+## Appli Android
 
-Une petite appli Android ([`android/`](android), Kotlin) pose sur l'écran d'accueil un widget « Aujourd'hui » : la colonne d'aujourd'hui d'un espace, dessinée comme dans l'appli (couleurs, cartes teintées par tag, mode sombre ; polices du système : un widget ne peut pas charger celles de l'appli). Ancrage reste l'appli web : l'appli Android ne sert qu'au widget.
+Une petite appli Android ([`android/`](android), Kotlin) : son icône ouvre Ancrage, et elle pose sur l'écran d'accueil un widget « Aujourd'hui ».
+
+- **Ancrage** : le site lui-même, en plein écran dans Chrome, sans barre d'adresse (Trusted Web Activity, bibliothèque `androidbrowserhelper`). Rien n'est embarqué dans l'APK : une publication du site arrive sans nouvelle version de l'appli. Chrome garde les données du site (tâches, compte connecté), les mêmes que dans un onglet ou l'appli installée depuis Chrome, qu'on peut désinstaller (sinon deux icônes Ancrage).
+  - La barre d'adresse est masquée parce que le site déclare l'appli : [`assetlinks.json`](assetlinks.json), servi à `https://ancrage-tasks.web.app/.well-known/assetlinks.json` (réécriture dans `firebase.json` : le dossier `.well-known` serait ignoré par l'hébergement, comme tout nom commençant par un point), avec le nom de package et l'empreinte SHA-256 de la clé de signature. Une empreinte qui ne correspond pas à l'APK installé : Ancrage s'ouvre quand même, avec la barre d'adresse.
+  - Barres d'état et de navigation : la couleur du fond de la page, claire ou sombre selon le réglage du téléphone (le thème choisi dans Ancrage n'est pas connu d'Android).
+  - Sans Chrome (ou un navigateur qui sait le faire), Ancrage s'ouvre dans un onglet personnalisé, avec la barre d'adresse.
+- **Réglages du widget** (« Widget Ancrage ») : appui long sur l'icône → « Réglages du widget », ou ⋯ dans le widget, ou le widget lui-même tant qu'aucun compte n'est connecté.
+
+### Widget
+
+Le widget « Aujourd'hui » : la colonne d'aujourd'hui d'un espace, dessinée comme dans l'appli (couleurs, cartes teintées par tag, mode sombre ; polices du système : un widget ne peut pas charger celles de l'appli).
 
 - **Un widget, toutes les hauteurs** : on le redimensionne, il s'adapte. Sur une rangée, la barre de progression, la tâche du moment (celle en cours, sinon la prochaine à faire, sinon « Journée bouclée ») et +. Dès deux rangées, l'en-tête (le jour, sa date, terminées / à traiter, ↻, ⋯, +) et ce qui reste à faire dans une liste qui défile : en cours (carte pleine de la couleur de son tag, « En cours · depuis N j »), puis à faire (teintées de leur tag, deadline en pastille, rouge en retard). Les tâches en attente et terminées n'y figurent pas ; les terminées comptent dans la barre. Assez haut, la légende de la barre (« 2 terminées · 1 en cours · 8 à faire ») ; dès trois rangées environ, les 3 jours suivants, comme la vue Adaptatif sur téléphone (week-end selon le réglage de l'espace) : chaque jour sous son en-tête, avec ses tâches à faire (« Rien de prévu » s'il n'en a pas).
-- **Toucher l'icône d'une tâche** la termine : elle quitte la liste (la décocher se fait dans Ancrage). Le widget l'affiche aussitôt ; la modification part vers le compte en arrière-plan, dès qu'il y a du réseau. **Toucher la tâche** l'ouvre dans Ancrage (l'appli installée, sinon le site) ; **+** ouvre « Nouvelle tâche » dans l'espace du widget ; le jour ouvre l'espace ; ↻ actualise, ⋯ ouvre l'appli Android.
+- **Toucher l'icône d'une tâche** la termine : elle quitte la liste (la décocher se fait dans Ancrage). Le widget l'affiche aussitôt ; la modification part vers le compte en arrière-plan, dès qu'il y a du réseau. **Toucher la tâche** l'ouvre dans Ancrage, celui de l'appli Android (déjà ouvert, il y va sans nouvelle fenêtre) ; **+** ouvre « Nouvelle tâche » dans l'espace du widget ; le jour ouvre l'espace ; ↻ actualise, ⋯ ouvre les réglages du widget.
 - **Liens vers Ancrage** : `ancrage.html#espace=<id>` ouvre cet espace ; avec `&tache=<id>`, amène à la tâche (comme un résultat de recherche) ; avec `&ajouter`, ouvre « Nouvelle tâche ». Lus au chargement et quand l'adresse change (appli déjà ouverte), puis retirés de l'adresse ; un espace ou une tâche pas encore arrivés du compte sont attendus quelques secondes.
-- **Compte** : l'appli se connecte avec Google au même compte Firebase qu'Ancrage et lit le même document `users/{uid}` ; sans compte, pas de widget. Elle écrit comme l'appli web : une transaction sur la copie du compte, `by: "android"`, les éléments changés datés (`mt`) pour la fusion. Les règles Firestore ne changent pas.
+- **Compte** : les réglages du widget se connectent avec Google au même compte Firebase qu'Ancrage et lisent le même document `users/{uid}` ; sans compte, pas de widget. C'est une connexion à part de celle d'Ancrage (dans Chrome) : même compte, mais chacun la sienne. Elle écrit comme l'appli web : une transaction sur la copie du compte, `by: "android"`, les éléments changés datés (`mt`) pour la fusion. Les règles Firestore ne changent pas.
 - **Les mêmes règles que l'appli** : le widget fait tourner le script `ancrage-core` d'`ancrage.html` (dans le moteur JavaScript d'Android, celui d'Android System WebView), plus [`widget.js`](android/app/src/main/assets/widget.js) par-dessus : jour où s'affiche une tâche, week-end masqué, changement d'état, occurrence suivante d'une tâche récurrente, dates de fusion. Le cœur est celui du site, relu au plus une fois par jour : une publication du site atteint le widget sans nouvel APK ; à défaut, la copie faite à la compilation. Une copie du compte faite par une version plus récente d'Ancrage est affichée mais pas modifiée (comme dans l'appli).
-- **Espace affiché** : celui choisi dans l'appli Android (dès deux espaces), sinon le premier.
-- **Thème** (appli Android) : Système, Clair ou Sombre, pour le widget et l'écran de l'appli Android ; Système suit le réglage du téléphone.
-- **Actualisation** : toutes les 30 minutes, juste après minuit, à l'ouverture de l'appli Android, par ↻ et après chaque tâche touchée. Une modification faite dans Ancrage n'arrive donc pas en direct sur le widget.
+- **Espace affiché** : celui choisi dans les réglages du widget (dès deux espaces), sinon le premier.
+- **Thème** (réglages du widget) : Système, Clair ou Sombre, pour le widget et l'écran de ses réglages ; Système suit le réglage du téléphone.
+- **Actualisation** : toutes les 30 minutes, juste après minuit, à l'ouverture des réglages du widget, par ↻ et après chaque tâche touchée. Une modification faite dans Ancrage n'arrive donc pas en direct sur le widget.
 - Android 12 ou plus.
 
 **Mise en place** (une fois) :
@@ -102,7 +112,7 @@ Une petite appli Android ([`android/`](android), Kotlin) pose sur l'écran d'acc
    keytool -genkeypair -keystore ancrage.jks -alias ancrage -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Ancrage"
    ```
 
-   puis afficher ses empreintes et ajouter le SHA-1 et le SHA-256 à l'application Android dans la console Firebase (nécessaire à la connexion Google) :
+   puis afficher ses empreintes et ajouter le SHA-1 et le SHA-256 à l'application Android dans la console Firebase (nécessaire à la connexion Google ; le SHA-256 sert aussi à l'étape 5) :
 
    ```bash
    keytool -list -v -keystore ancrage.jks -alias ancrage
@@ -110,8 +120,9 @@ Une petite appli Android ([`android/`](android), Kotlin) pose sur l'écran d'acc
 
 3. Télécharger `google-services.json` (même page de la console, après l'ajout des empreintes) dans `android/app/` et le versionner : il ne contient que des identifiants publics, comme la configuration Firebase déjà présente dans `ancrage.html`.
 4. Secrets du dépôt (Settings → Secrets and variables → Actions) : `ANDROID_KEYSTORE`, le fichier en base64 (`base64 -w0 ancrage.jks`), et `ANDROID_KEYSTORE_PASSWORD`, son mot de passe.
+5. Le SHA-256 de la clé (sous la forme `AB:CD:…`, comme l'affiche `keytool`) dans [`assetlinks.json`](assetlinks.json), `sha256_cert_fingerprints`, puis publier le site. Vérifier : https://ancrage-tasks.web.app/.well-known/assetlinks.json.
 
-**Publier** : automatique à chaque push sur `main` qui touche `android/` ([`.github/workflows/android.yml`](.github/workflows/android.yml)), relançable depuis l'onglet Actions. L'APK va dans la release GitHub [`android`](https://github.com/mathieu-ney/ancrage/releases/tag/android), `ancrage.apk`, remplacé à chaque version ; rien n'est gardé dans le stockage d'Actions (ni artefact, ni cache). Sur le téléphone : télécharger `ancrage.apk`, l'ouvrir (autoriser l'installation depuis le navigateur la première fois), ouvrir l'appli Ancrage, se connecter, puis « Ajouter le widget » (ou appui long sur l'écran d'accueil → Widgets → Ancrage). Une mise à jour s'installe par-dessus, de la même façon.
+**Publier** : automatique à chaque push sur `main` qui touche `android/` ([`.github/workflows/android.yml`](.github/workflows/android.yml)), relançable depuis l'onglet Actions. L'APK va dans la release GitHub [`android`](https://github.com/mathieu-ney/ancrage/releases/tag/android), `ancrage.apk`, remplacé à chaque version ; rien n'est gardé dans le stockage d'Actions (ni artefact, ni cache). Sur le téléphone : télécharger `ancrage.apk`, l'ouvrir (autoriser l'installation depuis le navigateur la première fois), puis appui long sur l'écran d'accueil → Widgets → Ancrage, toucher le widget et se connecter (ou appui long sur l'icône Ancrage → « Réglages du widget », se connecter, « Ajouter le widget »). Une mise à jour s'installe par-dessus, de la même façon.
 
 **Compiler à la main** (SDK Android et JDK 17 ou plus ; APK non signé sans le keystore) :
 

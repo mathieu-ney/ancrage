@@ -4,8 +4,6 @@ import android.app.UiModeManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
@@ -29,8 +27,8 @@ import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-/* The app around the widget: the Google account whose tasks it shows (the same as in Ancrage), the space it shows, its theme, adding
-   it to the home screen. Ancrage itself stays the web app. */
+/* The widget's settings: the Google account whose tasks it shows (the same as in Ancrage), the space it shows, its theme, adding
+   it to the home screen. Ancrage itself is the web app, which the app's icon opens in Chrome (LauncherActivity, AndroidManifest.xml). */
 class MainActivity : ComponentActivity() {
     private val store by lazy { Store(this) }
     private lateinit var who: TextView
@@ -50,7 +48,7 @@ class MainActivity : ComponentActivity() {
 
         account.setOnClickListener { if (Firebase.auth.currentUser == null) signIn() else signOut() }
         findViewById<Button>(R.id.refresh).setOnClickListener { refresh() }
-        findViewById<Button>(R.id.open).setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Core.SITE))) }
+        findViewById<Button>(R.id.open).setOnClickListener { startActivity(TasksWidget.ancrage(this, Core.SITE)) }
         findViewById<Button>(R.id.pin).setOnClickListener {
             AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, TasksWidget::class.java), null, null)
         }

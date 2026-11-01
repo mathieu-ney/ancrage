@@ -9,4 +9,8 @@
     <color name="late">#C92F33</color>
     <color name="icon_bg">#141413</color>
     <color name="icon_fg">#FAF9F5</color>
+    <!-- the status and navigation bars around Ancrage (the TWA): the page background (its bg variable), light and dark; the light one while
+         the phone is light, the dark one while it is dark (Ancrage's own theme is not known to Android) -->
+    <color name="bar">#ECEFF3</color>
+    <color name="bar_dark">#0E1116</color>
 </resources>
