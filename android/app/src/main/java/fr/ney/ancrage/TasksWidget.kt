@@ -37,7 +37,7 @@ class TasksWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) = Work.refreshNow(context)
 
-    override fun onDisabled(context: Context) = Work.cancel(context)
+    override fun onDisabled(context: Context) { if (!Store(context).notify) Work.cancel(context) } // the notifications still refresh
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -53,12 +53,14 @@ class TasksWidget : AppWidgetProvider() {
         const val REFRESH = "fr.ney.ancrage.REFRESH"
         const val MIDNIGHT = "fr.ney.ancrage.MIDNIGHT"
 
-        /** A task's icon tapped (extras space, task, done): shown at once, sent to the account in the background. */
+        /** A task's icon tapped, or « Terminer » on its notification (extras space, task, done): shown at once, sent to the account
+            in the background. */
         fun tap(context: Context, intent: Intent) {
             val space = intent.getStringExtra("space") ?: return
             val task = intent.getStringExtra("task") ?: return
             val done = intent.getBooleanExtra("done", true)
             shownAs(context, space, task, done)
+            if (done) Notifier.done(context, space, task)
             Work.setDone(context, space, task, done)
         }
 

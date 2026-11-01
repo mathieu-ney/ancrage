@@ -1,5 +1,7 @@
 package fr.ney.ancrage
 
+import android.Manifest
+import android.app.TimePickerDialog
 import android.app.UiModeManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -12,8 +14,10 @@ import android.view.View
 import android.widget.Button
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -29,8 +33,8 @@ import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-/* The app around the widget: the Google account whose tasks it shows (the same as in Ancrage), the space it shows, its theme, adding
-   it to the home screen. Ancrage itself stays the web app. */
+/* The app around the widget: the Google account whose tasks it shows (the same as in Ancrage), the space it shows, its theme, the
+   notifications of today's deadlines and their time, adding it to the home screen. Ancrage itself stays the web app. */
 class MainActivity : ComponentActivity() {
     private val store by lazy { Store(this) }
     private lateinit var who: TextView
@@ -38,6 +42,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var spaces: RadioGroup
     private lateinit var spacesTitle: TextView
     private lateinit var status: TextView
+    private lateinit var notify: Switch
+    private lateinit var notifyAt: Button
+    // Android 13+: notifications need the user's permission, asked when they are turned on
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) setNotify(true)
+        else { notify.isChecked = false; status.text = "Notifications refusées : autorisez-les dans les réglages d'Android (Applis → Ancrage Widget)." }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +58,8 @@ class MainActivity : ComponentActivity() {
         spaces = findViewById(R.id.spaces)
         spacesTitle = findViewById(R.id.spaces_title)
         status = findViewById(R.id.status)
+        notify = findViewById(R.id.notify)
+        notifyAt = findViewById(R.id.notify_at)
 
         account.setOnClickListener { if (Firebase.auth.currentUser == null) signIn() else signOut() }
         findViewById<Button>(R.id.refresh).setOnClickListener { refresh() }
@@ -65,6 +78,17 @@ class MainActivity : ComponentActivity() {
             TasksWidget.updateAll(this)
             applyTheme(this, picked) // this screen redrawn in it
         }
+        notify.isChecked = store.notify && Notifier.allowed(this)
+        notify.setOnCheckedChangeListener { _, on ->
+            if (on == (store.notify && Notifier.allowed(this))) return@setOnCheckedChangeListener
+            if (on && !Notifier.allowed(this)) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else setNotify(on)
+        }
+        notifyAt.setOnClickListener {
+            TimePickerDialog(this, { _, h, m ->
+                store.notifyAt = h * 60 + m
+                showNotify(); Work.morning(this); Notifier.update(this)
+            }, store.notifyAt / 60, store.notifyAt % 60, true).show()
+        }
         spaces.setOnCheckedChangeListener { group, id ->
             val tag = group.findViewById<RadioButton>(id)?.tag as? String ?: return@setOnCheckedChangeListener
             if (tag != store.space) { store.space = tag; TasksWidget.updateAll(this) }
@@ -75,6 +99,21 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         show()
         if (Firebase.auth.currentUser != null) refresh()
+    }
+
+    private fun setNotify(on: Boolean) {
+        store.notify = on
+        if (on) Work.schedule(this)
+        else if (AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, TasksWidget::class.java)).isEmpty()) Work.cancel(this)
+        else Work.morning(this) // off: its alarm goes, the widget's refreshes stay
+        Notifier.update(this)
+        showNotify()
+    }
+
+    private fun showNotify() {
+        notify.isChecked = store.notify && Notifier.allowed(this) // the permission may have been withdrawn meanwhile
+        notifyAt.text = "Chaque jour à %d:%02d".format(store.notifyAt / 60, store.notifyAt % 60)
+        notifyAt.isEnabled = notify.isChecked
     }
 
     private fun show() {
@@ -99,6 +138,7 @@ class MainActivity : ComponentActivity() {
         status.text = store.problem ?: if (store.at > 0)
             "Widget à jour " + DateUtils.getRelativeTimeSpanString(store.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + "."
         else ""
+        showNotify()
         findViewById<Button>(R.id.pin).visibility =
             if (AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported) View.VISIBLE else View.GONE
     }
@@ -145,6 +185,7 @@ class MainActivity : ComponentActivity() {
         store.clear(); store.space = null
         store.problem = "Connectez-vous dans l'appli Ancrage du téléphone."
         TasksWidget.updateAll(this@MainActivity)
+        Notifier.update(this@MainActivity)
         show()
     }
 }

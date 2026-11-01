@@ -40,7 +40,11 @@ const AncrageWidget = (() => {
       for (let i = 0, x = C.parse(day); i < AHEAD; i++) { x = C.stepDay(x, 1, c.showWe); days.push({ date:C.iso(x), tasks:on(C.iso(x), t => t.state === 'todo') }); }
       return { id:sp.id, name:sp.name, hue:sp.hue, day, tasks:on(day, () => true), days };
     });
-    return JSON.stringify({ ok:true, spaces });
+    // what the notifications announce: in every space, today's open tasks with a deadline (any date: today, later or past; recurring
+    // ones too), in the column's order. None on a hidden weekend: the space's "today" is then Monday, announced on Monday
+    const deadlines = spaces.flatMap(sp => sp.day !== today ? [] : sp.tasks.filter(t => t.due)
+      .map(t => ({ space:sp.id, spaceName:sp.name, id:t.id, title:t.title, state:t.state, tag:t.tag, due:t.due, late:t.late, lateBy:t.lateBy, repeat:t.repeat })));
+    return JSON.stringify({ ok:true, spaces, deadlines });
   }
 
   // Task taskId of space spaceId finished (done) or reopened (!done), as its check in the app does it (toggle): reopened, it goes

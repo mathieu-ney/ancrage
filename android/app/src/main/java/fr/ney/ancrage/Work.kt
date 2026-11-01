@@ -16,16 +16,19 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
-/* Background work: the widget refreshed every half hour, just after midnight (a new today) and on demand; a tap on a task sent
-   to the account as soon as there is network (the latest tap on a task wins). */
+/* Background work: the widget refreshed every half hour, just after midnight (a new today), at the time of the day's notifications
+   (when on) and on demand; a tap on a task sent to the account as soon as there is network (the latest tap on a task wins). */
 object Work {
     fun schedule(context: Context) {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork("refresh", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<RefreshWorker>(30, TimeUnit.MINUTES).build())
         midnight(context)
+        morning(context)
     }
 
     /** An alarm a minute after the coming midnight (inexact: no permission needed), handled by TasksWidget. */
@@ -34,13 +37,28 @@ object Work {
         context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC, at, midnightIntent(context))
     }
 
+    /** The alarm of the day's notifications, at the next time set in the app (inexact as well), handled by NotifyReceiver; none when off. */
+    fun morning(context: Context) {
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val store = Store(context)
+        if (!store.notify) return alarms.cancel(morningIntent(context))
+        val now = LocalDateTime.now()
+        var at = LocalDate.now().atTime(LocalTime.of(store.notifyAt / 60, store.notifyAt % 60))
+        if (!at.isAfter(now)) at = at.plusDays(1)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), morningIntent(context))
+    }
+
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork("refresh")
         context.getSystemService(AlarmManager::class.java).cancel(midnightIntent(context))
+        context.getSystemService(AlarmManager::class.java).cancel(morningIntent(context))
     }
 
     private fun midnightIntent(context: Context) = PendingIntent.getBroadcast(context, 0,
         Intent(context, TasksWidget::class.java).setAction(TasksWidget.MIDNIGHT), PendingIntent.FLAG_IMMUTABLE)
+
+    private fun morningIntent(context: Context) = PendingIntent.getBroadcast(context, 1,
+        Intent(context, NotifyReceiver::class.java).setAction(Notifier.MORNING), PendingIntent.FLAG_IMMUTABLE)
 
     fun refreshNow(context: Context) {
         WorkManager.getInstance(context).enqueueUniqueWork("refresh-now", ExistingWorkPolicy.REPLACE,
@@ -61,6 +79,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         Sync(applicationContext).refresh()
         Work.midnight(applicationContext) // alarms do not survive a restart of the phone
+        Work.morning(applicationContext)
         return Result.success()
     }
 }

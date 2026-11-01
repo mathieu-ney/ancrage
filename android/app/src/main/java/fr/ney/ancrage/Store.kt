@@ -31,6 +31,24 @@ class Store(context: Context) {
         get() = prefs.getLong("coreAt", 0)
         set(v) = prefs.edit { putLong("coreAt", v) }
 
+    // notifications of today's deadlines (Notifier): on or off, the time of the day's alert (minutes after midnight), and for the day
+    // notifyDay, the tasks already announced and those dismissed (keys "space/task/due": a deadline moved is announced again)
+    var notify: Boolean
+        get() = prefs.getBoolean("notify", false)
+        set(v) = prefs.edit { putBoolean("notify", v) }
+    var notifyAt: Int
+        get() = prefs.getInt("notifyAt", 8 * 60)
+        set(v) = prefs.edit { putInt("notifyAt", v) }
+    var notifyDay: String?
+        get() = prefs.getString("notifyDay", null)
+        set(v) = prefs.edit { putString("notifyDay", v) }
+    var notified: Set<String>
+        get() = prefs.getStringSet("notified", null)?.toSet() ?: emptySet()
+        set(v) = prefs.edit { putStringSet("notified", v) }
+    var dismissed: Set<String>
+        get() = prefs.getStringSet("dismissed", null)?.toSet() ?: emptySet()
+        set(v) = prefs.edit { putStringSet("dismissed", v) }
+
     fun clear() = prefs.edit { remove("view"); remove("day"); remove("at"); remove("problem") }
 
     /** The space the widget shows: the one picked, else the first. */
