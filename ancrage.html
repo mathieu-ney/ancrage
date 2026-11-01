@@ -4395,7 +4395,7 @@ const AncrageCore = (() => {
     while (n < 20000 && (dir > 0 ? iso(a) < d : iso(a) > d)) { a = stepWeekday(a, dir); n++; }
     return dir * n;
   }
-  function jumpTo(t, detail = true) { // detail: false from a widget link, which only brings to the task
+  function jumpTo(t) { // from a search result or a widget link
     search.close();
     const d = shownDate(t);
     reveal(t);
@@ -4411,10 +4411,10 @@ const AncrageCore = (() => {
     }
     render();
     const el = grid.querySelector(`.task[data-id="${t.id}"]`);
-    if (!el) { if (detail) openEditor(t); return; }
+    if (!el) { openEditor(t); return; }
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block:'center', behavior:reduceMotion.matches ? 'auto' : 'smooth' });
-    // selected as from the keyboard, until the focus leaves it; with the detail, once it closes and hands the focus back to the task
+    // selected as from the keyboard, until the focus leaves it, once the detail closes and hands the focus back to the task
     const pick = () => {
       const c = document.activeElement, li = c?.closest?.('.task');
       if (editor.open || !li) return;
@@ -4422,8 +4422,7 @@ const AncrageCore = (() => {
       c.addEventListener('blur', () => li.classList.remove('picked'), { once:true });
     };
     el.querySelector('.check').focus({ preventScroll:true });
-    if (detail) { openEditor(t); editor.addEventListener('close', pick, { once:true }); }
-    else pick();
+    openEditor(t); editor.addEventListener('close', pick, { once:true });
   }
   $('#search-btn').onclick = openSearch;
   $('#sr-close').onclick = () => search.close();
@@ -4858,7 +4857,7 @@ const AncrageCore = (() => {
   };
 
   /* ---------- links from the Android widget (android/): #espace=<id> opens that space; with &tache=<id>, brings to the task (as a
-     search result does, its detail left closed); with &ajouter, opens "Nouvelle tâche" there. Read on load and when the address changes (the installed app
+     search result does, its detail open); with &ajouter, opens "Nouvelle tâche" there. Read on load and when the address changes (the installed app
      already open), then taken out of the address. A space or task not here yet (the account's copy still on its way) is looked for
      again with each copy taken, for a few seconds ---------- */
   let link = null;
@@ -4876,7 +4875,7 @@ const AncrageCore = (() => {
     const t = link.task && db.tasks.find(x => x.id === link.task);
     if (link.task && !t) return;
     const add = link.add; link = null;
-    if (t) jumpTo(t, false);
+    if (t) jumpTo(t);
     else if (add && !creator.open) openCreator();
   }
   addEventListener('hashchange', readLink);
