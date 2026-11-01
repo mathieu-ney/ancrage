@@ -1,7 +1,7 @@
-# Compile l'appli Android du widget (android/) et la publie dans la release GitHub « android » : ancrage.apk, remplacé à chaque
+# Compile l'appli Android (android/ : Ancrage dans Chrome et le widget) et la publie dans la release GitHub « android » : ancrage.apk, remplacé à chaque
 # version. Rien n'est gardé dans le stockage d'Actions (ni artefact, ni cache) : une release n'y compte pas.
 # À chaque push sur main qui touche android/ ; relançable à la main depuis l'onglet Actions.
-# Secrets : ANDROID_KEYSTORE (le keystore en base64) et ANDROID_KEYSTORE_PASSWORD (voir README, « Widget Android »).
+# Secrets : ANDROID_KEYSTORE (le keystore en base64) et ANDROID_KEYSTORE_PASSWORD (voir README, « Appli Android »).
 name: Appli Android
 
 on:
@@ -44,6 +44,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view android >/dev/null 2>&1 || gh release create android --title "Widget Android" --latest=false \
-            --notes "Appli Android du widget Ancrage : télécharger ancrage.apk sur le téléphone et l'ouvrir pour l'installer ou la mettre à jour."
+          gh release view android >/dev/null 2>&1 || gh release create android --title "Appli Android" --latest=false \
+            --notes "Appli Android d'Ancrage et de son widget : télécharger ancrage.apk sur le téléphone et l'ouvrir pour l'installer ou la mettre à jour."
           gh release upload android "$RUNNER_TEMP/ancrage.apk" --clobber

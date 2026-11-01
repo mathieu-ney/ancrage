@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A long press on the app's icon: the widget's settings (MainActivity), the icon itself opening Ancrage -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="settings"
+        android:shortcutShortLabel="@string/shortcut_settings">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="fr.ney.ancrage.MainActivity"
+            android:targetPackage="fr.ney.ancrage" />
+    </shortcut>
+</shortcuts>

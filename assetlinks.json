@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "fr.ney.ancrage",
+      "sha256_cert_fingerprints": [
+        "70:D2:27:4F:7F:EB:0F:0D:55:39:C7:D7:A4:53:11:75:D3:68:29:CD:D1:8C:EF:23:B9:90:08:0B:81:3D:CE:C1"
+      ]
+    }
+  }
+]

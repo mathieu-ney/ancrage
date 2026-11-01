@@ -16,6 +16,7 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import com.google.androidbrowserhelper.trusted.LauncherActivity
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -306,9 +307,14 @@ class TasksWidget : AppWidgetProvider() {
             return rv
         }
 
-        /** Ancrage (the installed app, else the site) on a space; on a task of it, or on « Nouvelle tâche » there (#… read by ancrage.html). */
+        /** Ancrage on a space; on a task of it, or on « Nouvelle tâche » there (#… read by ancrage.html). */
         private fun open(context: Context, space: String?, task: String? = null, add: Boolean = false): PendingIntent =
-            PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_VIEW, Uri.parse(link(space, task, add))), PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(context, 0, ancrage(context, link(space, task, add)), PendingIntent.FLAG_IMMUTABLE)
+
+        /** Ancrage on [url], in this app: the site full screen in Chrome (Trusted Web Activity; LauncherActivity reads the url from
+         *  the intent's data), not whatever app Android picks for the address (the installed web app, a browser tab). */
+        fun ancrage(context: Context, url: String): Intent =
+            Intent(Intent.ACTION_VIEW, Uri.parse(url), context, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         fun link(space: String?, task: String? = null, add: Boolean = false): String {
             val hash = listOfNotNull(space?.let { "espace=" + Uri.encode(it) }, task?.let { "tache=" + Uri.encode(it) }, if (add) "ajouter" else null)

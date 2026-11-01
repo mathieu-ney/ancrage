@@ -28,6 +28,12 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "rewrites": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "destination": "/assetlinks.json"
+      }
+    ],
     "redirects": [
       {
         "source": "/",
