@@ -4383,9 +4383,18 @@ const AncrageCore = (() => {
     srInput.select(); // the last search is kept: typing replaces it
     runSearch();
   }
-  // a found task: its week on screen if needed (an unplanned one: the panel opened), its group unfolded, the tag filter lifted if it
-  // hides it; it is selected (keyboard focus) and its detail opens (closing it hands the focus back to the task)
+  // a found task, in the view shown (never another one): its day on screen if needed ("Semaine": its week; "Adaptatif": its day as
+  // the focus day; an unplanned one: the panel opened), its group unfolded, the tag filter lifted if it hides it; it is selected
+  // (keyboard focus) and its detail opens (closing it hands the focus back to the task). "Backlog" holds only what is left to do:
+  // a finished or past task found there opens its detail alone
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  // "Adaptatif": the shift (in days on screen) that makes `d` the focus day (a hidden weekend day: the next day shown on its side)
+  function rollTo(d) {
+    const dir = d < anchorDay() ? -1 : 1;
+    let a = parse(anchorDay()), n = 0;
+    while (n < 20000 && (dir > 0 ? iso(a) < d : iso(a) > d)) { a = stepWeekday(a, dir); n++; }
+    return dir * n;
+  }
   function jumpTo(t, detail = true) { // detail: false from a widget link, which only brings to the task
     search.close();
     const d = shownDate(t);
@@ -4395,9 +4404,14 @@ const AncrageCore = (() => {
     if (ui.view === 'backlog' && d !== null && ui.folded.planned) { ui.folded.planned = false; saveUi(); } // "Backlog": "Planifiées" unfolded
     if (ui.focus && d !== anchorDay()) ui.focus = false;
     if (d === null) { if (!npShown() && ui.view !== 'backlog') ui.np = ui.npOpening = true; }
-    else if (!weekDates().includes(d)) { ui.view = 'week'; ui.week = monday(parse(d)); addDate = null; }
+    else if (!weekDates().includes(d)) {
+      if (ui.view === 'week') ui.week = monday(parse(d));
+      else if (ui.view === 'rolling') ui.roll = rollTo(d);
+      addDate = null;
+    }
     render();
-    const el = grid.querySelector(`.task[data-id="${t.id}"]`); if (!el) return;
+    const el = grid.querySelector(`.task[data-id="${t.id}"]`);
+    if (!el) { if (detail) openEditor(t); return; }
     const r = el.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block:'center', behavior:reduceMotion.matches ? 'auto' : 'smooth' });
     // selected as from the keyboard, until the focus leaves it; with the detail, once it closes and hands the focus back to the task
