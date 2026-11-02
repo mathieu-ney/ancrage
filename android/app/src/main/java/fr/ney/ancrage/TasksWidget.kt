@@ -252,15 +252,17 @@ class TasksWidget : AppWidgetProvider() {
             return rv
         }
 
-        // the deadline of a task still open, as the app shows it: « 3 j de retard » (red), « auj. », « lun. 2 nov. »
+        // the deadline of a task still open, as the app shows it: « 3 j de retard » (red), « auj. » (amber), « lun. 2 nov. ». Late and
+        // today are filled chips with a contrasting text: an outline tinted the colour of its own text was filled by some launchers,
+        // hiding « auj. »
         private fun due(rv: RemoteViews, t: JSONObject, day: LocalDate) {
             if (t.isNull("due")) return
             val due = runCatching { LocalDate.parse(t.optString("due")) }.getOrNull() ?: return
             val lateBy = t.optInt("lateBy")
             // the chip: its shape, its colour (border or fill), its text's colour, its text
             val (bg, chip, ink, label) = when {
-                lateBy > 0 -> Quad(R.drawable.chip_late, Colors.late, Colors.lateInk, "$lateBy j de retard")
-                due == day -> Quad(R.drawable.chip_due, Colors.due, Colors.due, "auj.")
+                lateBy > 0 -> Quad(R.drawable.chip_solid, Colors.late, Colors.lateInk, "$lateBy j de retard")
+                due == day -> Quad(R.drawable.chip_solid, Colors.due, Colors.dueInk, "auj.")
                 else -> Quad(R.drawable.chip_muted, Colors.line2, Colors.ink2, DUE.format(due))
             }
             // the flag as a character, in the text's colour: a widget may not recolour a TextView's icon (the card would not show)
