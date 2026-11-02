@@ -72,17 +72,16 @@ object Notifier {
         store.dismissed += keys
     }
 
-    // no space's name: beside the title (as a subtext) it shortened it
+    // the deadline alone under the title (no space's name: beside the title, as a subtext, it shortened it)
     private fun build(context: Context, t: JSONObject, key: String): android.app.Notification {
         val space = t.optString("space"); val task = t.optString("id")
         val due = LocalDate.parse(t.optString("due"))
         val lateBy = t.optInt("lateBy")
-        val text = when {
+        val detail = when {
             t.optBoolean("late") -> "Deadline dépassée · $lateBy j de retard"
             due == LocalDate.now() -> "Deadline aujourd'hui"
             else -> "Deadline : " + DUE.format(due)
         }
-        val detail = listOfNotNull(text, t.optString("tag").takeIf { !t.isNull("tag") && it.isNotEmpty() }).joinToString(" · ")
         val id = "$space/$task".hashCode()
         val open = PendingIntent.getActivity(context, id, Intent(Intent.ACTION_VIEW, Uri.parse(TasksWidget.link(space, task))),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
