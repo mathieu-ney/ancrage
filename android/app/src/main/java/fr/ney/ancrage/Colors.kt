@@ -26,6 +26,7 @@ object Colors {
     val late = hex(0xFFC92F33, 0xFFF97770)
     val lateInk = hex(0xFFFFFFFF, 0xFF1A0D0D)
     val due = hex(0xFF9D6300, 0xFFE1AD63)
+    val dueInk = hex(0xFFFFFFFF, 0xFF1A1205)                        // text on the filled chip of a deadline today
 
     fun tint(hue: Double?) = pair(hue, 0.955, 0.032, 0.27, 0.035)   // card fill
     fun edge(hue: Double?) = pair(hue, 0.84, 0.065, 0.39, 0.06)     // card border
