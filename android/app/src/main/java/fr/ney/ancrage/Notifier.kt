@@ -72,17 +72,16 @@ object Notifier {
         store.dismissed += keys
     }
 
+    // the deadline alone under the title (no space's name: beside the title, as a subtext, it shortened it)
     private fun build(context: Context, t: JSONObject, key: String): android.app.Notification {
         val space = t.optString("space"); val task = t.optString("id")
         val due = LocalDate.parse(t.optString("due"))
         val lateBy = t.optInt("lateBy")
-        val text = when {
-            t.optBoolean("late") -> "Deadline dépassée · $lateBy j de retard"
+        val detail = when {
+            t.optBoolean("late") -> if (lateBy > 1) "$lateBy jours de retard" else "1 jour de retard"
             due == LocalDate.now() -> "Deadline aujourd'hui"
             else -> "Deadline : " + DUE.format(due)
         }
-        val detail = listOfNotNull(text, t.optString("tag").takeIf { !t.isNull("tag") && it.isNotEmpty() },
-            "récurrente".takeIf { t.optBoolean("repeat") }).joinToString(" · ")
         val id = "$space/$task".hashCode()
         val open = PendingIntent.getActivity(context, id, Intent(Intent.ACTION_VIEW, Uri.parse(TasksWidget.link(space, task))),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -92,12 +91,11 @@ object Notifier {
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle(t.optString("title"))
             .setContentText(detail)
-            .setSubText(t.optString("spaceName"))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setColor(if (t.optBoolean("late")) 0xFFC62828.toInt() else 0xFFB26A00.toInt())
             .setGroup(GROUP)
-            .setOnlyAlertOnce(true) // announced once; later refreshes only update the text ("4 j de retard")
+            .setOnlyAlertOnce(true) // announced once; later refreshes only update the text ("4 jours de retard")
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Terminer", finish)
