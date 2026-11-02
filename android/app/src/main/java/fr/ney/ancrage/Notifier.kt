@@ -78,7 +78,7 @@ object Notifier {
         val due = LocalDate.parse(t.optString("due"))
         val lateBy = t.optInt("lateBy")
         val detail = when {
-            t.optBoolean("late") -> "Deadline dépassée · $lateBy j de retard"
+            t.optBoolean("late") -> if (lateBy > 1) "$lateBy jours de retard" else "1 jour de retard"
             due == LocalDate.now() -> "Deadline aujourd'hui"
             else -> "Deadline : " + DUE.format(due)
         }
@@ -95,7 +95,7 @@ object Notifier {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setColor(if (t.optBoolean("late")) 0xFFC62828.toInt() else 0xFFB26A00.toInt())
             .setGroup(GROUP)
-            .setOnlyAlertOnce(true) // announced once; later refreshes only update the text ("4 j de retard")
+            .setOnlyAlertOnce(true) // announced once; later refreshes only update the text ("4 jours de retard")
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Terminer", finish)
