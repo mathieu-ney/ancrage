@@ -59,8 +59,7 @@ object Notifier {
         val time = LocalTime.now().let { it.hour * 60 + it.minute } >= store.notifyAt
         val shown = if (time) wanted.keys else store.notified intersect wanted.keys // before the time: only update those already out
         channel(context)
-        val many = (view.optJSONArray("spaces")?.length() ?: 0) > 1 // the space's name only when there are several
-        for (k in shown) runCatching { manager.notify(tag(k), 0, build(context, wanted.getValue(k), k, many)) }
+        for (k in shown) runCatching { manager.notify(tag(k), 0, build(context, wanted.getValue(k), k)) }
         store.notified = shown
     }
 
@@ -73,8 +72,8 @@ object Notifier {
         store.dismissed += keys
     }
 
-    // the title alone on its line (beside the time): the space's name, which would shorten it there, goes at the end of the text
-    private fun build(context: Context, t: JSONObject, key: String, many: Boolean): android.app.Notification {
+    // no space's name: beside the title (as a subtext) it shortened it
+    private fun build(context: Context, t: JSONObject, key: String): android.app.Notification {
         val space = t.optString("space"); val task = t.optString("id")
         val due = LocalDate.parse(t.optString("due"))
         val lateBy = t.optInt("lateBy")
@@ -83,8 +82,7 @@ object Notifier {
             due == LocalDate.now() -> "Deadline aujourd'hui"
             else -> "Deadline : " + DUE.format(due)
         }
-        val detail = listOfNotNull(text, t.optString("tag").takeIf { !t.isNull("tag") && it.isNotEmpty() },
-            t.optString("spaceName").takeIf { many && it.isNotEmpty() }).joinToString(" · ")
+        val detail = listOfNotNull(text, t.optString("tag").takeIf { !t.isNull("tag") && it.isNotEmpty() }).joinToString(" · ")
         val id = "$space/$task".hashCode()
         val open = PendingIntent.getActivity(context, id, Intent(Intent.ACTION_VIEW, Uri.parse(TasksWidget.link(space, task))),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
