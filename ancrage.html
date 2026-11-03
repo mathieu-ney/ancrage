@@ -1371,7 +1371,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Compte</h3>
             <dl class="help-list">
               <dt>Sans compte</dt><dd>tâches enregistrées dans ce navigateur seulement</dd>
-              <dt>Se connecter</dt><dd>menu ⋯ ou Paramètres → Compte, avec Google : les mêmes espaces et tâches sur tous vos appareils</dd>
+              <dt>Se connecter</dt><dd>menu ⋯ ou Paramètres → Compte, avec Google : les mêmes espaces et tâches sur tous vos appareils, et pour chaque espace sa vue (Adaptatif, Semaine ou Backlog), ses réglages</dd>
               <dt>Synchronisation</dt><dd>automatique ; la dernière modification l’emporte ; hors ligne, envoyée au retour du réseau</dd>
               <dt>Première connexion</dt><dd>compte vide : il reçoit les tâches de ce navigateur ; chacun les siennes : vous choisissez lesquelles garder</dd>
               <dt>Se déconnecter</dt><dd>les tâches restent dans ce navigateur</dd>
@@ -1720,8 +1720,10 @@ const AncrageCore = (() => {
   }
 
   /* ---------- workspaces: each one holds its own tags, tasks and rules, never mixed with another's ----------
-     Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), np ("Non planifiées" on, absent when off), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
+     Whole data: { v, spaces:[{ id, name, hue, we (weekend shown), np ("Non planifiées" on, absent when off), view (the view it opens
+     on: 'week' or 'backlog', absent for "Adaptatif"), created, mt }], data:{ [id]: one space's data }, gone:{ 'w:id': time } }.
      One space's data = { projects, tasks, series, gone }: what the rest of this script calls d. */
+  const VIEWS = ['week', 'backlog']; // a space's view other than "Adaptatif" (rolling)
   const MAIN = 'main', DEMO = 'Démo'; // DEMO: the name of the space the examples go to
   const blank = () => ({ projects:[], tasks:[], series:[], gone:{} });
   const isData = x => !!x && typeof x === 'object' && Array.isArray(x.tasks) && Array.isArray(x.projects);
@@ -1743,6 +1745,7 @@ const AncrageCore = (() => {
       s.hue = Number.isFinite(s.hue) ? s.hue : Number(s.hue) || 0;
       s.we = !!s.we;
       if (s.np) s.np = true; else delete s.np; // "Non planifiées" on: only when set (the spaces of before stay as they are)
+      if (!VIEWS.includes(s.view)) delete s.view; // "Adaptatif": nothing stored
       if (!Number.isFinite(s.created)) s.created = 0;
       r.data[s.id] = isData(data[from]) ? data[from] : blank();
       return s;
@@ -1949,7 +1952,7 @@ const AncrageCore = (() => {
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue,
-    DATA_VERSION, safeId, migrate, MAIN, DEMO, blank, isData, initial,
+    DATA_VERSION, safeId, migrate, MAIN, DEMO, VIEWS, blank, isData, initial,
     snapshot, stamp, merge, digest, dropOthers,
     snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask, mergeSpace };
 })();
@@ -2098,23 +2101,23 @@ const AncrageCore = (() => {
   // db put back in its place: "Annuler" replaces it with an older copy
   const whole = () => { if (cur) root.data[cur] = db; return root; };
 
-  /* Remembered in this browser, per space: the tag filter, folded groups, the view last picked with its buttons (.ui), the last tag
-     given (.tag).
+  /* Remembered in this browser, per space: the tag filter, folded groups (.ui), the last tag given (.tag). The view last picked
+     with its buttons is the space's own (space().view), on the account like its other settings; it was kept here before (.ui view).
      Saved before workspaces, for the one space there was: now the first one's */
   function readUi() {
     let u = null; try { u = JSON.parse(localStorage.getItem(KEY + '.ui')); } catch {}
     return !u || typeof u !== 'object' ? {} : Array.isArray(u.filter) ? { [C.MAIN]:u } : u;
   }
-  function saveUi(extra) { // extra: { view } when picked; a week opened by a search result or a date is not remembered
+  function saveUi() {
     if (!cur) return;
-    const u = readUi(); u[cur] = { ...u[cur], filter:[...ui.filter], folded:ui.folded, ...extra }; // other tabs' spaces kept
+    const u = readUi(); u[cur] = { ...u[cur], filter:[...ui.filter], folded:ui.folded }; // other tabs' spaces kept
     try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
   }
   function loadUi() {
     const u = cur && readUi()[cur];
     ui.filter = new Set((Array.isArray(u?.filter) ? u.filter : []).slice(0, 1));
     ui.folded = { waiting:!!u?.folded?.waiting, done:!!u?.folded?.done, planned:u?.folded?.planned ?? true }; // "Backlog": planned folded at first
-    ui.view = ['week', 'backlog'].includes(u?.view) ? u.view : 'rolling'; // "Backlog" only while the space has "Non planifiées" on (render)
+    ui.view = space()?.view || 'rolling'; // "Backlog" only while the space has "Non planifiées" on (render)
     ui.np = false; // the "Non planifiées" drawer: closed on arrival, not remembered
   }
   function readTags() {
@@ -2158,6 +2161,19 @@ const AncrageCore = (() => {
   let lastSpace = null; try { lastSpace = localStorage.getItem(KEY + '.ws'); } catch {}
   pick(lastSpace);
   let base = frozen ? null : C.snapshotAll(root); // the data as last saved or taken in: save() dates what differs from it
+  // the view this browser remembered for each space (before it was the space's): given to the space if it has none, once
+  let viewMoved = false;
+  (() => {
+    const u = readUi(); let had = false;
+    Object.entries(u).forEach(([id, x]) => {
+      if (!x || typeof x !== 'object' || !('view' in x)) return;
+      const s = !frozen && spaceList().find(q => q.id === id);
+      if (!s) return;
+      if (!s.view && C.VIEWS.includes(x.view)) { s.view = x.view; viewMoved = true; }
+      delete x.view; had = true;
+    });
+    if (had) try { localStorage.setItem(KEY + '.ui', JSON.stringify(u)); } catch {}
+  })();
   const ui = { view:'rolling', roll:0, week:defaultWeek(), filter:new Set(), flash:null, folded:{ waiting:false, done:false, planned:true } }; // view, filter and folded groups: the space's own (loadUi), "Adaptatif" and unfolded until picked ("Backlog": its planned block folded)
   loadUi();
   const sel = new Set(); // ids of the tasks picked with the lasso (or Ctrl / ⌘ + click), desktop only: dragged together
@@ -3186,7 +3202,9 @@ const AncrageCore = (() => {
   // the header's switch, or ⋯ on a phone
   function setView(v) {
     if (ui.view === v) return;
-    ui.view = v; saveUi({ view:ui.view });
+    ui.view = v;
+    const s = space(); // the view it opens on, here and on the other devices; a week opened by a search result or a date is not
+    if (s && !frozen) { if (v === 'rolling') delete s.view; else s.view = v; save(); }
     ui.roll = 0; ui.week = defaultWeek();
     if (v === 'backlog') { ui.focus = false; ui.np = false; } // neither focus mode nor the drawer there
     addDate = null; render();
@@ -4881,7 +4899,7 @@ const AncrageCore = (() => {
   addEventListener('hashchange', readLink);
 
   fixHueClashes();
-  if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence (data saved elsewhere): its next one
+  if (!frozen && (C.syncSeries(db, ctx(), uid) || viewMoved)) save(); // a rule left without an open occurrence (data saved elsewhere): its next one
   render();
   readLink();
 })();

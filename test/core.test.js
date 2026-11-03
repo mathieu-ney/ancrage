@@ -635,6 +635,19 @@ test('espaces : renommé des deux côtés, le plus récent l’emporte', () => {
   assert.equal(m.spaces[0].mt, undefined); // rien changé au premier : pas daté
 });
 
+test('espaces : la vue de l’espace (Adaptatif absent) suit sur l’autre appareil', () => {
+  const r = { v:C.DATA_VERSION, gone:{}, data:{},
+    spaces:[{ id:C.MAIN, name:'A', view:'week' }, { id:'b', name:'B', view:'backlog' }, { id:'c', name:'C', view:'rolling' }, { id:'d', name:'D', view:'liste' }] };
+  C.migrate(r, env);
+  assert.deepEqual(r.spaces.map(s => s.view), ['week', 'backlog', undefined, undefined]);
+  assert.ok(r.spaces.every(s => s.view !== undefined || !('view' in s))); // rien d'enregistré pour Adaptatif
+  const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
+  a.d.spaces[1].view = 'week'; saveAll(a, T0 + H);
+  const m = C.mergeAll(b.d, a.d, T0 + 2 * H);
+  assert.equal(m.spaces[1].view, 'week');
+  assert.equal(m.spaces[0].view, undefined);
+});
+
 test('espaces : une suppression se propage, sauf si l’espace a changé après ailleurs', () => {
   const a = deviceAll(twoSpaces()), b = deviceAll(twoSpaces());
   a.d.spaces.pop(); delete a.d.data.perso; saveAll(a, T0 + H);
