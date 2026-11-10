@@ -3,7 +3,11 @@ package fr.ney.ancrage
 import android.content.Context
 import androidx.concurrent.futures.await
 import androidx.javascriptengine.JavaScriptSandbox
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -33,16 +37,22 @@ class Core(private val context: Context) {
             try {
                 val out = eval("$core\n$glue\nAncrageWidget.fits() ? $call : 'unfit'")
                 if (out != "unfit") return JSONObject(out)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) { error = e } // the fetched core may not suit this widget.js: the built-in one next
         }
         throw error ?: IllegalStateException("ancrage-core incompatible")
     }
 
-    private suspend fun eval(code: String): String {
-        val sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context.applicationContext).await()
-        try {
-            sandbox.createIsolate().use { return it.evaluateJavaScriptAsync(code).await() }
-        } finally { sandbox.close() }
+    /* Android allows one connected sandbox per process: one at a time here, whichever worker or screen asks. And never cancelled once
+       started: the library's flag "a sandbox is connected" stays up for good when a connection is cancelled midway (until the process dies). */
+    private suspend fun eval(code: String): String = sandboxLock.withLock {
+        withContext(NonCancellable) {
+            val sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context.applicationContext).await()
+            try {
+                sandbox.createIsolate().use { it.evaluateJavaScriptAsync(code).await() }
+            } finally { sandbox.close() }
+        }
     }
 
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
@@ -66,6 +76,7 @@ class Core(private val context: Context) {
 
     companion object {
         const val SITE = "https://ancrage-tasks.web.app/ancrage.html"
+        private val sandboxLock = Mutex()
         private fun q(s: String) = JSONObject.quote(s)
     }
 }

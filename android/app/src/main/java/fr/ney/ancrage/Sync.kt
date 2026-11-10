@@ -6,6 +6,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.firestore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
@@ -66,6 +67,8 @@ class Sync(private val context: Context) {
         val today = LocalDate.now().toString()
         val view = try {
             core.view(json, today, System.currentTimeMillis())
+        } catch (e: CancellationException) {
+            throw e // the work stopped: not a problem to show in the widget
         } catch (e: Exception) {
             return show(store.view, e.message ?: "Lecture des tâches impossible.")
         }

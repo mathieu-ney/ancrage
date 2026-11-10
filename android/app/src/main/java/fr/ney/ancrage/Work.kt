@@ -61,7 +61,7 @@ object Work {
         Intent(context, NotifyReceiver::class.java).setAction(Notifier.MORNING), PendingIntent.FLAG_IMMUTABLE)
 
     fun refreshNow(context: Context) {
-        WorkManager.getInstance(context).enqueueUniqueWork("refresh-now", ExistingWorkPolicy.REPLACE,
+        WorkManager.getInstance(context).enqueueUniqueWork("refresh-now", ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<RefreshWorker>().setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
     }
 
