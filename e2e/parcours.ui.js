@@ -348,3 +348,29 @@ test('Entrée coche la tâche et passe à celle du dessous', async () => {
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('détail ouvert avec Espace : intitulé sélectionné ; Tab passe par ⋯, ✕ puis chacun des 4 états, Entrée en choisit un', async () => {
+  const { page, ctx, errors } = await open();
+  const id = await page.locator('#grid .day.is-today .task[data-state="todo"]').first().getAttribute('data-id');
+  await page.locator(`#grid .task[data-id="${id}"] .check`).focus();
+  await page.keyboard.press(' ');
+  await page.locator('#editor').waitFor({ state: 'visible' });
+  const sel = await page.evaluate(() => { const t = document.activeElement; return t.id === 'ed-title' && t.selectionStart === 0 && t.selectionEnd === t.value.length; });
+  assert.ok(sel, 'intitulé sélectionné');
+  const at = () => page.evaluate(() => document.activeElement.id);
+  const path = [];
+  for (let i = 0; i < 7; i++) { await page.keyboard.press('Tab'); path.push(await at()); }
+  assert.deepEqual(path, ['ed-more', 'ed-close', 'ed-st-todo', 'ed-st-doing', 'ed-st-waiting', 'ed-st-done', 'ed-date']);
+  await page.keyboard.press('Shift+Tab'); // revenir d'en dessous : le dernier état
+  assert.equal(await at(), 'ed-st-done');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+Tab');
+  assert.equal(await at(), 'ed-close');
+  assert.equal(await page.locator('#ed-st-todo').isChecked(), true); // passer dessus ne change pas l'état
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab'); // de ✕ à En attente
+  await page.keyboard.press('Enter'); // Entrée le choisit, le détail reste ouvert
+  assert.equal(await page.locator('#ed-st-waiting').isChecked(), true);
+  assert.ok(await page.locator('#editor').isVisible());
+  await page.waitForFunction(([k, id]) => Object.values(JSON.parse(localStorage[k]).data).some(d => d.tasks.some(t => t.id === id && t.state === 'waiting')), [KEY, id]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

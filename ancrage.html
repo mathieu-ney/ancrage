@@ -700,6 +700,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .states span:hover{border-color:var(--line-2);color:var(--ink)}
 .states span svg{width:14px;height:14px}
 .states input:checked + span{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.states input:focus-visible + span{outline:2px solid var(--ink);outline-offset:2px} /* the radio itself is invisible */
 .states input:focus-visible + span{outline:2px solid var(--ink);outline-offset:2px}
 .info{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 0;padding:14px 0 0;border-top:1px solid var(--line);background:none;font-size:12px} /* the history: apart from the note, as the note is from the properties */
 .info:empty{display:none}
@@ -3983,8 +3984,10 @@ const AncrageCore = (() => {
     syncDateField(); syncEdDay();
     fillRepeat($('#ed-repeat'), repeatDay(t), repeatKey(serie(t.seriesId)));
     renderInfo(t); syncEdMove();
-    editor.showModal(); // no auto-selection of the title
-    $('#ed-close').focus();
+    editor.showModal();
+    // from the keyboard (Espace on a task, a search result…): the title selected, to retype it; with a pointer, nothing selected
+    // (and no phone keyboard popping up): the focus on ✕
+    if (byPointer) $('#ed-close').focus(); else { edTitle.focus(); edTitle.select(); }
   }
   // the line under the day and the tag: weekend, past day, day locked; error: something refused (red)
   const edSay = (msg, error) => {
@@ -4063,6 +4066,26 @@ const AncrageCore = (() => {
   });
   edTitle.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.close(); } });
   edTitle.addEventListener('blur', () => { if (editing && !edTitle.value.trim()) edTitle.value = editing.title; });
+  // Tab goes through the 4 states one by one (a group of radios is a single stop otherwise): in from ✕ on the first, back in
+  // from below (Maj+Tab) on the last; Espace picks the one focused
+  const edStates = [...edForm.querySelectorAll('input[name="ed-state"]')];
+  edForm.querySelector('.states').addEventListener('keydown', e => {
+    const i = edStates.indexOf(e.target), j = i + (e.shiftKey ? -1 : 1);
+    if (e.key === 'Enter' && i >= 0) { // Entrée picks it too (instead of sending the form, which closes the detail)
+      e.preventDefault();
+      if (!e.target.checked) { e.target.checked = true; e.target.dispatchEvent(new Event('change', { bubbles:true })); }
+      return;
+    }
+    if (e.key !== 'Tab' || i < 0 || e.altKey || e.ctrlKey || e.metaKey || !edStates[j]) return; // past the ends: on as usual
+    e.preventDefault(); edStates[j].focus();
+  });
+  edForm.querySelector('.states').addEventListener('focusin', e => {
+    const from = e.relatedTarget;
+    if (!edStates.includes(e.target) || !from || edStates.includes(from) || !edForm.contains(from)) return;
+    const first = from.compareDocumentPosition(e.target) & Node.DOCUMENT_POSITION_FOLLOWING; // came from above
+    const want = first ? edStates[0] : edStates.at(-1);
+    if (e.target !== want) want.focus();
+  });
   edForm.querySelectorAll('input[name="ed-state"]').forEach(r => r.addEventListener('change', () => {
     if (!editing) return;
     applyState(editing, r.value);
