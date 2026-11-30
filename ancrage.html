@@ -531,15 +531,80 @@ input[type="date"].by-mouse::-webkit-datetime-edit-year-field{background:transpa
 .grp-toggle:hover{color:var(--ink);background:var(--surface-2)}
 .grp-toggle svg{flex:none;transition:transform .15s}
 .grp-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
-/* Focus mode: a veil darkens the page, only today's column (and the Focus button) stay above it */
-/* Focus toggle in today's header, next to (+): same round shape, outlined; filled while on */
+/* Focus toggle in today's header, next to (+): same round shape, outlined */
 .focus-toggle{flex:none;align-self:center;width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid var(--line-2);border-radius:50%;background:var(--surface);color:var(--ink);cursor:pointer}
 .focus-toggle:hover{border-color:var(--ink)}
-.focus-toggle[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.focus-toggle[aria-pressed="true"]:hover{opacity:.88}.focus-veil{position:fixed;inset:0;z-index:5;background:rgb(6 8 12 / .82);animation:veil .2s ease-out}
-@keyframes veil{from{opacity:0}}
-.day.focus-day{position:relative;z-index:6;box-shadow:0 0 0 1px var(--ink),0 20px 50px -12px rgb(0 0 0 / .45)}
-@media (prefers-reduced-motion: reduce){.focus-veil{animation:none}}
+/* Focus mode: today's tasks one at a time, over the whole window (the page is out of sight) */
+html.fx-open{overflow:hidden}
+.fx{position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);overflow-y:auto;animation:fx-in .18s ease-out}
+.fx:focus{outline:none}
+@keyframes fx-in{from{opacity:0}}
+.fx-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:14px;padding:14px max(16px,calc(50vw - 360px)) 12px;background:var(--bg)}
+.fx-day{font-family:var(--f-display);font-weight:700;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+.fx-pos{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fx-bar{flex:1;display:flex;gap:3px;height:6px;min-width:0}
+.fx-bar i{flex:1;min-width:2px;border-radius:2px;background:var(--line)}
+.fx-bar .done{background:var(--ink)}
+.fx-bar .doing{background:none;border:1.5px solid var(--ink)}
+.fx-bar .here{background:var(--ink);opacity:.45;border:0}
+.fx-x{flex:none;width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);cursor:pointer}
+.fx-x:hover{border-color:var(--ink)}
+.fx-main{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:720px;margin:0 auto;padding:12px 16px 24px}
+.fx-card{display:flex;flex-direction:column;gap:14px;padding:28px 30px 26px;border:1px solid var(--edge);border-left:6px solid var(--solid);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.fx-card.in{animation:fx-next .32s cubic-bezier(.2,.8,.3,1)}
+.fx-card.back{animation:fx-prev .32s cubic-bezier(.2,.8,.3,1)}
+@keyframes fx-next{from{opacity:0;transform:translateY(18px)}}
+@keyframes fx-prev{from{opacity:0;transform:translateY(-18px)}}
+@keyframes fx-fade{from{opacity:0}}
+.fx-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.fx-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border-radius:999px;background:var(--tint);color:var(--ink);font-weight:600}
+.fx-tag .sw{width:9px;height:9px;border-radius:50%;background:var(--solid)}
+.fx-st{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.fx-st svg{width:15px;height:15px}
+.fx-meta .dl{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border:1px solid var(--line-2);border-radius:999px;font-size:11.5px}
+.fx-meta .dl.soon{border-color:var(--due)}
+.fx-meta .dl.late{background:var(--late);border-color:var(--late);color:var(--late-ink)}
+.fx-title{margin:0;font-family:var(--f-display);font-size:clamp(24px,4.2vw,34px);font-weight:700;letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.fx-note{margin:0;max-height:30vh;overflow-y:auto;font-size:14.5px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.fx-refs{display:flex;flex-wrap:wrap;gap:6px 16px}
+.fx-refs .ref{display:inline-flex;align-items:center;gap:5px;max-width:100%;font-size:13px;color:var(--ink-2)}
+.fx-refs .ref span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-subs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.fx-sub{display:flex;align-items:flex-start;gap:10px;width:100%;padding:6px 8px;margin:0 -8px;border:0;border-radius:7px;background:none;color:var(--ink);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}
+.fx-sub:hover{background:var(--surface-2)}
+.fx-sub .bx{flex:none;width:17px;height:17px;margin-top:2px;display:grid;place-items:center;border:1.6px solid var(--ink-2);border-radius:5px}
+.fx-sub[aria-checked="true"] .bx{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.fx-sub[aria-checked="true"] .tx{color:var(--muted);text-decoration:line-through}
+.fx-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.fx-acts .primary{height:44px;padding:0 22px;font-size:15px;display:inline-flex;align-items:center}
+.fx-acts .ghost{height:44px}
+.fx-acts .kbd{margin-left:10px}
+.fx-more{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto}
+.fx-link{padding:4px 2px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:13px;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px;cursor:pointer}
+.fx-link:hover{color:var(--ink);text-decoration-color:currentColor}
+.fx-peek{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding:9px 12px;border:1px dashed var(--line-2);border-radius:10px;font-size:13px;color:var(--ink-2)}
+.fx-next{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:18px;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.fx-next b{font-weight:500;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-next:hover b{color:var(--ink)}
+.fx-nav{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:12px;color:var(--muted)}
+.fx-end{display:flex;flex-direction:column;align-items:center;gap:14px}
+.fx-end .fin{width:min(420px,100%);padding:30px 20px 26px}
+.fx-end-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.fx-end-acts .primary,.fx-end-acts .ghost{height:42px;display:inline-flex;align-items:center}
+.fx-rv{margin:0;font-size:13px;color:var(--muted)}
+@media (max-width:599px){
+  .fx-top{gap:10px;padding:10px 16px}
+  .fx-main{justify-content:flex-start;padding:8px 16px calc(170px + env(safe-area-inset-bottom,0px))}
+  .fx-card{padding:20px 18px;border-left-width:5px}
+  /* the buttons at the bottom of the screen, under the thumb */
+  .fx-acts{position:fixed;left:0;right:0;bottom:0;z-index:1;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+  .fx-card.in,.fx-card.back{animation-name:fx-fade} /* no transform: it would carry the fixed buttons along */
+  .fx-acts .primary{flex:1 1 100%;justify-content:center;height:50px}
+  .fx-acts .ghost{flex:1;height:44px}
+  .fx-acts .kbd,.fx-nav{display:none}
+  .fx-more{margin:4px 0 0;width:100%;justify-content:center}
+}
+@media (prefers-reduced-motion: reduce){.fx,.fx-card.in,.fx-card.back{animation:none}}
 /* sorting: a line shows where the dragged task will land */
 .task.ins-before::before,.task.ins-after::after{content:"";position:absolute;left:2px;right:2px;height:2px;border-radius:2px;background:var(--ink);pointer-events:none}
 .task.ins-before::before{top:-4px}
@@ -1003,7 +1068,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 @media (max-width:599.98px){ .ws-btn{font-size:18px;padding:0 6px} }
 .follow-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
 
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:10;max-width:calc(100vw - 32px)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:12;max-width:calc(100vw - 32px)}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px}
 .toast.is-error{background:var(--late);color:var(--late-ink)} /* something refused: why */
 .toast .x{text-decoration:none;font-weight:400;display:flex;opacity:.7;margin:-2px -4px -2px -6px;padding:4px;border-radius:6px}
@@ -1146,7 +1211,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   <div class="drag-edge" data-dir="-1" aria-hidden="true" hidden><svg width="18" height="18" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
   <div class="drag-edge" data-dir="1" aria-hidden="true" hidden><svg width="18" height="18" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
   <div id="drag-keep" style="position:fixed;width:0;height:0;overflow:hidden"></div> <!-- the dragged card, kept in the page while the days change so its dragend still arrives -->
-  <div class="focus-veil" id="focus-veil" title="Quitter le mode focus" hidden></div>
 
   <footer class="foot">
     <span id="store-status">Enregistré dans ce navigateur.</span>
@@ -1449,7 +1513,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Navigation</h3>
             <dl class="help-list">
               <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
-              <dt><span class="kbd">F</span></dt><dd>focus</dd>
+              <dt><span class="kbd">F</span></dt><dd>mode focus : les tâches d’aujourd’hui une à une (Entrée : terminé, ← → : les autres, Espace : détail, Échap : quitter)</dd>
               <dt><span class="kbd">B</span></dt><dd>vue Backlog, puis retour à la vue d’avant (si l’espace active les tâches non planifiées)</dd>
               <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
               <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
@@ -1560,6 +1624,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   <svg class="ic-sun" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
 </button>
 
+<!-- focus mode: today's tasks one at a time, over the whole page (the page is inert meanwhile) -->
+<section class="fx" id="focus" role="dialog" aria-modal="true" aria-label="Mode focus" tabindex="-1" hidden></section>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script id="ancrage-core">/* Rules of Ancrage without the page: dates, the weekend, where a task shows, state changes, recurring tasks, tag colours,
@@ -2622,7 +2688,7 @@ const AncrageCore = (() => {
   // (counts over all of today's tasks, whatever the tag filter; waiting ones do not prevent it).
   // The check draws itself only when the day becomes done while the page is open, not on load.
   const BIGCHECK = '<svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="currentColor"/><path class="ck" d="M14.5 24.5l6.5 6.5 12.5-13" fill="none" stroke="var(--surface)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const finCard = f => `<li class="fin${f.anim ? ' play' : ''}">${BIGCHECK}<b>Journée bouclée</b><span>${f.done} tâche${f.done > 1 ? 's' : ''} terminée${f.done > 1 ? 's' : ''} aujourd’hui</span>${f.waiting ? `<small>${f.waiting} en attente d’un retour</small>` : ''}</li>`;
+  const finCard = (f, el = 'li') => `<${el} class="fin${f.anim ? ' play' : ''}">${BIGCHECK}<b>Journée bouclée</b><span>${f.done} tâche${f.done > 1 ? 's' : ''} terminée${f.done > 1 ? 's' : ''} aujourd’hui</span>${f.waiting ? `<small>${f.waiting} en attente d’un retour</small>` : ''}</${el}>`;
   function listHtml(tasks, isToday, fin, quick = isToday) { // quick: today's hover actions (also on a "Backlog" day that is today)
     const by = s => tasks.filter(t => t.state === s);
     const open = tasks.filter(t => t.state === 'doing' || t.state === 'todo'), waiting = by('waiting'), done = by('done');
@@ -2664,11 +2730,11 @@ const AncrageCore = (() => {
       const caption = !segs.length ? (all.length ? 'Rien à traiter' : 'Aucune tâche')
         : !(c.doing + c.todo) ? `Tout est bouclé · ${n('done', 'terminée', 'terminées')}`
         : [c.done && n('done', 'terminée', 'terminées'), c.doing && n('doing', 'en cours', 'en cours'), c.todo && n('todo', 'à faire', 'à faire')].filter(Boolean).join(' · ');
-      const cls = (date === today ? ' is-today' : date < today ? ' is-past' : '') +(ui.focus && date === anchorDay() ? ' focus-day' : '');
+      const cls = (date === today ? ' is-today' : date < today ? ' is-past' : '');
       const dn = dayName(date);
       return `<section class="day${cls}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
         <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span>${date === today ? sortBtn(mine, 'les tâches d’aujourd’hui') : ''}${date === anchorDay() /* focus toggle: on today (next Monday on weekends) */
-          ? `<button type="button" class="focus-toggle" data-act="focus" aria-pressed="${!!ui.focus}" title="${ui.focus ? 'Quitter le mode focus' : 'Mode focus sur ce jour'} (F)" aria-label="Mode focus"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>` : ''}${date === today /* the header (+) is only on today; other days use the inline add */
+          ? `<button type="button" class="focus-toggle" data-act="focus" aria-haspopup="dialog" title="Mode focus : une tâche à la fois (F)" aria-label="Mode focus : une tâche à la fois"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>` : ''}${date === today /* the header (+) is only on today; other days use the inline add */
           ? `<button type="button" class="day-add" data-act="add" title="Ajouter une tâche à ${dn.toLowerCase()}" aria-label="Ajouter une tâche à ${dn.toLowerCase()}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : ''}</header>
         ${date === today ? `<div class="dist" aria-hidden="true">${dist}</div>` : ""}
         ${date === today ? `<div class="dcount">${caption}</div>` : ""}
@@ -2923,7 +2989,7 @@ const AncrageCore = (() => {
     if (ui.carry?.play) playCarry();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#newer-note').hidden = !frozen;
-    $('#focus-veil').hidden = !ui.focus;
+    renderFocus();
   }
 
   /* ---------- to-dos rolled over onto today: the first time a space is shown here on a new day, those that came from the days
@@ -2974,14 +3040,220 @@ const AncrageCore = (() => {
   // left open overnight, or sent to the background: back on screen on another day, today moves on (and what rolled over shows)
   addEventListener('visibilitychange', () => { if (!document.hidden && ui.dayShown && ui.dayShown !== anchorDay()) { arrive(); render(); } });
 
-  /* ---------- focus mode: today's column alone (the waiting / finished groups keep their own fold state) ---------- */
+  /* ---------- focus mode: today's tasks one at a time, over the whole page (◎ in today's header, or F; ✕ or Échap to leave).
+     The queue: today's tasks in progress, then to do, in the column's order (whatever the tag filter; waiting and finished ones are out).
+     The one shown is put in progress. "Terminé" (Entrée) brings the next one; "Plus tard" puts it back to do, at the bottom of today's
+     column; "En attente" and "Reporter à demain" take it out of the queue: each with "Annuler". ← / → look at the others without
+     changing anything; "Commencer celle-ci" makes the one looked at the one being done (the one left goes back to its place, if it
+     was put in progress here). Its subtasks are ticked right there. The queue done, the end offers to go through today's waiting tasks
+     the same way, if there are any (an option: "Voir les tâches en attente"): still waiting (Entrée, the next one), take it back
+     now, a follow-up, finished ---------- */
+  const fxEl = $('#focus');
+  // id: the task being done · peek: another one looked at (← / →) · auto: put in progress here, id → its place (rank) before
+  // · anim: how the next card comes in ('in' from below, 'back' from above) · refocus: what takes the keyboard focus after a render
+  // · review: going through the waiting tasks ('on'), wid the one shown ('done': gone through, the end says so)
+  const fx = { id:null, peek:null, auto:new Map(), anim:'', refocus:null, review:null, wid:null };
+  let fxFrom = null; // had the keyboard focus before: gets it back on leaving
+  function fxQueue() {
+    const d = anchorDay();
+    return db.tasks.filter(t => (t.state === 'doing' || t.state === 'todo') && shownDate(t) === d)
+      .sort((a, b) => ORDER[a.state] - ORDER[b.state] || rankOf(a) - rankOf(b) || a.created - b.created);
+  }
+  const fxWaitList = () => { const d = anchorDay(); return db.tasks.filter(t => t.state === 'waiting' && shownDate(t) === d).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created); };
+  const fxWaitShown = (w = fxWaitList()) => fx.review === 'on' ? w.find(t => t.id === fx.wid) || null : null;
+  // the review over: a task to do added meanwhile (a follow-up) is the next one, put in progress; true when that changed the data
+  const fxAfterReview = () => { fx.id = null; return fxStart(fxQueue()[0]); };
+  const fxWaitAfter = (t, w = fxWaitList()) => w[w.indexOf(t) + 1] || null; // null: the last one
+  function fxReview(on) {
+    const w = fxWaitList();
+    fx.review = on && w.length ? 'on' : null; fx.wid = fx.review ? w[0].id : null; fx.peek = null; fx.anim = on ? 'in' : 'back';
+    if (fx.review) hideToast(); // its "Annuler" would bring back the data of before this too
+    else if (fxAfterReview()) save();
+    render();
+  }
+  const fxCur = (q = fxQueue()) => q.find(t => t.id === fx.id) || q[0] || null;
+  const fxShown = (q = fxQueue()) => (fx.peek && q.find(t => t.id === fx.peek)) || fxCur(q);
+  // t becomes the task being done, put in progress if it was to do; true when that changed the data
+  function fxStart(t) {
+    fx.id = t?.id || null; fx.peek = null;
+    if (!t || t.state !== 'todo') return false;
+    fx.auto.set(t.id, t.rank); applyState(t, 'doing');
+    return true;
+  }
+  // a task put in progress here and left for another: back to do, at its place
+  function fxRelease(t) {
+    if (!fx.auto.has(t.id) || t.state !== 'doing') { fx.auto.delete(t.id); return; }
+    const r = fx.auto.get(t.id); fx.auto.delete(t.id);
+    applyState(t, 'todo'); if (r !== undefined) t.rank = r;
+  }
   function setFocus(on) {
     if (!!ui.focus === on) return;
-    if (on) { ui.roll = 0; ui.week = defaultWeek(); addDate = null; } // bring today back on screen
-    ui.focus = on; render();
-    if (on) grid.querySelector('.focus-day')?.scrollIntoView({ block:'nearest', behavior:'smooth' });
+    if (on && ui.view === 'backlog') return; // "Backlog": no day of its own to go through
+    ui.focus = on; fx.peek = null; fx.refocus = null; fx.review = null; fx.wid = null;
+    if (on) {
+      fxFrom = document.activeElement; ui.np = false; if (sel.size) clearSel();
+      fx.auto.clear(); fx.id = null; fx.anim = 'in';
+      if (fxStart(fxCur())) save();
+    }
+    render();
+    if (!on) fxFrom?.isConnected && fxFrom.focus({ preventScroll:true });
   }
-  $('#focus-veil').onclick = () => setFocus(false);
+  // a change to the task shown, saved, the next one of the queue brought in; "Annuler" brings everything back as it was
+  // (then: what is shown next; by default the head of the queue, put in progress)
+  function fxChange(msg, fn, then = () => { fx.id = null; fxStart(fxQueue()[0]); }) {
+    const before = structuredClone(db), was = { id:fx.id, auto:new Map(fx.auto), review:fx.review, wid:fx.wid };
+    fn(); then(); fx.anim = 'in';
+    save(); render();
+    toast(msg, 'Annuler', () => { db = before; Object.assign(fx, was, { peek:null, anim:'back' }); save(); render(); });
+  }
+  // going through the waiting tasks: t finished (the next one comes), or taken back now (in progress, the review over: it is the task being done)
+  const fxWaitDone = t => { const nx = fxWaitAfter(t); fxChange('Terminée', () => applyState(t, 'done'), () => { fx.wid = nx?.id || null; if (!nx) { fx.review = 'done'; fxAfterReview(); } }); };
+  const fxResume = t => fxChange('Reprise : en cours', () => applyState(t, 'doing'), () => { fx.review = null; fx.wid = null; fx.id = t.id; fx.peek = null; });
+  // still waiting: the next one (after the last one, the review is over)
+  function fxWaitNext(t) {
+    const nx = fxWaitAfter(t); fx.wid = nx?.id || null;
+    if (!nx) { fx.review = 'done'; if (fxAfterReview()) save(); }
+    fx.anim = 'in'; render();
+  }
+  const fxNextDay = () => iso(stepWeekday(parse(anchorDay()), 1));
+  const fxDone = t => fxChange('Terminée', () => { fx.auto.delete(t.id); applyState(t, 'done'); });
+  const fxWait = t => fxChange('Mise en attente', () => { fx.auto.delete(t.id); applyState(t, 'waiting'); });
+  // "Plus tard": back to do, at the bottom of today's column (its to-dos numbered in the order they show, it last)
+  const fxLater = t => fxChange('Remise en bas de la journée', () => {
+    const d = anchorDay();
+    fx.auto.delete(t.id); applyState(t, 'todo');
+    const rest = db.tasks.filter(x => x !== t && x.state === 'todo' && shownDate(x) === d).sort((a, b) => rankOf(a) - rankOf(b) || a.created - b.created);
+    [...rest, t].forEach((x, i) => { x.rank = i; });
+  });
+  const fxTomorrow = t => fxChange(`Reportée à ${relDay(fxNextDay()).toLowerCase()}`, () => {
+    fx.auto.delete(t.id); applyState(t, 'todo'); moveTo(t, fxNextDay()); delete t.rank;
+  });
+  // "Commencer celle-ci": the task looked at becomes the one being done
+  function fxTake(t) {
+    hideToast(); // its "Annuler" would bring back the data of before this too
+    const c = fxCur(); if (c && c !== t) fxRelease(c);
+    fxStart(t); fx.id = t.id; fx.anim = 'in'; save(); render();
+  }
+  function fxStep(dir) {
+    if (fx.review === 'on') {
+      const w = fxWaitList(), t = fxWaitShown(w), to = t && w[w.indexOf(t) + dir];
+      if (to) { fx.wid = to.id; fx.anim = dir > 0 ? 'in' : 'back'; render(); }
+      return;
+    }
+    const q = fxQueue(), t = fxShown(q); if (!t) return;
+    const to = q[q.indexOf(t) + dir]; if (!to) return;
+    fx.peek = to === fxCur(q) ? null : to.id; fx.anim = dir > 0 ? 'in' : 'back'; render();
+  }
+  const FX_BOX = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.2l2.2 2.2 4.6-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function renderFocus() {
+    const on = !!ui.focus;
+    fxEl.hidden = !on; $('.app').inert = on;
+    document.documentElement.classList.toggle('fx-open', on);
+    if (!on) { fxEl.innerHTML = ''; return; }
+    const d = anchorDay(), wl = fxWaitList();
+    if (fx.review === 'on' && !fxWaitShown(wl)) { fx.review = wl.length ? 'done' : null; fx.wid = null; } // gone meanwhile (another device)
+    const w = fxWaitShown(wl), q = w ? [] : fxQueue(), cur = w ? null : fxCur(q), t = w || fxShown(q);
+    if (!w && t) fx.review = null; // back to tasks to do (a follow-up added): the review is offered again at the end
+    if (!t || t === cur || w) fx.peek = null;
+    const mine = db.tasks.filter(x => shownDate(x) === d), done = mine.filter(x => x.state === 'done');
+    const waiting = wl.length;
+    const at = w ? wl.indexOf(w) + 1 : t ? done.length + q.indexOf(t) + 1 : 0, total = w ? wl.length : done.length + q.length;
+    const bar = (w ? wl : [...done, ...q]).map(x => `<i class="${x === t ? 'here' : w ? 'todo' : x.state}"></i>`).join('');
+    const top = `<header class="fx-top"><span class="fx-day">${w ? 'En attente' : dayName(d)}</span>${total ? `<span class="fx-pos">${t ? `${at} / ${total}` : `${done.length} / ${total}`}</span>` : ''}
+        <div class="fx-bar" aria-hidden="true">${bar}</div>
+        <button type="button" class="fx-x" data-fx="close" title="Quitter le mode focus (Échap)" aria-label="Quitter le mode focus">${XICON}</button></header>`;
+    let main;
+    if (!t) {
+      const end = done.length ? finCard({ done:done.length, waiting, anim:fx.anim === 'in' }, 'div')
+        : `<div class="fin"><b>Rien à faire aujourd’hui</b><span>Aucune tâche à faire ni en cours${waiting ? '' : '.'}</span>${waiting ? `<small>${waiting} en attente d’un retour</small>` : ''}</div>`;
+      // the option of going through the waiting tasks, one at a time; once gone through, it can be done again
+      // (first: Entrée), once gone through, leaving comes first
+      const again = fx.review === 'done', offer = waiting && !again, kbd = '<span class="kbd">Entrée</span>';
+      const rv = waiting ? `<button type="button" class="${offer ? 'primary' : 'ghost'}" data-fx="review">${again ? 'Revoir' : 'Voir'} ${waiting > 1 ? `les ${waiting} tâches` : 'la tâche'} en attente${offer ? kbd : ''}</button>` : '';
+      const quit = `<button type="button" class="${offer ? 'ghost' : 'primary'}" data-fx="close">Quitter le mode focus${offer ? '' : kbd}</button>`;
+      const note = again ? '<p class="fx-rv">Tâches en attente passées en revue.</p>' : '';
+      main = `<div class="fx-end">${end}${note}<div class="fx-end-acts">${offer ? rv + quit : quit + rv}</div></div>`;
+    } else {
+      const p = proj(t.projectId), late = isLate(t), peek = t !== cur;
+      const due = t.due ? `<span class="dl${late ? ' late' : t.due === todayIso() ? ' soon' : ''}" title="Deadline : ${fmtLong.format(parse(t.due))}">${FLAG}${late ? `${dayDiff(todayIso(), t.due)} j de retard` : t.due === todayIso() ? 'Deadline aujourd’hui' : 'Deadline ' + fmtDue.format(parse(t.due))}</span>` : '';
+      const dn = t.state === 'doing' ? doingDays(t) : t.state === 'waiting' ? waitDays(t) : 0;
+      const meta = `<div class="fx-meta"><span class="fx-tag hue" style="${hueStyle(p)}"><span class="sw"></span>${p ? esc(p.name) : 'Sans tag'}</span>
+          <span class="fx-st">${ICON[t.state]}${STATES[t.state]}${dn ? ` · depuis ${dn === 1 ? 'hier' : dn + ' j'}` : ''}</span>${t.seriesId ? REP_ICON : ''}${due}</div>`;
+      const refs = refsHtml(t.note);
+      const subs = (t.subs || []).map((s, i) => `<li><button type="button" class="fx-sub" role="checkbox" aria-checked="${!!s.done}" data-fx="sub" data-i="${i}"><span class="bx">${s.done ? FX_BOX : ''}</span><span class="tx">${esc(s.text)}</span></button></li>`).join('');
+      const tmr = relDay(fxNextDay()).toLowerCase();
+      const acts = w
+        ? `<button type="button" class="primary" data-fx="w-next" title="La laisser en attente et passer à la suivante">Toujours en attente<span class="kbd">Entrée</span></button>
+           <button type="button" class="ghost" data-fx="resume" title="Le retour est arrivé : la reprendre maintenant">Reprendre</button>
+           <button type="button" class="ghost" data-fx="follow">Relancer</button>
+           <button type="button" class="ghost" data-fx="w-done">Terminé</button>
+           <span class="fx-more"><button type="button" class="fx-link" data-fx="detail">Détail</button></span>`
+        : peek
+        ? `<button type="button" class="primary" data-fx="take">Commencer celle-ci<span class="kbd">Entrée</span></button>
+           <button type="button" class="ghost" data-fx="unpeek">Revenir à la tâche en cours</button>`
+        : `<button type="button" class="primary" data-fx="done">Terminé<span class="kbd">Entrée</span></button>
+           <button type="button" class="ghost" data-fx="later" title="La remettre à faire, en bas de la journée">Plus tard</button>
+           <button type="button" class="ghost" data-fx="wait">En attente</button>
+           <span class="fx-more"><button type="button" class="fx-link" data-fx="tomorrow">Reporter à ${tmr}</button><button type="button" class="fx-link" data-fx="detail">Détail</button></span>`;
+      const next = w ? fxWaitAfter(w, wl) : q[q.indexOf(t) + 1];
+      main = `${peek && cur ? `<div class="fx-peek">Aperçu : la tâche en cours reste « ${esc(cur.title)} ».</div>` : ''}
+        <article class="fx-card hue${fx.anim ? ' ' + fx.anim : ''}" style="${hueStyle(p)}" data-id="${t.id}">
+          ${meta}
+          <h2 class="fx-title" id="fx-title">${esc(t.title)}</h2>
+          ${t.note ? `<p class="fx-note">${esc(t.note)}</p>` : ''}${refs ? `<div class="fx-refs">${refs}</div>` : ''}
+          ${subs ? `<ul class="fx-subs" aria-label="Sous-tâches">${subs}</ul>` : ''}
+          <div class="fx-acts">${acts}</div>
+        </article>
+        ${next ? `<button type="button" class="fx-next" data-fx="next" title="Voir la suivante (→)"><span>Ensuite</span><b>${esc(next.title)}</b></button>` : ''}
+        <div class="fx-nav"><span>← → parcourir</span><span>Espace : détail · Échap : ${w ? 'arrêter la revue' : 'quitter'}</span></div>`;
+    }
+    fxEl.innerHTML = top + `<div class="fx-main">${main}</div>`;
+    fx.anim = '';
+    if (editor.open || creator.open) return;
+    const want = fx.refocus && fxEl.querySelector(fx.refocus); fx.refocus = null;
+    if (want) want.focus({ preventScroll:true });
+    else if (!fxEl.contains(document.activeElement) || document.activeElement === document.body) fxEl.focus({ preventScroll:true });
+  }
+  fxEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-fx]'); if (!b) return;
+    const act = b.dataset.fx, t = fxWaitShown() || fxShown();
+    if (act === 'close') { setFocus(false); return; }
+    if (act === 'review') { fxReview(true); return; }
+    if (!t) return;
+    if (act === 'done') fxDone(t);
+    else if (act === 'later') fxLater(t);
+    else if (act === 'wait') fxWait(t);
+    else if (act === 'tomorrow') fxTomorrow(t);
+    else if (act === 'detail') { hideToast(); openEditor(t, e.detail > 0); }
+    else if (act === 'take') fxTake(t);
+    else if (act === 'unpeek') { fx.peek = null; fx.anim = 'back'; render(); }
+    else if (act === 'next') fxStep(1);
+    else if (act === 'w-next') fxWaitNext(t);
+    else if (act === 'w-done') fxWaitDone(t);
+    else if (act === 'resume') fxResume(t);
+    else if (act === 'follow') { hideToast(); openFollowUp(t); }
+    else if (act === 'sub') {
+      const s = t.subs?.[+b.dataset.i]; if (!s) return;
+      s.done = !s.done; hideToast(); save(); fx.refocus = `.fx-sub[data-i="${b.dataset.i}"]`; render();
+    }
+  });
+  // the keys of focus mode (the page's own shortcuts are off meanwhile). Entrée and Espace on a button of the card press it
+  function fxKey(e) {
+    const k = e.key, onBtn = e.target !== fxEl && e.target.closest?.('button, a');
+    if (k === 'Escape') { e.preventDefault(); if (fx.review === 'on') fxReview(false); else if (fx.peek) { fx.peek = null; fx.anim = 'back'; render(); } else setFocus(false); }
+    else if (k === 'f' || k === 'F') { e.preventDefault(); setFocus(false); }
+    else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); fxStep(k === 'ArrowRight' ? 1 : -1); }
+    else if (k === 'Enter' && !onBtn) {
+      e.preventDefault();
+      const w = fxWaitShown(), t = w || fxShown();
+      if (w) fxWaitNext(w);
+      else if (!t) { if (fxWaitList().length && fx.review !== 'done') fxReview(true); else setFocus(false); } // the end: its first button
+      else if (fx.peek) fxTake(t); else fxDone(t);
+    }
+    else if (k === ' ' && !onBtn) { e.preventDefault(); const t = fxWaitShown() || fxShown(); if (t) { hideToast(); openEditor(t); } }
+  }
+  // the detail closed (or a new task added) over focus mode: the keyboard goes back to it, not to the page behind
+  ['#editor', '#creator'].forEach(id => $(id).addEventListener('close', () => { if (ui.focus) setTimeout(() => { if (!$('#editor').open && !$('#creator').open) fxEl.focus({ preventScroll:true }); }); }));
 
   /* ---------- inline quick add at the bottom of today / future columns: title + tag only (always "À faire") ---------- */
   const PLUS = '<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -3315,7 +3587,7 @@ const AncrageCore = (() => {
     if (li) { e.preventDefault(); sel.has(li.dataset.id) ? sel.delete(li.dataset.id) : sel.add(li.dataset.id); paintSel(); return; } // Ctrl / ⌘ + click: picked with the lasso's ones, or let go
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
-    if (btn.dataset.act === 'focus') { setFocus(!ui.focus); grid.querySelector('.focus-toggle')?.focus({ preventScroll:true }); return; }
+    if (btn.dataset.act === 'focus') { setFocus(true); return; }
     if (btn.dataset.act === 'fold') {
       const g = btn.dataset.grp; ui.folded[g] = !ui.folded[g]; saveUi(); render();
       grid.querySelector(`.grp-toggle[data-grp="${g}"]`)?.focus({ preventScroll:true }); return;
@@ -3890,7 +4162,7 @@ const AncrageCore = (() => {
     const l = Math.min(x0, cx), t = Math.min(y0, cy), r = Math.max(x0, cx), b = Math.max(y0, cy);
     Object.assign(lasso.box.style, { left:l + 'px', top:t + 'px', width:r - l + 'px', height:b - t + 'px' });
     sel.clear(); lasso.base.forEach(id => sel.add(id));
-    grid.querySelectorAll(ui.focus ? '.focus-day .task' : '.task').forEach(n => {
+    grid.querySelectorAll('.task').forEach(n => {
       const q = n.getBoundingClientRect();
       if (q.left < r && q.right > l && q.top < b && q.bottom > t && !n.classList.contains('is-editing')) sel.add(n.dataset.id);
     });
@@ -4906,7 +5178,7 @@ const AncrageCore = (() => {
     const grp = t.state === 'waiting' ? 'waiting' : t.state === 'done' && d === anchorDay() ? 'done' : null;
     if (grp && ui.folded[grp]) { ui.folded[grp] = false; saveUi(); }
     if (ui.view === 'backlog' && d !== null && ui.folded.planned) { ui.folded.planned = false; saveUi(); } // "Backlog": "Planifiées" unfolded
-    if (ui.focus && d !== anchorDay()) ui.focus = false;
+    ui.focus = false; // focus mode left: the task is shown in the page
     if (d === null) { if (!npShown() && ui.view !== 'backlog') ui.np = ui.npOpening = true; }
     else if (!weekDates().includes(d)) {
       if (ui.view === 'week') ui.week = monday(parse(d));
@@ -5263,6 +5535,7 @@ const AncrageCore = (() => {
   /* shortcuts */
   document.addEventListener('keydown', e => {
     if (editor.open || creator.open || sg.open || $('#help').open || search.open || !appMenu.hidden || !menu.hidden || !wsMenu.hidden || addPP.isOpen() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea')) return;
+    if (ui.focus) { fxKey(e); return; } // focus mode: its own keys, nothing else
     if (e.key === 'a' || e.key === 'A') { e.preventDefault(); openCreator(); }
     else if (e.key === 'p' || e.key === 'P') { e.preventDefault(); openSettings(); }
     else if ((e.key === 'w' || e.key === 'W') && !wsBtn.hidden) { e.preventDefault(); openWsMenu(); }
@@ -5275,10 +5548,9 @@ const AncrageCore = (() => {
     else if (e.key === 'ArrowLeft') { if (!moveTaskColumn(-1)) $('#prev').click(); }
     else if (e.key === 'ArrowRight') { if (!moveTaskColumn(1)) $('#next').click(); }
     else if (e.key === 't' || e.key === 'T') $('#today').click();
-    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); setFocus(!ui.focus); }
+    else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); setFocus(true); }
     else if ((e.key === 'u' || e.key === 'U') && npOn) { e.preventDefault(); setNp(!ui.np); }
-    else if (e.key === 'Escape' && sel.size) clearSel(); // the picked tasks first, then focus mode, then the "Non planifiées" drawer
-    else if (e.key === 'Escape' && ui.focus) setFocus(false);
+    else if (e.key === 'Escape' && sel.size) clearSel(); // the picked tasks first, then the "Non planifiées" drawer
     else if (e.key === 'Escape' && npOpen()) setNp(false);
   });
   $('#np-btn').onclick = () => setNp(!ui.np);

@@ -374,3 +374,101 @@ test('détail ouvert avec Espace : intitulé sélectionné ; Tab passe par ⋯, 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('mode focus : une tâche à la fois, mise en cours ; Terminé, Plus tard (en bas de la colonne), aperçu, Annuler, Échap', async () => {
+  const { page, ctx, errors } = await open();
+  const today = '#grid .day.is-today .task';
+  const open1 = await page.locator(`${today}[data-state="doing"], ${today}[data-state="todo"]`).evaluateAll(l => l.map(e => e.dataset.id));
+  await page.keyboard.press('f');
+  await page.locator('#focus').waitFor({ state: 'visible' });
+  const shown = () => page.locator('#focus .fx-card').getAttribute('data-id');
+  const state = id => saved(page).then(s => s.tasks.find(t => t.id === id).state);
+  assert.equal(await shown(), open1[0]); // la tâche en cours d'abord
+  // Terminé (Entrée) : la suivante arrive, mise en cours
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, open1[1]);
+  assert.equal(await state(open1[0]), 'done');
+  assert.equal(await state(open1[1]), 'doing');
+  // Plus tard : de nouveau à faire, en bas des tâches à faire du jour ; la suivante prend sa place
+  await page.locator('#focus [data-fx="later"]').click();
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, open1[2]);
+  assert.equal(await state(open1[1]), 'todo');
+  // → regarde la suivante sans rien changer ; Échap revient à celle en cours
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, open1[3]);
+  assert.equal(await state(open1[3]), 'todo');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, open1[2]);
+  // Terminé puis Annuler : tout revient comme avant
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id !== id, open1[2]);
+  await page.locator('#toast .act').click();
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, open1[2]);
+  assert.equal(await state(open1[2]), 'doing');
+  assert.equal(await state(open1[3]), 'todo');
+  // Échap quitte : la page revient, la tâche du « Plus tard » est la dernière à faire du jour
+  await page.keyboard.press('Escape');
+  await page.locator('#focus').waitFor({ state: 'hidden' });
+  const todos = await page.locator(`${today}[data-state="todo"]`).evaluateAll(l => l.map(e => e.dataset.id));
+  assert.equal(todos.at(-1), open1[1]);
+  assert.equal(await page.locator(`${today}[data-id="${open1[2]}"]`).getAttribute('data-state'), 'doing');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('mode focus : la file vidée, « Journée bouclée »', async () => {
+  const { page, ctx, errors } = await open();
+  await page.locator('#grid .day.is-today .focus-toggle').click();
+  await page.locator('#focus .fx-card').waitFor();
+  for (let i = 0; i < 30 && await page.locator('#focus .fx-card').count(); i++) {
+    const id = await page.locator('#focus .fx-card').getAttribute('data-id');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id !== id, id);
+  }
+  await assert.doesNotReject(page.locator('#focus .fin', { hasText: 'Journée bouclée' }).waitFor());
+  assert.equal(await page.locator('#grid .day.is-today .task[data-state="todo"], #grid .day.is-today .task[data-state="doing"]').count(), 0);
+  await page.locator('#focus .fx-end [data-fx="close"]').click();
+  await page.locator('#focus').waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('mode focus : la file vidée, la revue des tâches en attente est proposée ; Toujours en attente, Reprendre, Échap', async () => {
+  const { page, ctx, errors } = await open();
+  const state = id => saved(page).then(s => s.tasks.find(t => t.id === id).state);
+  const shown = () => page.locator('#focus .fx-card').getAttribute('data-id');
+  const waiting = await page.locator('#grid .day.is-today .task[data-state="waiting"]').evaluateAll(l => l.map(e => e.dataset.id));
+  assert.ok(waiting.length >= 2);
+  await page.keyboard.press('f');
+  for (let i = 0; i < 30 && await page.locator('#focus .fx-card').count(); i++) {
+    const id = await shown();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id !== id, id);
+  }
+  // proposée, pas imposée : l'écran de fin d'abord
+  const offer = page.locator('#focus [data-fx="review"]');
+  assert.match(await offer.textContent(), new RegExp(`Voir les ${waiting.length} tâches en attente`));
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, waiting[0]);
+  assert.equal(await page.locator('#focus .fx-day').textContent(), 'En attente');
+  // Toujours en attente (Entrée) : la suivante, rien ne change
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, waiting[1]);
+  assert.equal(await state(waiting[0]), 'waiting');
+  // Reprendre : en cours, c'est la tâche à faire maintenant
+  await page.locator('#focus [data-fx="resume"]').click();
+  await page.locator('#focus [data-fx="done"]').waitFor();
+  assert.equal(await shown(), waiting[1]);
+  assert.equal(await state(waiting[1]), 'doing');
+  // terminée : de nouveau la fin, la revue proposée encore ; Échap pendant la revue revient à la fin
+  await page.keyboard.press('Enter');
+  await offer.waitFor();
+  await offer.click();
+  await page.locator('#focus [data-fx="w-next"]').waitFor();
+  await page.keyboard.press('Escape');
+  await offer.waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#focus').waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
