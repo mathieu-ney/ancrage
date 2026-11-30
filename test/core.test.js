@@ -224,6 +224,12 @@ test('récurrence : dates du rythme', () => {
   assert.equal(C.occAt(r('first', 1, '2026-02-02'), 1), '2026-03-02');
   assert.equal(C.occAt(r('last', 1, '2026-10-30'), 1), '2026-11-30');
   assert.equal(C.occAt(r('last', 1, '2026-10-30'), 3), '2027-01-29'); // année suivante
+  // premier / dernier lundi, mardi… du mois : le jour de la semaine de la date de départ
+  assert.equal(C.firstDow(2026, 11, 1), '2026-12-07');  // premier lundi de décembre 2026
+  assert.equal(C.lastDow(2026, 11, 4), '2026-12-31');   // dernier jeudi
+  assert.deepEqual([1, 2, 3].map(k => C.occAt(r('firstDow', 1, '2026-12-07'), k)), ['2027-01-04', '2027-02-01', '2027-03-01']);
+  assert.deepEqual([1, 2].map(k => C.occAt(r('lastDow', 1, '2026-12-31'), k)), ['2027-01-28', '2027-02-25']);
+  assert.equal(C.occAt(r('lastDow', 1, '2026-11-27'), 1), '2026-12-25'); // dernier vendredi
 });
 
 test('récurrence : prochaine occurrence, jamais dans le passé', () => {
@@ -249,6 +255,18 @@ test('récurrence : choix proposés dans « Répéter »', () => {
   assert.equal(has('2026-10-15', 'f1'), false);
   assert.equal(has('2026-10-15', 'f1', 'f1'), true); // règle déjà en place : gardée
   assert.equal(has('2026-10-15', 'w2'), true);
+  // premier / dernier lundi… : seulement le premier / dernier de ce jour-là dans le mois
+  assert.equal(has('2026-12-07', 'p1'), true);   // premier lundi
+  assert.equal(has('2026-12-07', 'd1'), false);
+  assert.equal(has('2026-12-14', 'p1'), false);
+  assert.equal(has('2026-12-14', 'p1', 'p1'), true);
+  assert.equal(has('2026-12-28', 'd1'), true);   // dernier lundi
+  assert.equal(C.repeatLabel('p1', '2026-12-07'), 'Tous les mois, premier lundi');
+  assert.equal(C.repeatLabel('d1', '2026-12-31'), 'Tous les mois, dernier jeudi');
+  assert.equal(C.repeatLabel('w1', '2026-12-31'), 'Toutes les semaines');
+  assert.equal(C.repeatKey({ unit:'lastDow', every:1 }), 'd1');
+  assert.equal(C.repeatKey({ unit:'first', every:1 }), 'f1');
+  assert.equal(C.repeatKey(null), '');
 });
 
 test('couleurs des tags', () => {

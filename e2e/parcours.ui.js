@@ -215,6 +215,30 @@ test('sous-tâches : saisies dans « Nouvelle tâche », gardées à l’enregis
   await ctx.close();
 });
 
+test('répéter : « premier lundi du mois » proposé sur un premier lundi, gardé à l’enregistrement', async () => {
+  const { page, ctx, errors } = await open();
+  // le premier lundi du mois dans deux mois (horloge de la démo)
+  const day = await page.evaluate(() => {
+    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 2, 1);
+    while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  await page.keyboard.press('a');
+  await page.locator('#add-title').fill('Comité mensuel');
+  await page.locator('#add-day').fill(day);
+  const labels = await page.locator('#add-repeat option').allTextContents();
+  assert.ok(labels.includes('Tous les mois, premier lundi'), labels.join(' | '));
+  assert.ok(!labels.includes('Tous les mois, dernier lundi'));
+  await page.locator('#add-repeat').selectOption({ label: 'Tous les mois, premier lundi' });
+  await page.keyboard.press('Escape');
+  const d = await saved(page), t = d.tasks.find(t => t.title === 'Comité mensuel');
+  const s = d.series.find(s => s.id === t.seriesId);
+  assert.equal(s.unit, 'firstDow');
+  assert.equal(s.start, day);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('détail : intitulé en titre (Entrée ferme), propriétés en liste, Supprimer dans ⋯', async () => {
   const { page, ctx, errors } = await open('', { width: 390, height: 844 });
   const card = page.locator('#grid .task[data-state="todo"]').first();

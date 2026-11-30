@@ -1639,17 +1639,29 @@ const AncrageCore = (() => {
     m1:{ every:1, unit:'month', label:'Tous les mois' },
     f1:{ every:1, unit:'first', label:'Tous les mois, premier jour' }, // offered only on that day
     l1:{ every:1, unit:'last', label:'Tous les mois, dernier jour' },  // idem
+    p1:{ every:1, unit:'firstDow', label:'Tous les mois, premier %j' }, // %j: the weekday of the rule's day; offered only on that day
+    d1:{ every:1, unit:'lastDow', label:'Tous les mois, dernier %j' },   // idem
     m3:{ every:3, unit:'month', label:'Tous les 3 mois' }
   };
+  const REPEAT_UNITS = ['week', 'month', 'first', 'last', 'firstDow', 'lastDow'];
+  const WDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  // the choice of a rule (key of REPEAT, '' when none), and its wording for a rule starting on `day`
+  const repeatKey = s => s ? Object.keys(REPEAT).find(k => REPEAT[k].unit === s.unit && REPEAT[k].every === s.every) || '' : '';
+  const repeatLabel = (k, day) => REPEAT[k].label.replace('%j', WDAYS[parse(day).getDay()]);
   // first / last weekday of a month (month index may overflow: Date handles it)
   const firstWd = (y, m) => { let d = new Date(y, m, 1); while (isWeekend(d)) d = addDays(d, 1); return iso(d); };
   const lastWd = (y, m) => { let d = new Date(y, m + 1, 0); while (isWeekend(d)) d = addDays(d, -1); return iso(d); };
+  // first / last given day of the week (0 = Sunday) of a month
+  const firstDow = (y, m, wd) => { let d = new Date(y, m, 1); while (d.getDay() !== wd) d = addDays(d, 1); return iso(d); };
+  const lastDow = (y, m, wd) => { let d = new Date(y, m + 1, 0); while (d.getDay() !== wd) d = addDays(d, -1); return iso(d); };
   // k-th date of the rhythm; monthly keeps the day of the month (the 31st becomes the last day of shorter months)
   function occAt(s, k) {
     const d = parse(s.start);
     if (s.unit === 'week') return iso(addDays(d, 7 * s.every * k));
     if (s.unit === 'first') return firstWd(d.getFullYear(), d.getMonth() + s.every * k);
     if (s.unit === 'last') return lastWd(d.getFullYear(), d.getMonth() + s.every * k);
+    if (s.unit === 'firstDow') return firstDow(d.getFullYear(), d.getMonth() + s.every * k, d.getDay());
+    if (s.unit === 'lastDow') return lastDow(d.getFullYear(), d.getMonth() + s.every * k, d.getDay());
     const m = new Date(d.getFullYear(), d.getMonth() + s.every * k, 1);
     return iso(new Date(m.getFullYear(), m.getMonth(), Math.min(d.getDate(), new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate())));
   }
@@ -1665,10 +1677,11 @@ const AncrageCore = (() => {
     const anchor = anchorDay(today, showWe);
     return f < anchor ? anchor : f;
   }
-  // choices of a "Répéter" list for a task on `day`: "premier / dernier jour hors week-end" only when the day is one,
-  // or when it is the rule already in place (`keep`)
+  // choices of a "Répéter" list for a task on `day`: "premier / dernier jour hors week-end" and "premier / dernier lundi…"
+  // only when the day is one, or when it is the rule already in place (`keep`)
   function repeatKeys(day, keep) {
-    const d = parse(day), edge = { f1:firstWd(d.getFullYear(), d.getMonth()) === day, l1:lastWd(d.getFullYear(), d.getMonth()) === day };
+    const d = parse(day), y = d.getFullYear(), m = d.getMonth(), wd = d.getDay();
+    const edge = { f1:firstWd(y, m) === day, l1:lastWd(y, m) === day, p1:firstDow(y, m, wd) === day, d1:lastDow(y, m, wd) === day };
     return Object.keys(REPEAT).filter(k => !(k in edge) || edge[k] || k === keep);
   }
 
@@ -2112,7 +2125,7 @@ const AncrageCore = (() => {
     PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount, freshSubs,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
-    REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
+    REPEAT, REPEAT_UNITS, WDAYS, repeatKey, repeatLabel, firstWd, lastWd, firstDow, lastDow, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue, TAG_GRACE, TAG_MIN, activeTags,
     DATA_VERSION, safeId, migrate, MAIN, DEMO, VIEWS, blank, isData, initial,
@@ -2145,7 +2158,7 @@ const AncrageCore = (() => {
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
   const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, moveTo, DEMO,
-    TODAY_ONLY, unplanBlock, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount } = C;
+    TODAY_ONLY, unplanBlock, REPEAT, REPEAT_UNITS, repeatKey, repeatLabel, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now(), np:npOn });
   const snapDay = s => C.snapDay(s, showWe);
@@ -2421,14 +2434,15 @@ const AncrageCore = (() => {
 
   /* ---------- recurring tasks (rules and occurrences: AncrageCore), on this tab's data ---------- */
   const serie = id => C.serie(db, id);
-  const repeatKey = s => s ? s.unit[0] + s.every : '';
   const seriesTasks = s => C.seriesTasks(db, s);
   const dropSuccessor = t => C.dropSuccessor(db, t);
   const setRepeat = (t, key) => C.setRepeat(db, t, key, ctx(), uid);
+  // the day a "Répéter" choice applies from: the occurrence's date in its rhythm (where a changed rule restarts), else the day it shows
+  const repeatDay = t => t.seriesId && t.occ ? t.occ : shownDate(t) || anchorDay();
   // a "Répéter" list (repeatKeys); the current choice is kept when still offered
   function fillRepeat(sel, day, current = sel.value, keep = current) {
     const keys = repeatKeys(day, keep);
-    sel.innerHTML = '<option value="">Ne pas répéter</option>' + keys.map(k => `<option value="${k}">${REPEAT[k].label}</option>`).join('');
+    sel.innerHTML = '<option value="">Ne pas répéter</option>' + keys.map(k => `<option value="${k}">${repeatLabel(k, day)}</option>`).join('');
     sel.value = keys.includes(current) ? current : '';
   }
   const FLAG = '<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 10.5V1.8M3 2.2h5.6l-1.2 2 1.2 2H3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -3216,7 +3230,8 @@ const AncrageCore = (() => {
   const CHEV_R = '<svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.8 2.5L6.3 5 3.8 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHEV_L = '<svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.2 2.5L3.7 5l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const DATE_LOCK = 'Une tâche en cours ou en attente est toujours sur aujourd’hui.';
-  const REP_SHORT = { w1:'Chaque semaine', w2:'Toutes les 2 sem.', w3:'Toutes les 3 sem.', w4:'Toutes les 4 sem.', m1:'Chaque mois', f1:'1er jour du mois', l1:'Dernier jour du mois', m3:'Tous les 3 mois' }; // value shown on the "Répéter" entry
+  const REP_SHORT = { w1:'Chaque semaine', w2:'Toutes les 2 sem.', w3:'Toutes les 3 sem.', w4:'Toutes les 4 sem.', m1:'Chaque mois', f1:'1er jour du mois', l1:'Dernier jour du mois', p1:'1er %j du mois', d1:'Dernier %j du mois', m3:'Tous les 3 mois' }; // value shown on the "Répéter" entry (%j: as in REPEAT)
+  const repShort = s => (REP_SHORT[repeatKey(s)] || '').replace('%j', C.WDAYS[parse(s.start).getDay()]);
   // "Aujourd’hui", "Demain", "Hier", else the day's name ("Lundi", "Vendredi prochain" a week or more ahead)
   const relDay = d => { const n = dayDiff(d, todayIso()); return n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : n === -1 ? 'Hier' : dayName(d) + (n >= 7 ? ' prochain' : n < -1 ? ' dernier' : ''); };
   const uniq = ds => [...new Set(ds)];
@@ -3245,7 +3260,7 @@ const AncrageCore = (() => {
       + `<div class="mrow" role="group" aria-label="État">${states}</div>`
       + `<div class="mrow" role="group" aria-label="Tag">${sw(null, 'Aucun tag')}${tags.map(p => sw(p, p.name)).join('')}</div><hr>`
       + row('date', CAL_IC, 'Date', np ? 'Non planifiée' : today === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(today)), lockDate && DATE_LOCK)
-      + row('repeat', REP_MI, 'Répéter', rep ? REP_SHORT[repeatKey(rep)] || '' : 'Non', np && NP_REP)
+      + row('repeat', REP_MI, 'Répéter', rep ? repShort(rep) : 'Non', np && NP_REP)
       + row('due', FLAG_MI, 'Deadline', t.seriesId ? 'Jour prévu' : t.due ? fmtDue.format(parse(t.due)) : 'Aucune', t.seriesId ? REP_DUE : np && NP_DUE)
       // the deadline on the task's day in one click (a reminder that day); "Retirer la deadline" once it has one
       + (t.seriesId || np ? '' : t.due ? `<button type="button" role="menuitem" data-act="nodue" class="mi-danger"><span class="mi-ic">${X_MI}</span>Retirer la deadline</button>`
@@ -3290,7 +3305,8 @@ const AncrageCore = (() => {
         + (t.due ? '<hr><button type="button" role="menuitem" data-act="nodue" class="mi-danger">Retirer la deadline</button>' : '');
     }
     const key = repeatKey(serie(t.seriesId));
-    return back('Répéter') + radio(!key, 'data-rep=""', 'Ne pas répéter') + repeatKeys(shownDate(t) || anchorDay(), key).map(k => radio(k === key, `data-rep="${k}"`, REPEAT[k].label)).join('');
+    const rd = repeatDay(t);
+    return back('Répéter') + radio(!key, 'data-rep=""', 'Ne pas répéter') + repeatKeys(rd, key).map(k => radio(k === key, `data-rep="${k}"`, repeatLabel(k, rd))).join('');
   }
   // places the menu at the pointer (above it when there is no room below); a panel opened in place stays put, lifted only if it overflows
   function placeMenu(keep) {
@@ -3426,7 +3442,7 @@ const AncrageCore = (() => {
     if ('rep' in b.dataset) {
       const k = b.dataset.rep;
       if (k === repeatKey(serie(t.seriesId))) { closeMenu(true); return; }
-      menuChange(t, k ? 'Répète ' + REPEAT[k].label.toLowerCase() : 'Ne se répète plus', () => setRepeat(t, k), true);
+      menuChange(t, k ? 'Répète ' + repeatLabel(k, repeatDay(t)).toLowerCase() : 'Ne se répète plus', () => setRepeat(t, k), true);
       return;
     }
     if (b.dataset.pick) {
@@ -3795,7 +3811,7 @@ const AncrageCore = (() => {
       rows.push(['Terminée', t.doneAt ? `le ${stamp(t.doneAt)}<span class="rel">${daysAgo(t.doneAt)}</span>` : 'Date inconnue']);
     }
     $('#ed-info').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-    fillRepeat($('#ed-repeat'), shownDate(t) || anchorDay(), repeatKey(serie(t.seriesId))); // unplanned: the list is locked (syncEdDay)
+    fillRepeat($('#ed-repeat'), repeatDay(t), repeatKey(serie(t.seriesId))); // unplanned: the list is locked (syncEdDay)
     const msg = repeatInfo(t);
     $('#ed-rep-hint').textContent = msg; $('#ed-rep-hint').hidden = !msg;
   }
@@ -3831,7 +3847,7 @@ const AncrageCore = (() => {
     syncEdDue(t);
     edSay('');
     syncDateField(); syncEdDay();
-    fillRepeat($('#ed-repeat'), shownDate(t) || anchorDay(), repeatKey(serie(t.seriesId)));
+    fillRepeat($('#ed-repeat'), repeatDay(t), repeatKey(serie(t.seriesId)));
     renderInfo(t); syncEdMove();
     editor.showModal(); // no auto-selection of the title
     $('#ed-close').focus();
@@ -4418,7 +4434,7 @@ const AncrageCore = (() => {
     }).filter(Boolean);
     if (!tasks.length && !several) return { error:'Ce fichier ne contient aucune tâche avec un intitulé.' };
     const series = (Array.isArray(j?.series) ? j.series : []).map(r => ({
-      id:safeId(r?.id), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:['month', 'first', 'last'].includes(r?.unit) ? r.unit : 'week',
+      id:safeId(r?.id), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:REPEAT_UNITS.includes(r?.unit) ? r.unit : 'week',
       start:isDay(r?.start) ? r.start : null, last:isDay(r?.last) ? r.last : null,
       title:str(r?.title, 160), tagId:safeId(r?.tagId), note:noteStr(r?.note), dueIn:Number.isInteger(r?.dueIn) ? r.dueIn : null
     })).filter(r => r.id && r.start && r.title);
