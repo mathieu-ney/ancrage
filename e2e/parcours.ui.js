@@ -101,7 +101,8 @@ test('supprimer puis « Annuler » rend la tâche', async () => {
   const id = await card.getAttribute('data-id');
   await card.locator('[data-act="detail"]').click();
   await page.locator('#editor').waitFor({ state: 'visible' });
-  await page.locator('#ed-delete').click();
+  await page.locator('#ed-more').click();                     // Supprimer : dans le menu ⋯
+  await page.locator('#ed-mv-pop [data-act="delete"]').click();
   await page.locator(`#grid .task[data-id="${id}"]`).waitFor({ state: 'detached' });
   await page.locator('#toast').getByRole('button', { name: /Annuler/ }).click();
   await page.locator(`#grid .task[data-id="${id}"]`).waitFor();
@@ -210,6 +211,32 @@ test('sous-tâches : saisies dans « Nouvelle tâche », gardées à l’enregis
   const t = (await saved(page)).tasks.find(t => t.title === 'Préparer le séminaire');
   assert.deepEqual(t.subs, [{ text:'Réserver la salle', done:false }, { text:'Envoyer le programme', done:false }]);
   assert.equal((await page.locator(`#grid .task[data-id="${t.id}"] .ck`).textContent()).trim(), '0/2');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('détail : intitulé en titre (Entrée ferme), propriétés en liste, Supprimer dans ⋯', async () => {
+  const { page, ctx, errors } = await open('', { width: 390, height: 844 });
+  const card = page.locator('#grid .task[data-state="todo"]').first();
+  const id = await card.getAttribute('data-id');
+  await card.locator('[data-act="detail"]').click();
+  await page.locator('#editor').waitFor({ state: 'visible' });
+  const title = page.locator('#ed-title');
+  // un intitulé long passe à la ligne au lieu de défiler
+  await title.fill('Un intitulé assez long pour ne pas tenir sur une seule ligne d’un téléphone');
+  const { h, line } = await title.evaluate(e => ({ h:e.getBoundingClientRect().height, line:parseFloat(getComputedStyle(e).lineHeight) }));
+  assert.ok(h > line * 1.8, `hauteur ${h} pour une ligne de ${line}`);
+  // pas de deadline : « Aucune »
+  assert.ok(await page.locator('#ed-due').evaluate(e => e.parentElement.classList.contains('is-empty')));
+  // plus de bouton Supprimer en bas : dans ⋯
+  assert.equal(await page.locator('#editor .danger').count(), 0);
+  await page.locator('#ed-more').click();
+  assert.ok(await page.locator('#ed-mv-pop [data-act="delete"]').isVisible());
+  await page.keyboard.press('Escape');
+  await title.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#editor').waitFor({ state: 'hidden' });
+  assert.equal((await saved(page)).tasks.find(t => t.id === id).title, 'Un intitulé assez long pour ne pas tenir sur une seule ligne d’un téléphone');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
