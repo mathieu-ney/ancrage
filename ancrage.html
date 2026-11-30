@@ -63,16 +63,24 @@ button,input,select{font:inherit;color:inherit}
 
 /* Header */
 .top{display:flex;align-items:center;justify-content:flex-start;gap:12px 8px;flex-wrap:wrap;padding-block:20px 4px}
-.top .views{margin-left:8px} /* a little more air between the week navigation and the view / help / ⋯ group */
+.tools{display:flex;align-items:center;gap:8px;margin-left:8px} /* a little more air between the week navigation and the search / view / ⋯ group */
+/* not enough room for one line (tablet, narrow window): the space and the tools above, the week below */
+@media (min-width:600px) and (max-width:999.98px){ .tools{margin-left:auto} .week{order:1;margin-left:0;flex-basis:100%} }
+/* search and ⋯: icons without a frame, around the view's switch */
+.top .search-btn,.top .more-menu-btn{border-color:transparent;background:none;color:var(--ink-2)}
+.top .search-btn:hover,.top .more-menu-btn:hover,.top .more-menu-btn[aria-expanded="true"]{border-color:transparent;background:var(--surface-2);color:var(--ink)}
 .brand{display:flex;align-items:center;gap:10px}
 .brand svg{flex:none}
 .logo{font-family:var(--f-display);font-weight:700;font-size:26px;letter-spacing:-.02em;line-height:1}
 .week{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
 .week-label{display:flex;align-items:center;justify-content:flex-end;padding-inline:6px} /* first in a right-aligned row: it grows leftwards, so no button moves */
 .wk-range{font-family:var(--f-display);font-weight:500;font-size:19px;letter-spacing:-.01em;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
-.wk-num{font-family:var(--f-mono);font-size:11px;font-weight:500;color:var(--ink-2);border:1px solid var(--line-2);border-radius:5px;padding:1px 5px;letter-spacing:.02em;min-width:9ch;text-align:center}
+.wk-num{font-family:var(--f-mono);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em} /* the week number, in small before the dates */
 .views{display:inline-flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-.views button{height:30px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--ink-2);font-weight:500;cursor:pointer}
+.views button{height:30px;padding:0 12px 0 10px;border:0;border-radius:7px;background:none;color:var(--ink-2);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.views button svg{flex:none}
+.views button[aria-pressed="false"]{width:34px;padding:0;justify-content:center} /* the other views: their icon only (their title names them) */
+.views button[aria-pressed="false"] .vw-txt{display:none}
 .views button:hover{background:var(--surface-2)}
 .views button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:600}
 .icon-btn{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer}
@@ -80,6 +88,15 @@ button,input,select{font:inherit;color:inherit}
 .ghost{height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500}
 .ghost:hover:not(:disabled){border-color:var(--line-2);background:var(--surface-2)}
 .ghost:disabled{opacity:.45;cursor:default}
+
+/* ‹ Aujourd’hui ›: one block on a computer (on a phone: ‹ dates › and the today icon, below) */
+@media (min-width:600px){
+  .week #prev{border-radius:10px 0 0 10px;color:var(--ink-2)}
+  .week #today{border-radius:0;margin-left:-9px}
+  .week #next{border-radius:0 10px 10px 0;margin-left:-9px;color:var(--ink-2)}
+  .week #today:disabled{opacity:1;color:var(--muted)}
+  .week #prev:hover,.week #today:hover:not(:disabled),.week #next:hover{position:relative;z-index:1} /* its whole border shows over its neighbours' */
+}
 
 /* Quick add */
 .dp-btn{height:38px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:0 12px;display:flex;align-items:center;gap:8px;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}
@@ -128,11 +145,7 @@ button,input,select{font:inherit;color:inherit}
 /* Filters */
 .bar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-block:8px 12px}
 .bar #add-open{flex:none;margin-left:auto} /* always on the tags' row, at the right */
-/* search: a chip like the tags, heading their row (the header keeps the time and the app); an icon only below 900 px */
-.bar .sr-chip{flex:none;margin-top:4px;color:var(--ink)}
-.sr-chip .kbd{margin:0;font-size:10px;color:var(--muted);opacity:1}
-.bar .filters{padding-top:4px} /* the search and the first row of tags centred on "Ajouter" (38 px) */
-@media (max-width:900px){ .bar .sr-chip{width:30px;padding:0;justify-content:center} .sr-txt,.sr-chip .kbd{display:none} }
+.bar .filters{padding-top:4px} /* the first row of tags centred on "Ajouter" (38 px) */
 .filters{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:wrap} /* too many tags: they wrap inside their own block, whose top lines up with the button */
 .chip{height:30px;padding:0 11px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:var(--ink-2)}
 .chip:hover{border-color:var(--line-2)}
@@ -696,10 +709,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .help-list dd{margin:0;color:var(--ink-2)}
 .help-list .kbd{margin:0 3px 0 0;opacity:.8}
 .help-ic{display:block}
-/* Aide: its own button next to ⋯ on desktop; on a phone it stays inside the ⋯ menu */
-.app-menu .mi-help,.app-menu .mi-view{display:none}
-/* phone: help and the view (Adaptatif / Semaine / Backlog) move into ⋯, leaving the space's name room in the header */
-@media (max-width:599.98px){ .help-btn,.top .views{display:none} .app-menu .mi-help,.app-menu .mi-view{display:flex} .app-menu hr.mi-view{display:block} }
+/* Aide: in the ⋯ menu. The view (Adaptatif / Semaine / Backlog) joins it on a phone, leaving the space's name room in the header */
+.app-menu .mi-view{display:none}
+@media (max-width:599.98px){ .top .views{display:none} .app-menu .mi-view{display:flex} .app-menu hr.mi-view{display:block} }
 /* Search (S): a window near the top of the screen, whole screen on a phone; the field stays put while the results change */
 #search{width:min(600px,calc(100vw - 32px));margin:min(12vh,96px) auto auto;overflow:hidden}
 .sr{display:flex;flex-direction:column;max-height:min(72vh,560px)}
@@ -933,8 +945,10 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .add-plus{margin-right:.3em}
 /* Phone: header on 2 rows (logo or space + ⋯ · ‹ dates › + today icon), tags in one sideways-scrolling row, floating add button */
 @media (max-width:599.98px){
-  .top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 8px;padding-block:14px 10px}
-  .more-menu-btn{grid-column:2;grid-row:1;width:34px;height:34px}
+  .top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px 4px;padding-block:14px 10px}
+  .tools{display:contents}
+  .top .search-btn{grid-column:2;grid-row:1;width:34px;height:34px}
+  .more-menu-btn{grid-column:3;grid-row:1;width:34px;height:34px}
   .brand{grid-column:1;grid-row:1}
   .brand svg{width:24px;height:24px}
   .logo{font-size:22px}
@@ -947,14 +961,11 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   .today-ic{display:block}
   .today-txt{display:none}
   .wk-range{font-size:15.5px;gap:6px}
-  .wk-num{min-width:0}
   .bar{padding-block:4px 10px;gap:8px}
   .filters{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none;overscroll-behavior-x:contain}
   .filters::-webkit-scrollbar{display:none}
   .filters .chip{flex:none}
-  /* search: a round chip heading the tags' row (it stays put while the tags scroll) */
-  .bar .sr-chip{margin-top:0}
-  .bar .filters{margin-left:0;padding-left:0;padding-top:0}
+  .bar .filters{padding-top:0}
   .bar #add-open{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9;width:56px;height:56px;padding:0;border-radius:50%;display:grid;place-items:center;box-shadow:var(--shadow);font-size:28px;font-weight:500;line-height:1}
   .add-plus{margin:0}
   .add-txt,#add-open .kbd{display:none}
@@ -994,29 +1005,33 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     </div>
     <nav class="week" aria-label="Navigation">
       <div class="week-label">
-        <span class="wk-range"><span id="wk-range">—</span><span class="wk-num" id="wk-num">S00</span></span>
+        <span class="wk-range"><span class="wk-num" id="wk-num">S00</span><span id="wk-range">—</span></span>
       </div>
-      <button class="ghost" id="today" type="button" title="Revenir à aujourd’hui (T)" aria-label="Aujourd’hui">
-        <svg class="today-ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10.2" r="1.6" fill="currentColor"/></svg><span class="today-txt">Aujourd’hui</span>
-      </button>
+      <!-- ‹ Aujourd'hui ›: one block on a computer; on a phone ‹ dates › and the today icon at the right (order) -->
       <button class="icon-btn" id="prev" type="button" aria-label="Semaine précédente" title="Semaine précédente (←)">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="ghost" id="today" type="button" title="Revenir à aujourd’hui (T)" aria-label="Aujourd’hui">
+        <svg class="today-ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10.2" r="1.6" fill="currentColor"/></svg><span class="today-txt">Aujourd’hui</span>
       </button>
       <button class="icon-btn" id="next" type="button" aria-label="Semaine suivante" title="Semaine suivante (→)">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </nav>
-    <div class="views" role="group" aria-label="Vue">
-      <button type="button" data-view="rolling" aria-pressed="true" title="Aujourd’hui et les jours suivants, selon la taille de l’écran">Adaptatif</button>
-      <button type="button" data-view="week" aria-pressed="false" title="Du lundi au vendredi, semaine par semaine">Semaine</button>
-      <button type="button" data-view="backlog" aria-pressed="false" title="Tout ce qui reste à faire, en liste : planifiées puis non planifiées (B)" hidden>Backlog</button>
-    </div>
-    <button class="icon-btn help-btn" id="help-btn" type="button" aria-label="Aide" title="Aide">
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg>
+    <div class="tools"> <!-- search, view, ⋯: one group, that goes to a line of its own as a whole -->
+    <button class="icon-btn search-btn" id="search-btn" type="button" aria-haspopup="dialog" aria-label="Rechercher une tâche" title="Rechercher (S)">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
+    <!-- the view: icons, the one shown with its name too (its title tells the others) -->
+    <div class="views" role="group" aria-label="Vue">
+      <button type="button" data-view="rolling" aria-pressed="true" aria-label="Adaptatif" title="Adaptatif : aujourd’hui et les jours suivants, selon la taille de l’écran"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="9" height="10" rx="1.6"/><path d="M6 3.5v9"/><path d="M13 4.5v7M15 6v4" opacity=".5"/></g></svg><span class="vw-txt">Adaptatif</span></button>
+      <button type="button" data-view="week" aria-pressed="false" aria-label="Semaine" title="Semaine : du lundi au vendredi, semaine par semaine"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="3" width="13" height="10" rx="1.6"/><path d="M4.75 3.5v9M8 3.5v9M11.25 3.5v9"/></g></svg><span class="vw-txt">Semaine</span></button>
+      <button type="button" data-view="backlog" aria-pressed="false" aria-label="Backlog" title="Backlog : tout ce qui reste à faire, en liste : planifiées puis non planifiées (B)" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="2.6" cy="4" r="1" fill="currentColor"/><circle cx="2.6" cy="8" r="1" fill="currentColor"/><circle cx="2.6" cy="12" r="1" fill="currentColor"/></svg><span class="vw-txt">Backlog</span></button>
+    </div>
     <button class="icon-btn more-menu-btn" id="app-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu" aria-label="Plus d’actions" title="Plus d’actions">
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="12.5" cy="8" r="1.4" fill="currentColor"/></svg>
     </button>
+    </div>
   </header>
 
 
@@ -1026,9 +1041,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   </div>
 
   <div class="bar">
-    <button class="chip sr-chip" id="search-btn" type="button" aria-haspopup="dialog" aria-label="Rechercher une tâche" title="Rechercher (S)">
-      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="sr-txt">Rechercher</span><span class="kbd">S</span>
-    </button>
     <div class="filters" id="filters" role="group" aria-label="Filtrer par tag"></div>
     <!-- the "Non planifiées" panel (U): its count, always shown -->
     <button class="chip np-btn" id="np-btn" type="button" aria-expanded="false" title="Ouvrir les tâches non planifiées (U)">
@@ -1154,9 +1166,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   <hr class="am-acct-sep">
   <!-- the view, on a phone only (the header's switch is hidden there) -->
   <button type="button" role="menuitemradio" data-act="view" data-view="rolling" class="mi-view" aria-checked="true">
-    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.5 5.5L2 8l2.5 2.5M11.5 5.5L14 8l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Vue adaptative<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="9" height="10" rx="1.6"/><path d="M6 3.5v9"/><path d="M13 4.5v7M15 6v4" opacity=".5"/></g></svg>Vue adaptative<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <button type="button" role="menuitemradio" data-act="view" data-view="week" class="mi-view" aria-checked="false">
-    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M6 6.5V14M10 6.5V14" stroke="currentColor" stroke-width="1.5"/></svg>Vue semaine<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+    <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="3" width="13" height="10" rx="1.6"/><path d="M4.75 3.5v9M8 3.5v9M11.25 3.5v9"/></g></svg>Vue semaine<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <button type="button" role="menuitemradio" data-act="view" data-view="backlog" class="mi-view" aria-checked="false" hidden>
     <svg class="mi-svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="2.6" cy="4" r="1" fill="currentColor"/><circle cx="2.6" cy="8" r="1" fill="currentColor"/><circle cx="2.6" cy="12" r="1" fill="currentColor"/></svg>Backlog<span class="mi-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
   <hr class="mi-view">
@@ -4070,7 +4082,6 @@ const AncrageCore = (() => {
     if (!help.open) help.showModal();
     hpNav.querySelector('[aria-selected="true"]').focus();
   }
-  $('#help-btn').onclick = () => openHelp();
   $('#help-close').onclick = () => help.close();
   help.addEventListener('click', e => { if (e.target === help) help.close(); });
   hpNav.addEventListener('click', e => {
@@ -4123,7 +4134,7 @@ const AncrageCore = (() => {
 
   /* ---------- weekend shown or hidden: off by default, a setting of the space; the navigation comes back to today ---------- */
   function syncWeekend() {
-    $('.views [data-view="week"]').title = showWe ? 'Du lundi au dimanche, semaine par semaine' : 'Du lundi au vendredi, semaine par semaine';
+    $('.views [data-view="week"]').title = showWe ? 'Semaine : du lundi au dimanche, semaine par semaine' : 'Semaine : du lundi au vendredi, semaine par semaine';
   }
   // saved with the space (one coming with the data of another tab or device: takeData)
   function setWeekend(on) {
