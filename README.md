@@ -29,7 +29,7 @@ Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sa
 
 - **Menu ⋯** (accès rapide) : le compte (adresse et état de la synchronisation ; un clic ouvre Paramètres → Compte, ou la connexion Google sans compte), mode sombre, Aide (sur téléphone), « Gérer les tags » (la page de l'espace affiché dans les paramètres, ouverte sur ses tags), Paramètres.
 - **Paramètres** (`P`, ou menu ⋯) : une fenêtre en deux colonnes, les rubriques à gauche, la rubrique choisie à droite ; la dernière rubrique ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques en plein écran, puis la rubrique touchée (‹ pour revenir).
-  - *Compte* : connexion / déconnexion, état de l'enregistrement, suppression du compte (confirmée dans la rubrique).
+  - *Compte* : connexion / déconnexion, état de l'enregistrement, taille des données (sur les 1 000 Ko qu'accepte le compte), suppression du compte (confirmée dans la rubrique).
   - *Données* : export, import (le fichier choisi, puis le mode), création de l'espace Démo.
   - *Espaces* : une entrée par espace (pastille de sa couleur, œil sur l'espace affiché), puis « Nouvel espace ». La page d'un espace, affiché ou non : nom, couleur, week-end, tâches non planifiées (désactivé par défaut), ses tags (renommer, couleur, fusion, suppression), sa suppression (confirmée dans la page ; impossible pour le dernier espace) et « Ouvrir cet espace » pour les autres. « Gérer les tags » dans le choix du tag d'une tâche ouvre la page de l'espace affiché, sur ses tags.
 - **Aide** (bouton ? à côté de ⋯ sur ordinateur, menu ⋯ sur téléphone) : présentée comme les paramètres, les rubriques à gauche (Souris et tactile, Clavier, Règles, Espaces, Compte), la rubrique choisie à droite ; la dernière ouverte revient à l'ouverture suivante. Sur téléphone, la liste des rubriques, puis la rubrique touchée.
@@ -56,7 +56,7 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
   firebase deploy --only firestore:rules
   ```
 
-  (le workflow GitHub ne publie que l'hébergement).
+  ou, automatiquement, à chaque push sur `main` qui modifie `firestore.rules` ([`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml), même secret que l'hébergement). Une fois, pour ce workflow : donner au compte de service de ce secret le rôle « Administrateur Firebase Rules » (console Google Cloud → IAM) ; `firebase init hosting:github` ne le donne pas.
 - **Synchronisation** : le navigateur garde sa copie (appli instantanée, hors ligne) ; chaque enregistrement part vers le compte après une courte pause ; un changement venu d'un autre appareil arrive en direct. Les copies ne se remplacent pas, elles se **fusionnent tâche par tâche** (de même pour les tags et les règles de répétition) :
   - chaque élément porte la date de sa dernière modification (`mt`), posée à l'enregistrement pour ce qui a changé ; un élément supprimé laisse une trace (`gone`, gardée 60 jours) ;
   - pour chaque élément, la version la plus récente est gardée, sauf s'il a été supprimé après ; des changements faits séparément sur deux appareils, même hors ligne, sont donc tous conservés ;
@@ -73,7 +73,7 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
   - *Appareil resté hors ligne plus de 60 jours* : les traces de suppression étant oubliées, une tâche supprimée ailleurs entre-temps peut réapparaître.
   - *Horloges* : les dates de modification viennent de l'horloge de chaque appareil ; un appareil très en avance ou en retard peut faire gagner ou perdre une modification faite au même moment ailleurs.
   - *Tâche déplacée et modifiée ailleurs* : une tâche déplacée vers un autre espace sur un appareil, et modifiée entre-temps sur un autre appareil sans synchronisation entre les deux, apparaît dans les deux espaces. Il suffit de supprimer l'une des deux.
-  - *Taille* : tous les espaces tiennent dans le même document, limité à 1 Mo.
+  - *Taille* : tous les espaces tiennent dans le même document, limité à 1 Mo. Paramètres → Compte affiche la taille des données (en rouge dès 80 %, avec quoi faire) ; au-delà de la limite, rien n'est envoyé et l'état devient « Compte plein : enregistré dans ce navigateur seulement ».
   - *Mise à jour* : un appareil sur une version antérieure à la fusion envoie des copies entières et peut écraser des changements. Les versions récentes s'arrêtent d'elles-mêmes devant des données plus récentes (voir « Version des données ») : après une publication, ouvrir l'appli une fois sur chaque appareil pour qu'il se mette à jour. La toute première synchronisation après cette mise à jour décide comme l'ancienne version (copie du compte si rien n'a changé ici, sinon choix), les anciennes copies n'ayant pas de dates.
 - **Version des données** : l'état porte un numéro de version (`v`). Une copie enregistrée par une version plus ancienne d'Ancrage (navigateur, autre onglet ou compte) est mise à jour étape par étape (`migrate`, script `ancrage-core`). Une copie venue d'une version plus récente est affichée, mais rien n'est enregistré ni envoyé au compte par-dessus : un bandeau invite à recharger la page. La version 6 introduit les espaces : les données d'avant deviennent l'espace « Principal », avec le réglage de week-end du navigateur qui fait la mise à jour ; deux appareils qui la font chacun de leur côté obtiennent le même espace. La version 8 introduit les tâches non planifiées (`unplanned: true`) : rien ne change dans les données d'avant ; une tâche non planifiée garde une date, ignorée, pour qu'une version antérieure l'affiche comme une tâche à faire ordinaire au lieu d'échouer.
 - **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (Paramètres → Compte) efface le document et le compte, pas la copie locale.
@@ -128,7 +128,14 @@ Les règles de l'appli (dates, week-end, jour où une tâche s'affiche, tâches 
 npm test
 ```
 
-Le workflow de publication lance ces tests d'abord : rien n'est publié si l'un d'eux échoue.
+**Parcours de l'interface** ([`e2e/parcours.ui.js`](e2e/parcours.ui.js)) : dans Chrome, sur le serveur de démo (`.claude/demo.js`, lancé sur un port libre ; espace Démo, un vendredi à 10 h, sans toucher aux vraies données) : chargement, nouvelle tâche (et après rechargement), cocher, recherche, glisser-déposer vers un autre jour, supprimer puis Annuler, premier lancement, téléphone, taille des données. Chaque parcours échoue aussi sur une erreur JavaScript de la page. `playwright-core` (seule dépendance, de développement) pilote le Chrome installé, sans télécharger de navigateur ; un autre Chrome ou Chromium : variable `CHROME_PATH`.
+
+```bash
+npm install
+npm run test:ui
+```
+
+Le workflow de publication lance les deux d'abord : rien n'est publié si un test échoue.
 
 ## Fonctionnalités
 

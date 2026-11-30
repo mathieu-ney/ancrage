@@ -10,6 +10,6 @@ Utiliser l'aperçu **`ancrage-demo`** (`.claude/demo.js`), pas `ancrage` (`serve
 - `?keep` : garde ce que le chargement précédent a enregistré (vérifier qu'une modification survit au rechargement).
 - `?empty` : repart de zéro sans l'espace Démo (premier lancement).
 
-Les règles sans interface (migrations, fusion, répétitions…) se testent avec `npm test`.
+Les règles sans interface (migrations, fusion, répétitions…) se testent avec `npm test` ; les parcours de l'interface avec `npm run test:ui` (Chrome, serveur de démo lancé tout seul ; `npm install` une fois). Un nouveau comportement visible mérite son parcours dans `e2e/parcours.ui.js`.
 
 Le widget Android (`android/`, voir README) : sa logique est dans `android/app/src/main/assets/widget.js`, testée par `npm test` ; le reste se vérifie en compilant (`cd android && ./gradlew assembleRelease`, SDK Android requis).

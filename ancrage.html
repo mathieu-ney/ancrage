@@ -845,6 +845,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .sg-intro{margin:0;font-size:13px;color:var(--ink-2)}
 .sg-intro b{color:var(--ink);font-weight:600}
 .sg-note{margin:0;font-size:12px;color:var(--muted)}
+#sg-size.is-full{color:var(--late);font-weight:600}
 .sg-actions{display:flex;justify-content:flex-end}
 .sg-row{display:flex;align-items:center;gap:14px}
 .sg-row > :first-child{flex:1;min-width:0}
@@ -1271,6 +1272,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <button class="ghost" type="button" id="sg-account-btn" hidden>Se connecter avec Google</button>
           </div>
           <p class="sg-note" id="sg-account-note">Connecté avec Google, vous retrouvez les mêmes espaces et tâches sur tous vos appareils. La synchronisation est automatique, même après une coupure de réseau.</p>
+          <p class="sg-note" id="sg-size"></p>
           <p class="sg-note" id="sg-no-account">La connexion n’est pas disponible dans cette copie d’Ancrage : vos tâches restent dans ce navigateur.</p>
           <div class="sg-danger" id="sg-del" hidden>
             <div class="sg-row">
@@ -4857,6 +4859,19 @@ const AncrageCore = (() => {
     renderSgNav();
     if (sgSid) { renderWsPage(); renderTagMgr(); }
     else if (sgSec === 'data') { renderExporter(false); imPreview(); }
+    else if (sgSec === 'account') renderSize();
+  }
+  /* Size of the data against what the account takes: every space sits in one Firestore document, under 1 000 000 characters
+     (firestore.rules) and 1 Mio. Shown in Paramètres → Compte; from SIZE_WARN on, in red, with what to do */
+  const SIZE_MAX = 1e6, SIZE_WARN = 0.8;
+  const dataSize = json => Math.max(json.length, new TextEncoder().encode(json).length);
+  function renderSize() {
+    const n = dataSize(JSON.stringify(whole())), share = n / SIZE_MAX, el = $('#sg-size');
+    const ko = Math.max(1, Math.round(n / 1000)).toLocaleString('fr-FR');
+    el.textContent = `Taille de vos données : ${ko} Ko sur les 1 000 Ko qu’accepte le compte (${Math.min(100, Math.ceil(share * 100))} %).`
+      + (share >= 1 ? ' Le compte ne peut plus les recevoir : exportez puis supprimez des tâches anciennes ou un espace.'
+        : share >= SIZE_WARN ? ' Bientôt plein : pensez à exporter puis supprimer des tâches anciennes.' : '');
+    el.classList.toggle('is-full', share >= SIZE_WARN);
   }
   // shows section `sec`; fresh: coming to it from another section or opening the settings (its messages and choices start over)
   function showSection(sec, fresh = true) {
@@ -5023,6 +5038,8 @@ const AncrageCore = (() => {
     pristine: () => C.isPristine(whole()),
     // "Celles de ce navigateur" when signing in: the account's other spaces, tasks, tags and rules are deleted
     dropOthers(json) { const d = parseCopy(json); if (d) { C.dropOthersAll(whole(), d, Date.now()); keep(); } },
+    // too large for the account's document (see renderSize)
+    tooBig: json => dataSize(json) >= SIZE_MAX,
     // the account's copy saved by a newer Ancrage: nothing may be sent over it
     newer: json => { try { const v = JSON.parse(json)?.v; return Number.isInteger(v) && v > DATA_VERSION; } catch { return false; } },
     freeze: () => freeze(),
@@ -5096,6 +5113,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
     if (!user) return data.status(null);
     const off = !navigator.onLine, tip = 'Connecté : ' + (user.email || user.displayName || 'compte Google');
     if (s === 'error') data.status('Synchronisation impossible : enregistré dans ce navigateur.', tip);
+    else if (s === 'full') data.status('Compte plein : enregistré dans ce navigateur seulement.', tip + ' · Paramètres → Compte');
     else if (off) data.status('Hors ligne : enregistré dans ce navigateur.', tip + ' · envoyé au compte au retour du réseau');
     else data.status(s === 'pending' ? 'Synchronisation…' : 'Synchronisé avec votre compte.', tip);
   }
@@ -5117,6 +5135,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
         if (remote && data.newer(remote.json)) throw 'newer';
         const json = remote && !whole ? data.merged(remote.json) : data.json();
         if (json == null) throw 'bad';
+        if (data.tooBig(json)) throw 'full'; // refused by firestore.rules anyway: said plainly instead
         tx.set(r, { json, rev, by:tab, updatedAt:F.serverTimestamp() });
         return json;
       });
@@ -5126,7 +5145,7 @@ if (location.protocol.startsWith('http') && !window.claude) try {
       if (!timer) state('ok');
     } catch (e) {
       if (e === 'newer') data.freeze();
-      if (r === ref) state(e === 'newer' ? 'ok' : 'error');
+      if (r === ref) state(e === 'newer' ? 'ok' : e === 'full' ? 'full' : 'error');
     }
   }
   data.onSave = () => {

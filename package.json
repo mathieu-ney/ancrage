@@ -1,8 +1,12 @@
 {
   "name": "ancrage",
   "private": true,
-  "description": "Ancrage tient dans ancrage.html ; ce fichier ne sert qu'aux tests (npm test), sans dépendance.",
+  "description": "Ancrage tient dans ancrage.html ; ce fichier ne sert qu'aux tests : npm test (règles, sans dépendance), npm run test:ui (parcours dans Chrome, avec playwright-core).",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:ui": "node --test --test-concurrency=1 e2e/*.ui.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
   }
 }

@@ -7,7 +7,7 @@ name: Publication Firebase
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', '.claude/**', '.agents/**', 'skills-lock.json', 'android/**', '.github/workflows/android.yml'] # rien à publier : ces fichiers sont exclus par firebase.json
+    paths-ignore: ['README.md', '.claude/**', '.agents/**', 'skills-lock.json', 'android/**', '.github/workflows/android.yml', 'firestore.rules', '.github/workflows/firestore-rules.yml'] # rien à publier : ces fichiers sont exclus par firebase.json
   workflow_dispatch:
 
 concurrency: # une publication à la fois, dans l'ordre des pushs
@@ -23,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: npm test # règles de dates et de récurrence (test/) : rien n'est publié si un test échoue
+      - run: npm ci && npm run test:ui # parcours de l'interface (e2e/) dans le Chrome du runner, sur le serveur de démo
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS }}
