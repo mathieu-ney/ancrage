@@ -264,3 +264,26 @@ test('détail : intitulé en titre (Entrée ferme), propriétés en liste, Suppr
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('aides (?) : à droite du jour (en cours) et de la deadline (répétée), bulle au toucher', async () => {
+  const { page, ctx, errors } = await open('', { width: 390, height: 844 });
+  await page.locator('#grid .task[data-state="todo"] [data-act="detail"]').first().click();
+  await page.locator('#editor').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#ed-day-tip').isVisible(), false);   // à faire, sans répétition : pas d'aide
+  assert.equal(await page.locator('#ed-due-tip').isVisible(), false);
+  await page.locator('#ed-st-doing + span').click();
+  await page.locator('#ed-repeat').selectOption({ index: 1 });
+  assert.ok(await page.locator('#ed-day-tip').isVisible());
+  assert.ok(await page.locator('#ed-due-tip').isVisible());
+  assert.equal(await page.locator('#ed-day-tip-bub').isVisible(), false);
+  await page.locator('#ed-day-tip .tip-btn').click();                    // téléphone : la bulle s'ouvre au toucher
+  assert.ok(await page.locator('#ed-day-tip-bub').isVisible());
+  assert.match(await page.locator('#ed-day-tip-bub').textContent(), /toujours sur aujourd’hui/);
+  assert.match(await page.locator('#ed-due-tip-bub').textContent(), /La suivante .* sera créée/);
+  await page.locator('#ed-title').click();                                // ailleurs : elle se ferme
+  assert.equal(await page.locator('#ed-day-tip-bub').isVisible(), false);
+  // la ligne ne déborde pas de la fenêtre
+  assert.equal(await page.locator('#editor').evaluate(d => d.scrollWidth - d.clientWidth), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

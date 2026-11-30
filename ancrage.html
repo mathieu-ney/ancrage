@@ -634,14 +634,20 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .ed-title:hover{background:var(--surface-2)}
 .ed-title:focus{outline:none;border-color:var(--line-2);background:var(--surface)}
 .ed-title::placeholder{color:var(--muted);font-weight:600}
-.props{display:grid;grid-template-columns:96px max-content minmax(0,1fr);row-gap:1px}
+.props{display:grid;grid-template-columns:96px minmax(0,max-content) max-content minmax(0,1fr);row-gap:1px} /* the values: as wide as needed, narrower when room runs out (phone) */
+/* phone: a narrower name column; "Jour J" as its bell only (its name stays for screen readers), so the line fits */
+@media (max-width:599.98px){
+  .props{grid-template-columns:80px minmax(0,max-content) max-content max-content}
+  .prop .due-same{font-size:0;gap:0;width:28px;padding:0;justify-content:center}
+}
+.prop .note-pin{white-space:nowrap}
 .prop{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:36px}
 .prop > label,.prop > span:first-child{font-size:13px;color:var(--muted)}
 .prop:has(input:disabled) > label,.prop:has(select:disabled) > label{opacity:.6}
 .prop-v{display:contents} /* Deadline: its field in the values' column, "Jour J" after it */
 .prop .due-wrap{grid-column:2;align-items:center;min-width:0}
 .prop .due-wrap > input[type="date"],.prop > select#add-repeat,.prop > select#ed-repeat,.prop .due-wrap > .dp-btn.day-np{width:100%}
-.prop > .pp{grid-column:2 / -1;justify-self:start;min-width:0} /* the tag: its own width */
+.prop > .pp{grid-column:2;justify-self:start;min-width:0;max-width:100%} /* the tag: its own width, in the values' column only (spanning the others would take their room) */
 .prop > select{grid-column:2}
 .prop input[type="date"],.prop select,.prop .dp-btn{height:32px;width:auto;max-width:100%;min-width:0;padding:0 8px;border:1px solid transparent;border-radius:7px;background:none;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 .prop .dp-btn{gap:8px}
@@ -660,7 +666,17 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .prop .due-wrap.is-empty input:not(:focus){color:transparent}
 .prop .due-wrap.is-empty input:not(:focus)::-webkit-datetime-edit{color:transparent}
 .prop .due-wrap.is-empty:not(:focus-within)::before{content:attr(data-empty);position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
-.prop .note-pin{grid-column:3;justify-self:start;margin:0 0 0 8px}
+.prop .note-pin{grid-column:4;justify-self:start;margin:0 0 0 8px}
+/* (?) right of a value: its help in a bubble, on hover (computer) or on a tap (phone, or a click) */
+.tip{grid-column:3;position:relative;display:inline-flex;margin-left:6px}
+.tip-btn{width:20px;height:20px;padding:0;border:1px solid var(--line-2);border-radius:50%;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;line-height:1;display:grid;place-items:center;cursor:help}
+.tip-btn:hover,.tip.open .tip-btn{color:var(--ink);border-color:var(--ink-2)}
+.tip-btn:focus:not(:focus-visible){outline:none}
+.tip-bub{position:absolute;right:-10px;bottom:calc(100% + 8px);z-index:5;width:max-content;max-width:240px;padding:8px 10px;border-radius:8px;background:var(--ink);color:var(--surface);
+  font-size:12px;line-height:1.4;text-align:left;box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s}
+.tip-bub::after{content:"";position:absolute;right:16px;top:100%;border:5px solid transparent;border-top-color:var(--ink)}
+@media (hover:hover){ .tip:hover .tip-bub{opacity:1;visibility:visible} }
+.tip.open .tip-bub,.tip-btn:focus-visible + .tip-bub{opacity:1;visibility:visible}
 .note-field{display:grid;gap:6px;padding-top:12px;border-top:1px solid var(--line)}
 .note-field textarea{width:calc(100% + 16px);margin:0 -8px;min-height:0;max-height:40vh;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:none;
   font:inherit;line-height:1.45;color:inherit;resize:none;field-sizing:content}
@@ -1146,10 +1162,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <label><input type="radio" name="add-state" id="add-st-doing" value="doing"><span data-icon="doing">En cours</span></label>
       <label><input type="radio" name="add-state" id="add-st-waiting" value="waiting"><span data-icon="waiting">En attente</span></label>
     </fieldset>
-    <p class="hint" id="add-hint" hidden>Une tâche en cours ou en attente est placée sur aujourd’hui.</p>
     <!-- the task's properties, one per line: the name on the left, the value on the right, no box; an empty one greyed -->
     <div class="props">
-      <div class="prop"><label for="add-day">Jour</label><span class="due-wrap"><input id="add-day" type="date" required><button type="button" class="due-clear" id="add-day-clear" title="Retirer le jour : tâche non planifiée" aria-label="Retirer le jour : tâche non planifiée"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="dp-btn day-np" id="add-day-np" title="Choisir un jour" hidden><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Non planifiée</span></button></span></div>
+      <div class="prop"><label for="add-day">Jour</label><span class="due-wrap"><input id="add-day" type="date" required><button type="button" class="due-clear" id="add-day-clear" title="Retirer le jour : tâche non planifiée" aria-label="Retirer le jour : tâche non planifiée"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="dp-btn day-np" id="add-day-np" title="Choisir un jour" hidden><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Non planifiée</span></button></span><span class="tip" id="add-day-tip" hidden><button type="button" class="tip-btn" aria-label="Aide" aria-describedby="add-day-tip-bub">?</button><span class="tip-bub" role="tooltip" id="add-day-tip-bub"></span></span></div>
       <div class="prop"><span id="add-tag-lbl">Tag</span><div class="pp" id="add-pp">
           <button type="button" id="add-project" class="dp-btn pp-btn hue" aria-haspopup="listbox" aria-expanded="false" aria-controls="pp-pop" aria-labelledby="add-tag-lbl add-project">
             <span class="sw"></span><span class="pp-label">Aucun tag</span>
@@ -1158,7 +1173,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
           <div class="pp-pop" id="pp-pop" role="listbox" aria-label="Choisir un tag" hidden></div>
         </div></div>
       <div class="prop"><label for="add-repeat">Répéter</label><select id="add-repeat"></select></div>
-      <div class="prop"><label for="add-due">Deadline</label><span class="prop-v"><span class="due-wrap" data-empty="Aucune"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><button type="button" class="note-pin due-same" id="add-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span></div>
+      <div class="prop"><label for="add-due">Deadline</label><span class="prop-v"><span class="due-wrap" data-empty="Aucune"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="tip" id="add-due-tip" hidden><button type="button" class="tip-btn" aria-label="Aide" aria-describedby="add-due-tip-bub">?</button><span class="tip-bub" role="tooltip" id="add-due-tip-bub"></span></span><button type="button" class="note-pin due-same" id="add-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span></div>
     </div>
     <p class="hint" id="add-day-hint" hidden></p>
     <div class="note-field"><label for="add-note" class="sr-only">Note</label><span class="note-btns"><button type="button" class="note-pin" data-for="add-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button><button type="button" class="note-pin sub-pin" data-subs="add-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Note : contexte, lien, personne à relancer…"></textarea><div class="refs note-refs" data-for="add-note" hidden></div></div>
@@ -1193,7 +1208,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     </fieldset>
     <!-- the task's properties, one per line: the name on the left, the value on the right, no box; an empty one greyed -->
     <div class="props">
-      <div class="prop"><label for="ed-date">Jour</label><span class="due-wrap"><input id="ed-date" type="date" required><button type="button" class="due-clear" id="ed-day-clear" title="Retirer le jour : tâche non planifiée" aria-label="Retirer le jour : tâche non planifiée"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="dp-btn day-np" id="ed-day-np" title="Choisir un jour" hidden><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Non planifiée</span></button></span></div>
+      <div class="prop"><label for="ed-date">Jour</label><span class="due-wrap"><input id="ed-date" type="date" required><button type="button" class="due-clear" id="ed-day-clear" title="Retirer le jour : tâche non planifiée" aria-label="Retirer le jour : tâche non planifiée"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button type="button" class="dp-btn day-np" id="ed-day-np" title="Choisir un jour" hidden><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 9.3h3.3l1 1.7h3l1-1.7h3.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.3l1.5-5a1.3 1.3 0 0 1 1.2-.9h6.2a1.3 1.3 0 0 1 1.2.9l1.5 5v3a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Non planifiée</span></button></span><span class="tip" id="ed-day-tip" hidden><button type="button" class="tip-btn" aria-label="Aide" aria-describedby="ed-day-tip-bub">?</button><span class="tip-bub" role="tooltip" id="ed-day-tip-bub"></span></span></div>
       <div class="prop"><span id="ed-project-lbl">Tag</span><div class="pp" id="ed-pp">
           <button type="button" id="ed-project" class="dp-btn pp-btn hue" aria-haspopup="listbox" aria-expanded="false" aria-controls="ed-pp-pop" aria-labelledby="ed-project-lbl ed-project">
             <span class="sw"></span><span class="pp-label">Aucun tag</span>
@@ -1202,10 +1217,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
           <div class="pp-pop" id="ed-pp-pop" role="listbox" aria-label="Choisir un tag" hidden></div>
         </div></div>
       <div class="prop"><label for="ed-repeat">Répéter</label><select id="ed-repeat"></select></div>
-      <div class="prop"><label for="ed-due">Deadline</label><span class="prop-v"><span class="due-wrap" data-empty="Aucune"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><button type="button" class="note-pin due-same" id="ed-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span></div>
+      <div class="prop"><label for="ed-due">Deadline</label><span class="prop-v"><span class="due-wrap" data-empty="Aucune"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="tip" id="ed-due-tip" hidden><button type="button" class="tip-btn" aria-label="Aide" aria-describedby="ed-due-tip-bub">?</button><span class="tip-bub" role="tooltip" id="ed-due-tip-bub"></span></span><button type="button" class="note-pin due-same" id="ed-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span></div>
     </div>
-    <p class="hint" id="ed-hint" hidden>Le week-end n’est pas affiché : la tâche passera au lundi suivant.</p>
-    <p class="hint" id="ed-rep-hint" hidden></p>
+    <p class="hint is-error" id="ed-hint" hidden></p>
     <div class="note-field"><label for="ed-note" class="sr-only">Note</label><span class="note-btns"><button type="button" class="note-pin" data-for="ed-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button><button type="button" class="note-pin sub-pin" data-subs="ed-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note, un lien…"></textarea><div class="refs note-refs" data-for="ed-note" hidden></div></div>
     <div class="field subs-field" hidden><span id="ed-subs-lbl" class="sr-only">Sous-tâches</span><ul class="subs" id="ed-subs" aria-labelledby="ed-subs-lbl"></ul><button type="button" class="sub-add" data-for="ed-subs" aria-label="Ajouter une sous-tâche">+ Ajouter</button></div>
     <dl class="info" id="ed-info" aria-label="Historique"></dl>
@@ -2949,7 +2963,22 @@ const AncrageCore = (() => {
 
   /* ---------- actions ---------- */
   /* ---------- creation dialog (same look as the detail) ---------- */
-  const creator = $('#creator'), addHint = $('#add-hint'), addDue = $('#add-due');
+  const creator = $('#creator'), addDue = $('#add-due');
+  /* (?) right of the day or the deadline: shown with a text (its bubble), hidden without one. A tap or a click opens it (a phone
+     has no hover), a tap anywhere else closes it */
+  function setTip(id, msg) {
+    const el = document.getElementById(id);
+    el.hidden = !msg; el.classList.remove('open');
+    el.querySelector('.tip-bub').textContent = msg || '';
+  }
+  document.querySelectorAll('.tip-btn').forEach(b => b.addEventListener('click', e => {
+    const t = b.closest('.tip'), open = !t.classList.contains('open');
+    document.querySelectorAll('.tip.open').forEach(x => x.classList.remove('open'));
+    t.classList.toggle('open', open);
+  }));
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.tip')) document.querySelectorAll('.tip.open').forEach(x => x.classList.remove('open')); });
+  const STATE_DAY = 'Une tâche en cours ou en attente est toujours sur aujourd’hui.';
+  const syncAddTip = () => setTip('add-day-tip', addStateVal() === 'todo' ? '' : STATE_DAY);
   // deadline fields: the ✕ that clears the date only shows when there is one
   const syncDueClear = input => {
     $(`#${input.id}-clear`).hidden = !input.value || input.disabled;
@@ -3068,7 +3097,7 @@ const AncrageCore = (() => {
     addDue.value = ''; addDue.disabled = false; addDue.title = ''; syncDueClear(addDue);
     fillRepeat($('#add-repeat'), addDate || anchorDay(), '');
     addForm.querySelector('#add-st-todo').checked = true;
-    addHint.hidden = true;
+    setTip('add-day-tip', '');
     setAddNp(date === NP);
     setAddDate(date && date !== NP ? date : defaultAddDate());
     addPP.set(defaultTag());
@@ -3086,7 +3115,7 @@ const AncrageCore = (() => {
     addSnap = addSnapshot();
   }
   addForm.querySelectorAll('input[name="add-state"]').forEach(r => r.addEventListener('change', () => {
-    addHint.hidden = addStateVal() === 'todo';
+    syncAddTip();
     if (addNp && addStateVal() !== 'todo') { setAddNp(false); setAddDate(anchorDay()); } // started or waiting: on today, not unplanned
     $('#add-day-clear').hidden = addNp || !npOn || addStateVal() !== 'todo';
     if (addDue.disabled) syncAddDue(); else syncDueSame(addDue);
@@ -3813,7 +3842,7 @@ const AncrageCore = (() => {
     $('#ed-info').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     fillRepeat($('#ed-repeat'), repeatDay(t), repeatKey(serie(t.seriesId))); // unplanned: the list is locked (syncEdDay)
     const msg = repeatInfo(t);
-    $('#ed-rep-hint').textContent = msg; $('#ed-rep-hint').hidden = !msg;
+    setTip('ed-due-tip', msg);
   }
   function repeatInfo(t) {
     const s = serie(t.seriesId); if (!s) return '';
@@ -3853,18 +3882,22 @@ const AncrageCore = (() => {
     $('#ed-close').focus();
   }
   // the line under the day and the tag: weekend, past day, day locked; error: something refused (red)
-  const edSay = (msg, error) => { edHint.textContent = msg; edHint.hidden = !msg; edHint.classList.toggle('is-error', !!error); };
+  const edSay = (msg, error) => {
+    const err = error && msg ? msg : '';
+    edHint.textContent = err; edHint.hidden = !err;
+    setTip('ed-day-tip', err ? '' : msg);
+  };
   // a finished task may go back in time (it was done that day); any other task can only move to today or later
   const pastPick = () => edDate.value && editing && editing.state !== 'done' && edDate.value !== (isUnplanned(editing) ? '' : editing.date) && snapDay(edDate.value) < todayIso();
   edDate.addEventListener('input', () => {
-    if (pastPick()) edSay('Impossible de placer une tâche dans le passé : choisissez aujourd’hui ou un jour à venir.');
+    if (pastPick()) edSay('Impossible de placer une tâche dans le passé : choisissez aujourd’hui ou un jour à venir.', true);
     else if (edDate.value && snapDay(edDate.value) !== edDate.value) edSay(WE_HINT);
     else edSay('');
   });
   // "En cours" is pinned to today: lock the day field while it is selected
   function syncDateField() {
     const doing = TODAY_ONLY[edForm.querySelector('input[name="ed-state"]:checked')?.value];
-    if (doing) { edDate.value = anchorDay(); edSay('Une tâche en cours ou en attente est toujours sur aujourd’hui.'); }
+    if (doing) { edDate.value = anchorDay(); edSay(STATE_DAY); }
     else if (edDate.disabled) { edDate.value = editing ? shownDate(editing) || '' : edDate.value; edSay(''); }
     edDate.disabled = doing;
     // finished: any date; otherwise a past task keeps its own date valid, other past picks are refused in JS
