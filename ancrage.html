@@ -1375,7 +1375,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>En cours, en attente</dt><dd>toujours sur aujourd’hui</dd>
               <dt>À faire en retard</dt><dd>reportées sur aujourd’hui</dd>
               <dt>Jours passés</dt><dd>tâches terminées uniquement</dd>
-              <dt>Non planifiées</dt><dd>réglage de chaque espace, désactivé par défaut (Paramètres → l’espace) ; tâches à faire sans jour, dans leur volet et la vue Backlog ; ni deadline ni répétition (retirer le jour d’une tâche qui en a une est refusé) ; passées en cours, en attente ou terminées, elles vont sur aujourd’hui</dd>
+              <dt>Non planifiées</dt><dd>réglage de chaque espace, désactivé par défaut (Paramètres → l’espace) ; tâches à faire sans jour, dans leur volet et la vue Backlog (où « Nouvelle tâche » est non planifiée par défaut) ; ni deadline ni répétition (retirer le jour d’une tâche qui en a une est refusé) ; passées en cours, en attente ou terminées, elles vont sur aujourd’hui</dd>
               <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
             </dl>
           </div>
@@ -2913,6 +2913,7 @@ const AncrageCore = (() => {
     ta.dispatchEvent(new Event('input', { bubbles:true }));
   }));
   function openCreator(date) {
+    if (date === undefined && ui.view === 'backlog' && npOn) date = NP; // "Backlog": a new task without a day by default ("Non planifiée")
     $('#cr-heading').textContent = 'Nouvelle tâche';
     addTitle.value = '';
     $('#add-note').value = ''; syncNoteRefs($('#add-note'));
