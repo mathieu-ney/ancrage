@@ -56,7 +56,7 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
   firebase deploy --only firestore:rules
   ```
 
-  ou, automatiquement, à chaque push sur `main` qui modifie `firestore.rules` ([`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml), même secret que l'hébergement). Une fois, pour ce workflow : donner au compte de service de ce secret le rôle « Administrateur Firebase Rules » (console Google Cloud → IAM) ; `firebase init hosting:github` ne le donne pas.
+  ou, automatiquement, à chaque push sur `main` qui modifie `firestore.rules` ([`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml), même secret que l'hébergement).
 - **Synchronisation** : le navigateur garde sa copie (appli instantanée, hors ligne) ; chaque enregistrement part vers le compte après une courte pause ; un changement venu d'un autre appareil arrive en direct. Les copies ne se remplacent pas, elles se **fusionnent tâche par tâche** (de même pour les tags et les règles de répétition) :
   - chaque élément porte la date de sa dernière modification (`mt`), posée à l'enregistrement pour ce qui a changé ; un élément supprimé laisse une trace (`gone`, gardée 60 jours) ;
   - pour chaque élément, la version la plus récente est gardée, sauf s'il a été supprimé après ; des changements faits séparément sur deux appareils, même hors ligne, sont donc tous conservés ;

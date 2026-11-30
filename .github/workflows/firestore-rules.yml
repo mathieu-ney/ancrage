@@ -1,6 +1,5 @@
 # Publie les règles Firestore (firestore.rules) à chaque push sur main qui les modifie. Relançable à la main depuis l'onglet Actions.
-# Même compte de service que l'hébergement (secret FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS) : il lui faut en plus le rôle
-# « Administrateur Firebase Rules » (console Google Cloud → IAM, une fois), que `firebase init hosting:github` ne donne pas.
+# Même compte de service que l'hébergement (secret FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS), qui a les droits nécessaires.
 name: Règles Firestore
 
 on:
