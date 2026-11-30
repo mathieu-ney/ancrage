@@ -334,3 +334,17 @@ test('volet « Non planifiées » : un clic en dehors le ferme, un clic dedans o
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('Entrée coche la tâche et passe à celle du dessous', async () => {
+  const { page, ctx, errors } = await open();
+  const todo = page.locator('#grid .day.is-today .task[data-state="todo"]');
+  const [a, b] = await todo.evaluateAll(l => l.slice(0, 2).map(e => e.dataset.id));
+  await page.locator(`#grid .task[data-id="${a}"] .check`).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.querySelector(`#grid .task[data-id="${id}"]`)?.dataset.state === 'done', a);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.task')?.dataset.id), b);
+  await page.keyboard.press('Enter'); // et ainsi de suite
+  await page.waitForFunction(id => document.querySelector(`#grid .task[data-id="${id}"]`)?.dataset.state === 'done', b);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

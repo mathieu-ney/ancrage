@@ -1440,7 +1440,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt><span class="kbd">U</span></dt><dd>tâches non planifiées (ouvrir ou fermer le volet, si l’espace les active ; en vue Backlog, aller à la première)</dd>
               <dt><span class="kbd">←</span><span class="kbd">→</span></dt><dd>jours (colonnes depuis une tâche)</dd>
               <dt><span class="kbd">↑</span><span class="kbd">↓</span></dt><dd>tâches du jour</dd>
-              <dt><span class="kbd">Entrée</span></dt><dd>cocher</dd>
+              <dt><span class="kbd">Entrée</span></dt><dd>cocher, puis passer à la tâche du dessous</dd>
               <dt><span class="kbd">Espace</span></dt><dd>détail</dd>
             </dl>
           </div>
@@ -4750,7 +4750,12 @@ const AncrageCore = (() => {
     e.preventDefault();
     if (e.repeat) return;
     const t = taskOf(el); if (!t) return;
-    e.key === ' ' ? openEditor(t) : toggle(t);
+    if (e.key === ' ') { openEditor(t); return; }
+    // checked with Entrée: the task below in its column takes the focus (the one above when it was the last), to go on down the list
+    const list = t.state === 'done' ? [] : [...(el.closest('.day, .np') || grid).querySelectorAll('.task')];
+    const i = list.indexOf(el.closest('.task')), next = (list[i + 1] || list[i - 1])?.dataset.id;
+    toggle(t);
+    if (next) focusCard(next);
   });
   grid.addEventListener('keyup', e => { if (e.key === ' ' && taskKeyTarget(e)) e.preventDefault(); }); // a button fires its click on Space keyup
 
