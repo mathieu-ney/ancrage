@@ -378,6 +378,34 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
   outline:2px solid var(--ink);outline-offset:1px;box-shadow:none}
 .task[data-state="doing"] .t-edit{background:var(--surface);color:var(--ink)}
 .p{font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--tag);line-height:1.3}
+/* Link and address of the note: a second row of the card, under the title (the check and the title keep the first row: their bleeding
+   margins leave it as tall as the title). One line each, cut with "…"; the blank beside them opens the detail like the rest of the card */
+.body:has(> .refs){flex-wrap:wrap}
+.refs{flex-basis:100%;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:2px 0 0 calc(20px + var(--gap));cursor:pointer}
+/* about a third of the card in today's column and in "Backlog" (wide cards; 140px at least); the other days' narrow columns use their whole width */
+.ref{display:flex;align-items:center;gap:4px;max-width:100%;min-width:0;font-size:11.5px;line-height:1.4;color:var(--ink-2);text-decoration:none;border-radius:3px}
+.day.is-today .refs .ref,.grid.backlog .refs .ref{max-width:min(100%, max(33%, 140px))}
+/* wide cards (today's column on a computer, "Backlog"): the link and the address side by side, on one line */
+@media (min-width:600px){ .day.is-today .refs,.grid.backlog .refs{flex-direction:row;align-items:center;gap:14px} }
+.ref svg{flex:none;color:var(--tag)}
+.ref span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ref:hover span{text-decoration:underline;text-underline-offset:2px}
+.ref:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.task[data-state="doing"] .ref,.task[data-state="doing"] .ref svg{color:var(--solid-ink)}
+.task[data-state="doing"] .refs{padding-top:4px}
+.grid.backlog .task[data-state="doing"] .ref{color:var(--ink-2)}
+.grid.backlog .task[data-state="doing"] .ref svg{color:var(--tag)}
+.grid.backlog .task[data-state="doing"] .refs{padding-top:2px}
+.task[data-state="done"] .ref,.task[data-state="done"] .ref svg{color:var(--muted)}
+/* the Note field (creation, detail): "📍 Adresse" on the right of its label, the link and the address found under the text, clickable */
+.note-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.note-pin{display:inline-flex;align-items:center;gap:4px;height:24px;margin:-4px 0;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+.note-pin:hover{border-color:var(--ink-2);color:var(--ink)}
+.note-pin:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.note-refs{padding:0 2px;gap:3px;cursor:auto}
+.note-refs[hidden]{display:none}
+.note-refs .ref{font-size:12.5px;color:var(--ink-2);max-width:100%}
+.note-refs .ref svg{color:var(--ink-2)}
 
 /* "En cours" = the loudest thing on the page: solid fill, larger type */
 .task[data-state="doing"]{background:var(--solid);border-color:var(--solid);color:var(--solid-ink)}
@@ -1047,7 +1075,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <label class="field"><span>Répéter</span><select id="add-repeat"></select></label>
       <div class="field"><label for="add-due">Deadline</label><span class="due-wrap"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
-    <label class="field"><span>Note</span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Contexte, lien, personne à relancer…"></textarea></label>
+    <div class="field"><span class="note-head"><label for="add-note">Note</label><button type="button" class="note-pin" data-for="add-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Contexte, lien, personne à relancer…"></textarea><div class="refs note-refs" data-for="add-note" hidden></div></div>
     <!-- no "Ajouter" button: closing the dialog (Entrée, Échap, ✕, a click beside it) saves the task if something was typed, a title given -->
   </form>
 </dialog>
@@ -1094,7 +1122,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <div class="field"><label for="ed-due">Deadline</label><span class="due-wrap"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
     <p class="hint" id="ed-rep-hint" hidden></p>
-    <label class="field"><span>Note</span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note…"></textarea></label>
+    <div class="field"><span class="note-head"><label for="ed-note">Note</label><button type="button" class="note-pin" data-for="ed-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note, un lien…"></textarea><div class="refs note-refs" data-for="ed-note" hidden></div></div>
     <dl class="info" id="ed-info" aria-label="Historique"></dl>
     <div class="ed-actions">
       <button class="danger" type="button" id="ed-delete">Supprimer</button>
@@ -1946,7 +1974,34 @@ const AncrageCore = (() => {
     return out;
   }
 
+  /* Link and address of a task, read from its note (nothing stored apart): the first web address of the note (http(s)://… or www.…),
+     and the first line that starts with 📍 (what follows is the address). Shown under the title of the card; the address opens in Google Maps */
+  const PIN = '📍';
+  function noteRefs(note) {
+    const out = { url:null, addr:null };
+    if (typeof note !== 'string' || !note) return out;
+    const line = note.split('\n').find(l => l.trimStart().startsWith(PIN));
+    const a = line && line.trim().slice(PIN.length).trim();
+    if (a) out.addr = { text:a, href:'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a) };
+    const m = note.match(/(?:https?:\/\/|\bwww\.)[^\s<>"]+/i);
+    if (m) {
+      let u = m[0];
+      // punctuation that ends the sentence, not the address; a closing bracket stays when the address opened it (Wikipedia…)
+      for (;;) {
+        const c = u.slice(-1);
+        if (/[.,;:!?'"»]/.test(c)) u = u.slice(0, -1);
+        else if (c === ')' && (u.match(/\(/g) || []).length < (u.match(/\)/g) || []).length) u = u.slice(0, -1);
+        else if (c === ']' && (u.match(/\[/g) || []).length < (u.match(/\]/g) || []).length) u = u.slice(0, -1);
+        else break;
+      }
+      const href = /^www\./i.test(u) ? 'https://' + u : u;
+      const text = u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '');
+      if (text && !/^[./]/.test(text)) out.url = { text, href };
+    }
+    return out;
+  }
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
+    PIN, noteRefs,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
@@ -1982,7 +2037,7 @@ const AncrageCore = (() => {
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
   const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, moveTo, DEMO,
-    TODAY_ONLY, unplanBlock, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId } = C;
+    TODAY_ONLY, unplanBlock, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, PIN, noteRefs } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now(), np:npOn });
   const snapDay = s => C.snapDay(s, showWe);
@@ -2316,8 +2371,19 @@ const AncrageCore = (() => {
   document.addEventListener('pointerdown', e => { if (ui.moreOpen && !e.target.closest('.more')) closeMore(false); });
   filtersEl.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.moreOpen) { e.preventDefault(); e.stopPropagation(); closeMore(true); } });
 
+  /* The link and the address of the note (noteRefs), one line each under the title, cut with "…". They sit beside the card's
+     button (a link cannot be inside a button): a click on them opens the page in a new tab / Google Maps, the blank beside them the detail */
+  const LINK_IC = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 7a2.3 2.3 0 0 0 3.3 0l1.8-1.8a2.3 2.3 0 0 0-3.3-3.3l-.6.6M7 5a2.3 2.3 0 0 0-3.3 0L1.9 6.8a2.3 2.3 0 0 0 3.3 3.3l.6-.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  const PIN_IC = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>';
+  function refsHtml(note) {
+    const { url, addr } = noteRefs(note);
+    if (!url && !addr) return '';
+    const a = (r, ic, tip) => `<a class="ref" href="${esc(r.href)}" target="_blank" rel="noopener noreferrer" draggable="false" title="${tip} : ${esc(r.text)}">${ic}<span>${esc(r.text)}</span></a>`;
+    return (url ? a(url, LINK_IC, 'Ouvrir le lien') : '') + (addr ? a(addr, PIN_IC, 'Ouvrir dans Google Maps') : '');
+  }
   function card(t, isToday = true) {
     const p = proj(t.projectId);
+    const refs = refsHtml(t.note);
     // The project name is not written on cards (its colour says it), except in "Backlog": a long list, where the cards are neutral
     // with a stripe of the tag's colour and its name on the right
     const dn = t.state === 'doing' ? doingDays(t) : 0;
@@ -2353,7 +2419,7 @@ const AncrageCore = (() => {
       <div class="body">
         <button class="check" type="button" data-act="toggle" title="${checkTip}" aria-label="${checkTip} : ${esc(t.title)}"><span class="st">${ICON[t.state]}</span></button>
         <button class="open" type="button" data-act="detail" aria-haspopup="dialog" aria-label="${esc(t.title)} — ${STATES[t.state]}${np ? ', non planifiée' : ''}${t.seriesId ? ', récurrente' : ''}${late ? ', en retard' : ''}. Voir le détail."><span class="txt"><span class="t"><span class="tt">${esc(t.title)}</span>${t.seriesId ? REP_ICON : ''}${t.state === 'todo' ? due : ''}</span>${t.state === 'waiting' ? due : ''}${meta}</span></button>
-      ${ui.view === 'backlog' && p ? `<span class="tg" title="Tag : ${esc(p.name)}">${esc(p.name)}</span>` : ''}</div>${quick}
+      ${ui.view === 'backlog' && p ? `<span class="tg" title="Tag : ${esc(p.name)}">${esc(p.name)}</span>` : ''}${refs ? `<div class="refs" data-act="detail">${refs}</div>` : ''}</div>${quick}
     </li>`;
   }
 
@@ -2764,10 +2830,31 @@ const AncrageCore = (() => {
   addDue.addEventListener('input', () => syncDueClear(addDue));
   $('#add-due-clear').onclick = () => { addDue.value = ''; syncDueClear(addDue); addDue.focus(); };
   const addStateVal = () => addForm.querySelector('input[name="add-state"]:checked')?.value || 'todo';
+  /* Note field (creation and detail): the link and the address it holds, under it as on the card, and "📍 Adresse", which adds
+     the 📍 line at the end (the caret after it) or, when the note has one, selects the address to retype it */
+  function syncNoteRefs(ta) {
+    const box = document.querySelector(`.note-refs[data-for="${ta.id}"]`), h = refsHtml(ta.value);
+    box.innerHTML = h; box.hidden = !h;
+  }
+  $('#add-note').addEventListener('input', e => syncNoteRefs(e.target));
+  document.querySelectorAll('.note-pin').forEach(b => b.addEventListener('click', () => {
+    const ta = document.getElementById(b.dataset.for), lines = ta.value.split('\n');
+    const i = lines.findIndex(l => l.trimStart().startsWith(PIN));
+    ta.focus();
+    if (i >= 0) {
+      const at = lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0), l = lines[i], rest = l.slice(l.indexOf(PIN) + PIN.length);
+      ta.setSelectionRange(at + l.length - rest.trimStart().length, at + l.trimEnd().length);
+      return;
+    }
+    const head = ta.value.replace(/\s+$/, ''), v = `${head ? head + '\n' : ''}${PIN} `;
+    if (v.length > ta.maxLength) return;
+    ta.value = v; ta.setSelectionRange(v.length, v.length); ta.scrollTop = ta.scrollHeight;
+    ta.dispatchEvent(new Event('input', { bubbles:true }));
+  }));
   function openCreator(date) {
     $('#cr-heading').textContent = 'Nouvelle tâche';
     addTitle.value = '';
-    $('#add-note').value = '';
+    $('#add-note').value = ''; syncNoteRefs($('#add-note'));
     addDue.value = ''; addDue.disabled = false; addDue.title = ''; syncDueClear(addDue);
     fillRepeat($('#add-repeat'), addDate || anchorDay(), '');
     addForm.querySelector('#add-st-todo').checked = true;
@@ -2875,6 +2962,7 @@ const AncrageCore = (() => {
   }
 
   grid.addEventListener('click', e => {
+    if (e.target.closest('.refs a')) return; // the link or the address of the note: the browser opens it (new tab)
     const picking = (e.ctrlKey || e.metaKey) && e.pointerType === 'mouse' && deskMenu() && !e.target.closest('.qa, textarea');
     const li = picking && e.target.closest('.task');
     if (li) { e.preventDefault(); sel.has(li.dataset.id) ? sel.delete(li.dataset.id) : sel.add(li.dataset.id); paintSel(); return; } // Ctrl / ⌘ + click: picked with the lasso's ones, or let go
@@ -3040,7 +3128,7 @@ const AncrageCore = (() => {
   }
   grid.addEventListener('contextmenu', e => {
     const li = e.target.closest('.task');
-    if (!li || !deskMenu() || e.target.closest('textarea,input')) return; // touch / phone layout, or a title edited in place: the browser's own menu
+    if (!li || !deskMenu() || e.target.closest('textarea,input,.refs a')) return; // touch / phone layout, a title edited in place or a link of the note: the browser's own menu
     const t = taskOf(li); if (!t) return;
     e.preventDefault();
     if (!sel.has(t.id)) clearSel();                                     // a task not picked: its own menu, and the others are let go
@@ -3521,7 +3609,7 @@ const AncrageCore = (() => {
     editing = t;
     const typing = document.activeElement;
     if (typing !== edTitle) edTitle.value = t.title;
-    if (typing !== $('#ed-note')) $('#ed-note').value = t.note || '';
+    if (typing !== $('#ed-note')) { $('#ed-note').value = t.note || ''; syncNoteRefs($('#ed-note')); }
     if (typing !== edDate) edDate.value = shownDate(t) || '';
     if (typing !== edDue) syncEdDue(t);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
@@ -3531,7 +3619,7 @@ const AncrageCore = (() => {
   function openEditor(t, byPointer = false) {
     editing = t; editorByPointer = byPointer; edPicking = false;
     edTitle.value = t.title;
-    $('#ed-note').value = t.note || '';
+    $('#ed-note').value = t.note || ''; syncNoteRefs($('#ed-note'));
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
     edDate.value = shownDate(t) || '';
@@ -3598,10 +3686,12 @@ const AncrageCore = (() => {
   });
   $('#ed-repeat').addEventListener('change', e => { if (editing) { setRepeat(editing, e.target.value); syncEdDue(editing); commit(); } });
   $('#ed-note').addEventListener('input', e => {
+    syncNoteRefs(e.target);
     if (!editing) return;
-    const v = e.target.value.trim();
+    const v = e.target.value.trim(), before = refsHtml(editing.note);
     if (v) editing.note = v; else delete editing.note;
-    save(); // the note is not shown on cards: no re-render needed
+    save();
+    if (refsHtml(editing.note) !== before) render(); // only its link and its address show on the card
   });
   edTitle.addEventListener('blur', () => { if (editing && !edTitle.value.trim()) edTitle.value = editing.title; });
   edForm.querySelectorAll('input[name="ed-state"]').forEach(r => r.addEventListener('change', () => {

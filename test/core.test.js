@@ -826,3 +826,24 @@ test('fusionner des espaces : sur un autre appareil, l’espace fusionné dispar
   assert.equal(names(m), 'Perso');
   assert.deepEqual(copy(m.data.perso.tasks.map(t => t.title)), ['A', 'B', 'C', 'D']);
 });
+
+test('note : lien et adresse affichés sous l’intitulé', () => {
+  const r = n => JSON.parse(JSON.stringify(C.noteRefs(n)));
+  assert.deepEqual(r(undefined), { url:null, addr:null });
+  assert.deepEqual(r('Rappeler Paul'), { url:null, addr:null });
+  // le premier lien de la note ; affiché sans https:// ni www.
+  assert.deepEqual(r('Voir https://www.leboncoin.fr/ad/123 et https://autre.fr').url,
+    { text:'leboncoin.fr/ad/123', href:'https://www.leboncoin.fr/ad/123' });
+  assert.deepEqual(r('site : www.ancrage.fr/').url, { text:'ancrage.fr', href:'https://www.ancrage.fr/' });
+  // la ponctuation de la phrase n'en fait pas partie, une parenthèse ouverte dans le lien si
+  assert.equal(r('(cf. https://ex.fr/page).').url.href, 'https://ex.fr/page');
+  assert.equal(r('https://fr.wikipedia.org/wiki/Paris_(France), lu').url.href, 'https://fr.wikipedia.org/wiki/Paris_(France)');
+  assert.equal(r('http://ex.fr/a?b=1&c=2!').url.href, 'http://ex.fr/a?b=1&c=2');
+  assert.equal(r('https:// rien').url, null);
+  // l'adresse : la première ligne qui commence par 📍
+  const a = r('Code 1234\n  📍  10 rue de Rivoli, 75001 Paris \n📍 autre').addr;
+  assert.deepEqual(a, { text:'10 rue de Rivoli, 75001 Paris',
+    href:'https://www.google.com/maps/search/?api=1&query=10%20rue%20de%20Rivoli%2C%2075001%20Paris' });
+  assert.equal(r('📍').addr, null);                 // ligne vide : pas d'adresse
+  assert.equal(r('RDV au 📍 Louvre').addr, null);   // pas en début de ligne
+});
