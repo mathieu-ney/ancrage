@@ -406,6 +406,8 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .note-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .note-pin{display:inline-flex;align-items:center;gap:4px;height:24px;margin:-4px 0;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
 .note-pin:hover{border-color:var(--ink-2);color:var(--ink)}
+.note-pin:disabled{opacity:.45;cursor:default;border-color:var(--line);color:var(--ink-2)} /* "Jour J" (deadline): no deadline possible, or no day yet */
+.note-pin[hidden]{display:none} /* "Jour J" once the deadline is the task's day */
 .note-pin:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .note-refs{padding:0 2px;gap:3px;cursor:auto}
 .note-refs[hidden]{display:none}
@@ -441,6 +443,9 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .task[data-state="doing"] .dl{border-color:var(--surface)}
 .task[data-state="doing"] .dl.late{background:var(--surface);color:var(--late)}
 .task[data-state="waiting"] .dl{flex:none;margin-left:0}
+/* a date field opened with the mouse: the calendar, no segment highlighted in the text (see the mousedown on date fields) */
+input[type="date"].by-mouse::-webkit-datetime-edit-day-field,input[type="date"].by-mouse::-webkit-datetime-edit-month-field,
+input[type="date"].by-mouse::-webkit-datetime-edit-year-field{background:transparent;color:inherit}
 .due-wrap{position:relative;display:flex}
 .due-wrap:has(.due-clear:not([hidden])) input{padding-right:38px} /* room for the × only when it shows: empty, the calendar icon sits at the right edge */
 .due-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0}
@@ -1078,7 +1083,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     <p class="hint" id="add-hint" hidden>Une tâche en cours ou en attente est placée sur aujourd’hui.</p>
     <div class="row2">
       <label class="field"><span>Répéter</span><select id="add-repeat"></select></label>
-      <div class="field"><label for="add-due">Deadline</label><span class="due-wrap"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
+      <div class="field"><span class="note-head"><label for="add-due">Deadline</label><button type="button" class="note-pin due-same" id="add-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span><span class="due-wrap"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
     <div class="field"><span class="note-head"><label for="add-note">Note</label><button type="button" class="note-pin" data-for="add-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Contexte, lien, personne à relancer…"></textarea><div class="refs note-refs" data-for="add-note" hidden></div></div>
     <!-- no "Ajouter" button: closing the dialog (Entrée, Échap, ✕, a click beside it) saves the task if something was typed, a title given -->
@@ -1124,7 +1129,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     </fieldset>
     <div class="row2">
       <label class="field"><span>Répéter</span><select id="ed-repeat"></select></label>
-      <div class="field"><label for="ed-due">Deadline</label><span class="due-wrap"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
+      <div class="field"><span class="note-head"><label for="ed-due">Deadline</label><button type="button" class="note-pin due-same" id="ed-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span><span class="due-wrap"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
     <p class="hint" id="ed-rep-hint" hidden></p>
     <div class="field"><span class="note-head"><label for="ed-note">Note</label><button type="button" class="note-pin" data-for="ed-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note, un lien…"></textarea><div class="refs note-refs" data-for="ed-note" hidden></div></div>
@@ -1328,7 +1333,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Gestes</h3>
             <dl class="help-list">
               <dt>Clic sur la tâche</dt><dd>détail</dd>
-              <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline</dd>
+              <dt>Clic droit (ordinateur)</dt><dd>état, tag, date, répétition, deadline, rappel le jour même</dd>
               <dt>Glisser une tâche</dt><dd>changer de jour ; tenue contre un bord de la fenêtre, les jours défilent</dd>
               <dt><svg class="inl-ic" width="12" height="12" viewBox="0 0 16 16" role="img" aria-label="Lignes"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> (aujourd’hui, non planifiées)</dt><dd>trier par tag, une fois : ensuite, l’ordre manuel</dd>
               <dt>Non planifiées</dt><dd>si l’espace les active (Paramètres → l’espace) : bouton à côté de « Ajouter », le volet des tâches sans jour ; glisser une tâche à faire dans le volet la retire du planning, l’en sortir vers un jour la planifie ; dans le volet, glisser pour les classer</dd>
@@ -2314,6 +2319,21 @@ const AncrageCore = (() => {
   };
 
   const isDueDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900' && !isNaN(parse(v)); // a date input yields '0002-…' while the year is typed
+  /* Date fields (day, deadline, "Autre date" of the menu): a mouse click opens the calendar instead of putting the caret in jj/mm/aaaa.
+     The keyboard still types the date (Tab to the field, or Échap from the calendar); a touch keeps the phone's own picker */
+  const mouseDate = e => { const el = e.target;
+    return e.button === 0 && el instanceof HTMLInputElement && el.type === 'date' && !el.disabled && !el.readOnly && finePointer.matches ? el : null; };
+  document.addEventListener('mousedown', e => {
+    const el = mouseDate(e); if (!el) return;
+    e.preventDefault(); // no caret in the segment clicked; the field still takes the focus (the calendar closes without it),
+    el.classList.add('by-mouse');               // its "jj" not highlighted until a key is typed
+    el.focus({ preventScroll:true });
+  });
+  // the calendar opens on the click, not on the press: opened earlier, the release closed it again in the right-click menu
+  document.addEventListener('click', e => { const el = mouseDate(e); if (el?.classList.contains('by-mouse')) try { el.showPicker(); } catch {} });
+  const byKeyboard = e => { if (e.target.classList?.contains('by-mouse')) e.target.classList.remove('by-mouse'); };
+  document.addEventListener('keydown', byKeyboard);
+  document.addEventListener('focusout', byKeyboard);
   function applyState(t, s) {
     const from = t.state;
     if (C.applyState(t, s, ctx()) && from === 'done' && t.seriesId) dropSuccessor(t);
@@ -2644,16 +2664,18 @@ const AncrageCore = (() => {
     addDay.value = addDate; addDay.min = todayIso(); dayHint('');
     fillRepeat($('#add-repeat'), addDate, undefined, ''); // a new task has no rule to keep
     if ($('#add-due').disabled) syncAddDue(); // locked on the day: follows it
+    else syncDueSame($('#add-due'));
   }
   // the day is taken as typed; it only shows as its Monday once the field is left (typing is never overwritten)
   addDay.addEventListener('input', () => {
     const v = addDay.value;
-    if (!isDueDay(v)) { addDate = null; dayHint(v ? '' : 'Choisissez un jour.'); return; }
-    if (v < todayIso()) { addDate = null; dayHint('Impossible de placer une tâche dans le passé : choisissez aujourd’hui ou un jour à venir.'); return; }
+    if (!isDueDay(v)) { addDate = null; dayHint(v ? '' : 'Choisissez un jour.'); syncDueSame($('#add-due')); return; }
+    if (v < todayIso()) { addDate = null; dayHint('Impossible de placer une tâche dans le passé : choisissez aujourd’hui ou un jour à venir.'); syncDueSame($('#add-due')); return; }
     addDate = snapDay(v);
     dayHint(addDate !== v ? WE_HINT : '');
     fillRepeat($('#add-repeat'), addDate, undefined, '');
     if ($('#add-due').disabled) syncAddDue();
+    else syncDueSame($('#add-due'));
   });
   addDay.addEventListener('blur', () => { if (addDate) addDay.value = addDate; });
 
@@ -2828,7 +2850,17 @@ const AncrageCore = (() => {
   /* ---------- creation dialog (same look as the detail) ---------- */
   const creator = $('#creator'), addHint = $('#add-hint'), addDue = $('#add-due');
   // deadline fields: the ✕ that clears the date only shows when there is one
-  const syncDueClear = input => { $(`#${input.id}-clear`).hidden = !input.value || input.disabled; };
+  const syncDueClear = input => { $(`#${input.id}-clear`).hidden = !input.value || input.disabled; syncDueSame(input); };
+  /* "Jour J": the deadline set to the task's day, a reminder that day (the notification of the Android app). Gone once the
+     deadline is that day; greyed where there is no deadline to set (recurring, unplanned: the field is locked) or no day yet */
+  const dueSameDay = input => input === addDue ? (addNp ? null : TODAY_ONLY[addStateVal()] ? anchorDay() : addDate) : editing && shownDate(editing);
+  function syncDueSame(input) {
+    const b = $(`#${input.id}-same`), d = dueSameDay(input);
+    b.hidden = !!d && input.value === d;
+    b.disabled = input.disabled || !d;
+    b.title = input.disabled ? input.title : !d ? 'Choisissez d’abord un jour.' : `Deadline le jour de la tâche (${fmtLong.format(parse(d))}) : un rappel ce jour-là`;
+  }
+  $('#add-due-same').onclick = () => { const d = dueSameDay(addDue); if (!d) return; addDue.value = d; syncDueClear(addDue); };
   // a recurring task is due the day it is planned on: the field is locked on that day (the typed date comes back without a rule)
   const REP_DUE = 'Tâche récurrente : la deadline est le jour prévu.';
   let addDueTyped = '';
@@ -2866,7 +2898,7 @@ const AncrageCore = (() => {
     box.innerHTML = h; box.hidden = !h;
   }
   $('#add-note').addEventListener('input', e => syncNoteRefs(e.target));
-  document.querySelectorAll('.note-pin').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.note-pin[data-for]').forEach(b => b.addEventListener('click', () => {
     const ta = document.getElementById(b.dataset.for), lines = ta.value.split('\n');
     const i = lines.findIndex(l => l.trimStart().startsWith(PIN));
     ta.focus();
@@ -2908,7 +2940,7 @@ const AncrageCore = (() => {
     addHint.hidden = addStateVal() === 'todo';
     if (addNp && addStateVal() !== 'todo') { setAddNp(false); setAddDate(anchorDay()); } // started or waiting: on today, not unplanned
     $('#add-day-clear').hidden = addNp || !npOn || addStateVal() !== 'todo';
-    if (addDue.disabled) syncAddDue();
+    if (addDue.disabled) syncAddDue(); else syncDueSame(addDue);
   }));
   $('#add-open').onclick = () => openCreator();
   $('#cr-close').onclick = () => closeCreator();
@@ -3042,6 +3074,8 @@ const AncrageCore = (() => {
   const CAL_IC = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 6.8h11M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   const REP_MI = '<svg width="15" height="15" viewBox="0 0 12 12" aria-hidden="true"><path d="M9.8 4.6A4 4 0 0 0 2.4 4M2.2 7.4a4 4 0 0 0 7.4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M2 1.8v2.4h2.4M10 10.2V7.8H7.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const FLAG_MI = '<svg width="15" height="15" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 10.5V1.8M3 2.2h5.6l-1.2 2 1.2 2H3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const BELL_MI = '<svg width="15" height="15" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const X_MI = '<svg width="15" height="15" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 4l6 6M10 4l-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   const CHEV_R = '<svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.8 2.5L6.3 5 3.8 7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHEV_L = '<svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.2 2.5L3.7 5l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const DATE_LOCK = 'Une tâche en cours ou en attente est toujours sur aujourd’hui.';
@@ -3076,6 +3110,9 @@ const AncrageCore = (() => {
       + row('date', CAL_IC, 'Date', np ? 'Non planifiée' : today === todayIso() ? 'Aujourd’hui' : fmtDue.format(parse(today)), lockDate && DATE_LOCK)
       + row('repeat', REP_MI, 'Répéter', rep ? REP_SHORT[repeatKey(rep)] || '' : 'Non', np && NP_REP)
       + row('due', FLAG_MI, 'Deadline', t.seriesId ? 'Jour prévu' : t.due ? fmtDue.format(parse(t.due)) : 'Aucune', t.seriesId ? REP_DUE : np && NP_DUE)
+      // the deadline on the task's day in one click (a reminder that day); "Retirer la deadline" once it has one
+      + (t.seriesId || np ? '' : t.due ? `<button type="button" role="menuitem" data-act="nodue" class="mi-danger"><span class="mi-ic">${X_MI}</span>Retirer la deadline</button>`
+        : `<button type="button" role="menuitem" data-act="remind"><span class="mi-ic">${BELL_MI}</span>Rappel le jour même</button>`)
       + '<hr><button type="button" role="menuitem" data-act="edit">Voir le détail</button><button type="button" role="menuitem" data-act="dup">Dupliquer</button><button type="button" role="menuitem" data-act="delete" class="mi-danger">Supprimer</button>';
   }
   // the menu of several picked tasks: a state, a tag or a date for them all (checked when they all share it), or deleting them
@@ -3262,6 +3299,7 @@ const AncrageCore = (() => {
       return;
     }
     if (b.dataset.act === 'nodue') { setTaskDue(t, ''); return; }
+    if (b.dataset.act === 'remind') { const d = shownDate(t); menuChange(t, `Rappel le ${fmtLong.format(parse(d))}`, () => { t.due = d; }); return; }
     closeMenu(false);
     if (b.dataset.act === 'edit') openEditor(t);
     else if (b.dataset.act === 'dup') duplicateTask(t);
@@ -3753,6 +3791,7 @@ const AncrageCore = (() => {
   }
   edDue.addEventListener('input', () => setDue(edDue.value));
   $('#ed-due-clear').onclick = () => { edDue.value = ''; setDue(''); edDue.focus(); };
+  $('#ed-due-same').onclick = () => { const d = dueSameDay(edDue); if (!d) return; edDue.value = d; setDue(d); };
   $('#ed-close').onclick = () => editor.close();
   edForm.addEventListener('submit', e => { e.preventDefault(); editor.close(); });
   $('#ed-follow').onclick = () => { const t = editing; if (!t) return; editor.close(); openFollowUp(t); };
