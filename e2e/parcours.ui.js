@@ -287,3 +287,30 @@ test('aides (?) : à droite du jour (en cours) et de la deadline (répétée), b
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('report : à la première visite du jour, les tâches d’hier arrivent sur aujourd’hui, en tête, entourées tant que le message est affiché', async () => {
+  const { page, ctx, errors, reload } = await open();
+  // hier (jeudi) : deux tâches restées à faire, et la dernière visite ce jour-là
+  const ids = await page.evaluate(k => {
+    const r = JSON.parse(localStorage[k]), id = localStorage[k + '.ws'], d = new Date(); d.setDate(d.getDate() - 1);
+    const thu = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const picked = r.data[id].tasks.filter(t => t.date === thu && t.state === 'done').slice(0, 2);
+    picked.forEach(t => { t.state = 'todo'; delete t.doneAt; });
+    localStorage[k] = JSON.stringify(r); localStorage[k + '.seen'] = JSON.stringify({ [id]: thu });
+    return picked.map(t => t.id);
+  }, KEY);
+  await reload('?keep');
+  for (const id of ids) assert.ok(await page.locator(`#grid .day.is-today .task.carried[data-id="${id}"]`).count(), 'carte reportée signalée');
+  await page.waitForFunction(() => /^\d+ tâches reportées d’hier$/.test(document.querySelector('#toast:not([hidden])')?.textContent)); // le message, un temps
+  const todo = await page.locator('#grid .day.is-today .task[data-state="todo"]').evaluateAll(l => l.map(e => e.dataset.id));
+  assert.deepEqual(todo.slice(0, 2).sort(), [...ids].sort()); // en tête des tâches à faire
+  await page.mouse.click(5, 890); // un clic ailleurs : le message et les contours restent
+  assert.ok(await page.locator('#grid .task.carried').count() >= ids.length);
+  await page.locator('#toast').getByRole('button', { name: 'Fermer le message' }).click(); // la croix : les deux s'effacent
+  assert.ok(await page.locator('#toast').isHidden());
+  assert.equal(await page.locator('#grid .task.carried').count(), 0);
+  await reload('?keep'); // déjà vue aujourd'hui : rien ne se rejoue
+  assert.equal(await page.locator('#grid .task.carried').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

@@ -68,6 +68,31 @@ test('jour où une tâche s’affiche', () => {
   assert.equal(C.shownDate(on('done', SAT), hidden(TUE)), NEXT_MON);
 });
 
+test('tâches reportées sur aujourd’hui depuis la dernière visite', () => {
+  const t = (id, state, date, more) => ({ id, state, date, ...more });
+  const tasks = [t('a', 'todo', MON), t('b', 'todo', '2026-09-25'), t('c', 'done', MON), t('d', 'doing', MON),
+    t('e', 'todo', TUE), t('f', 'todo', FRI), t('g', 'todo', MON, { unplanned:true })];
+  const ids = (c, since) => [...C.carriedSince(tasks, c, since)].map(x => x.t.id + '<' + x.from).sort();
+  assert.deepEqual(ids(hidden(TUE), MON), ['a<' + MON, 'g<' + MON]);        // lundi → mardi ; déjà reportée avant lundi (b) : non
+  assert.deepEqual(ids(withNp(TUE), MON), ['a<' + MON]);                    // non planifiée (réglage actif) : pas sur un jour
+  assert.deepEqual(ids(hidden(TUE), TUE), []);                              // déjà vu aujourd'hui
+  assert.deepEqual(ids(hidden(TUE), undefined), []);                        // jamais vu ici : rien à montrer
+  assert.deepEqual(ids(hidden(TUE), '2026-09-24'), ['a<' + MON, 'b<2026-09-25', 'g<' + MON]); // plusieurs jours d'absence
+  assert.deepEqual([...C.carriedSince([t('h', 'todo', SAT)], hidden('2026-10-06'), FRI)].map(x => x.from), [NEXT_MON]); // samedi masqué = lundi
+  assert.deepEqual([...C.carriedSince([t('i', 'todo', FRI)], hidden(SAT), FRI)].map(x => x.from), [FRI]); // samedi : « aujourd'hui » est lundi
+});
+
+test('tâches reportées : en tête des tâches à faire du jour, sauf celles placées à la main', () => {
+  const t = (id, date, more) => ({ id, state:'todo', date, ...more });
+  const tasks = [t('x', TUE, { created:1, rank:0 }), t('y', TUE, { created:2, rank:1 }), t('z', TUE, { created:3 }),
+    t('b', MON, { created:5 }), t('a', MON, { created:4 }), t('m', MON, { created:6, rank:7 })];
+  const carried = C.carriedSince(tasks, hidden(TUE), MON);
+  assert.equal(C.carriedFirst(tasks, carried, hidden(TUE)), true);
+  const order = [...tasks].sort((p, q) => (p.rank ?? Infinity) - (q.rank ?? Infinity) || p.created - q.created).map(x => x.id).join('');
+  assert.equal(order, 'abxymz'); // a, b (création) en tête ; m garde sa place manuelle
+  assert.equal(C.carriedFirst(tasks, [], hidden(TUE)), false);
+});
+
 test('compteurs de jours et retard', () => {
   assert.equal(C.waitDays({ date:MON, waitingSince:'2026-09-24' }, TUE), 5);
   assert.equal(C.waitDays({ date:FRI }, TUE), 0); // jamais négatif

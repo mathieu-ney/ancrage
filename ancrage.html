@@ -343,6 +343,9 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .task.menu-open{outline:2px solid var(--ink);outline-offset:1px}
 .task.new{animation:pop .5s ease-out}
 @keyframes pop{from{transform:scale(.95);box-shadow:0 0 0 4px var(--edge)}}
+/* To-dos rolled over onto today since the last visit (first showing of the day): ringed while the message saying how many is up */
+.task.carried{box-shadow:0 0 0 2px var(--tag)}
+.task.carry-off{transition:box-shadow .6s}
 /* Card = wide check zone (left edge up to the title) + the rest, which opens the detail. Paddings are variables so both hit areas can bleed to the card edges */
 .body{--py:6px;--pr:8px;--pl:6px;--gap:7px;display:flex;align-items:stretch;width:100%;padding:var(--py) var(--pr) var(--py) var(--pl);border-radius:inherit;color:inherit}
 .check,.open{background:none;border:0;color:inherit;cursor:pointer;text-align:left;font:inherit;border-radius:inherit}
@@ -1002,6 +1005,11 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:10;max-width:calc(100vw - 32px)}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px}
 .toast.is-error{background:var(--late);color:var(--late-ink)} /* something refused: why */
+.toast .x{text-decoration:none;font-weight:400;display:flex;opacity:.7;margin:-2px -4px -2px -6px;padding:4px;border-radius:6px}
+.toast .x:hover{opacity:1}
+.toast.in{animation:toast-in .5s cubic-bezier(.2,.8,.25,1.15)} /* rises into place (tasks rolled over) */
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,24px) scale(.92)}}
+@media (prefers-reduced-motion: reduce){.toast.in{animation:none}}
 
 .foot{margin-top:18px;font-size:12px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
 .foot .kbd{margin:0 3px 0 0;opacity:.8}
@@ -1455,7 +1463,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Où s’affiche une tâche</h3>
             <dl class="help-list">
               <dt>En cours, en attente</dt><dd>toujours sur aujourd’hui</dd>
-              <dt>À faire en retard</dt><dd>reportées sur aujourd’hui</dd>
+              <dt>À faire en retard</dt><dd>reportées sur aujourd’hui ; à la première ouverture du jour, elles y glissent, entourées tant que le message qui l’annonce reste affiché (10 s)</dd>
               <dt>Jours passés</dt><dd>tâches terminées uniquement</dd>
               <dt>Non planifiées</dt><dd>réglage de chaque espace, désactivé par défaut (Paramètres → l’espace) ; tâches à faire sans jour, dans leur volet et la vue Backlog (où « Nouvelle tâche » est non planifiée par défaut) ; ni deadline ni répétition (retirer le jour d’une tâche qui en a une est refusé) ; passées en cours, en attente ou terminées, elles vont sur aujourd’hui</dd>
               <dt>Week-end</dt><dd>masqué, sauf avec « Afficher le week-end » (Paramètres, page de l’espace : propre à chaque espace) ; masqué, ses tâches passent au lundi, qui tient lieu d’aujourd’hui le samedi et le dimanche</dd>
@@ -1592,6 +1600,25 @@ const AncrageCore = (() => {
     const anchor = anchorDay(today, showWe);
     return TODAY_ONLY[t.state] ? anchor : CARRIED[t.state] && t.date <= anchor ? anchor : snapDay(t.date, showWe);
   };
+  // The to-dos that rolled over onto today since `since` (today on screen the last time the space was shown here): on screen then
+  // on `since` or after, on today now. Each with `from`, the day it showed on before. [] without `since`, or on the same day
+  const carriedSince = (tasks, c, since) => {
+    const anchor = anchorDay(c.today, c.showWe);
+    if (!since || since >= anchor) return [];
+    return tasks.filter(t => t.state === 'todo' && !(c.np && isUnplanned(t)))
+      .map(t => ({ t, from:snapDay(t.date, c.showWe) })).filter(x => x.from >= since && x.from < anchor);
+  };
+  // Those to-dos (carriedSince) put first among today's to-dos, in the order they had (manual, then creation): a manual place
+  // (rank) before them, below the lowest rank of today. One already placed by hand keeps its place. true when any moved
+  function carriedFirst(tasks, carried, c) {
+    const free = carried.map(x => x.t).filter(t => t.rank == null).sort((a, b) => (a.created || 0) - (b.created || 0));
+    if (!free.length) return false;
+    const today = anchorDay(c.today, c.showWe);
+    const ranks = tasks.filter(t => t.state === 'todo' && shownDate(t, c) === today && t.rank != null && !free.includes(t)).map(t => t.rank);
+    const top = Math.min(0, ...ranks);
+    free.forEach((t, i) => { t.rank = top - free.length + i; });
+    return true;
+  }
   // why task t may not leave the planning ('' when it may): a to-do only, without deadline, not recurring (its day is its deadline)
   const unplanBlock = t => t.state !== 'todo' ? 'state' : t.seriesId ? 'series' : t.due ? 'due' : '';
   // task t out of the planning; false when it may not be. Its place in the panel (rank) is up to whoever puts it there
@@ -2138,7 +2165,7 @@ const AncrageCore = (() => {
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
     PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount, freshSubs,
     snapDay, anchorDay, defaultWeek, stepDay,
-    CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
+    CARRIED, TODAY_ONLY, isUnplanned, shownDate, carriedSince, carriedFirst, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
     REPEAT, REPEAT_UNITS, WDAYS, repeatKey, repeatLabel, firstWd, lastWd, firstDow, lastDow, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
     HUES, HUE_NEAR, hueGap, pickHue, TAG_GRACE, TAG_MIN, activeTags,
@@ -2579,7 +2606,7 @@ const AncrageCore = (() => {
     const back = t.state === 'doing' || t.state === 'waiting'
       ? `<button class="quick hold" type="button" data-act="back" title="Remettre à faire" aria-label="Remettre « ${esc(t.title)} » à faire"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.3 2.6L2 4.9l2.3 2.3M2.3 4.9h4.6a2.6 2.6 0 0 1 0 5.2H5.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '';
     const acts = plan + start + back + hold + follow, quick = acts ? `<span class="qa">${acts}</span>` : ''; // none: no group at all
-    return `<li class="task hue${ui.flash === t.id ? ' new' : ''}${sel.has(t.id) ? ' selected' : ''}" data-id="${t.id}" data-state="${t.state}" draggable="true" style="${hueStyle(p)}" title="Cliquer pour voir le détail · coche : ${checkTip.toLowerCase()}${finePointer.matches && !mqPhone.matches ? ' · clic droit : plus d’options' : ''}">
+    return `<li class="task hue${ui.flash === t.id ? ' new' : ''}${t.state === 'todo' && ui.carry?.from.has(t.id) ? ' carried' : ''}${sel.has(t.id) ? ' selected' : ''}" data-id="${t.id}" data-state="${t.state}" draggable="true" style="${hueStyle(p)}" title="Cliquer pour voir le détail · coche : ${checkTip.toLowerCase()}${finePointer.matches && !mqPhone.matches ? ' · clic droit : plus d’options' : ''}">
       <div class="body">
         <button class="check" type="button" data-act="toggle" title="${checkTip}" aria-label="${checkTip} : ${esc(t.title)}"><span class="st">${ICON[t.state]}</span></button>
         <button class="open" type="button" data-act="detail" aria-haspopup="dialog" aria-label="${esc(t.title)} — ${STATES[t.state]}${np ? ', non planifiée' : ''}${t.seriesId ? ', récurrente' : ''}${late ? ', en retard' : ''}. Voir le détail."><span class="txt"><span class="t"><span class="tt">${esc(t.title)}</span>${t.seriesId ? REP_ICON : ''}${subsChip(t)}${t.state === 'todo' || dueOut ? due : ''}</span>${t.state === 'waiting' ? due : ''}${meta}</span></button>
@@ -2874,10 +2901,60 @@ const AncrageCore = (() => {
   function render() {
     if (ui.view === 'backlog' && !npOn) { ui.view = 'rolling'; ui.roll = 0; } // "Non planifiées" off here: no "Backlog" (the choice stays remembered)
     renderSpace(); renderHeader(); renderFilters(); renderGrid(); renderNpBtn(); renderAddControls();
+    ui.dayShown = anchorDay();
+    if (ui.carry?.play) playCarry();
     if (ui.inlineDate) { openInline(ui.inlineFocus); ui.inlineFocus = false; }
     $('#newer-note').hidden = !frozen;
     $('#focus-veil').hidden = !ui.focus;
   }
+
+  /* ---------- to-dos rolled over onto today: the first time a space is shown here on a new day, those that came from the days
+     before since the last visit go first among today's to-dos and glide there (from their column when it is on screen, else in from the left), ringed, with a
+     message saying how many (10 s, with a ×); ringed while it is up. Remembered in this browser, per space: today on screen at the last visit */
+  const SEEN = KEY + '.seen', CARRY_ANIM = 8, CARRY_MS = 10000; // past 8 cards, the rest just appear
+  function arrive() {
+    if (frozen || !cur) return;
+    let seen = {}; try { seen = JSON.parse(localStorage.getItem(SEEN)) || {}; } catch {}
+    const day = anchorDay();
+    if (seen[cur] === day) { ui.carry = null; return; }
+    const list = C.carriedSince(db.tasks, ctx(), seen[cur]);
+    seen[cur] = day; try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch {}
+    if (C.carriedFirst(db.tasks, list, ctx())) save(); // first among today's to-dos
+    ui.carry =list.length ? { from:new Map(list.map(x => [x.t.id, x.from])), play:true } : null;
+  }
+  function carryText() { // "3 tâches reportées d’hier", for the toast ('' when none shows)
+    if (!ui.carry) return '';
+    const today = anchorDay(), shown = db.tasks.filter(t => t.state === 'todo' && ui.carry.from.has(t.id) && shownDate(t) === today && passes(t));
+    if (!shown.length) return '';
+    const froms = new Set(shown.map(t => ui.carry.from.get(t.id))), f = [...froms][0], n = shown.length, s = n > 1 ? 's' : '';
+    const when = froms.size > 1 ? 'sur aujourd’hui' : f === iso(C.stepDay(parse(today), -1, showWe)) ? 'd’hier'
+      : dayDiff(today, f) < 7 ? 'de ' + dayName(f).toLowerCase() : 'du ' + fmtShort.format(parse(f));
+    return `${n} tâche${s} reportée${s} ${when}`;
+  }
+  function playCarry() {
+    ui.carry.play = false;
+    const cards = [...grid.querySelectorAll('.day.is-today .task.carried')];
+    if (!reduceMotion.matches) cards.slice(0, CARRY_ANIM).forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      const src = grid.querySelector(`.day[data-date="${ui.carry.from.get(el.dataset.id)}"] .list`)?.getBoundingClientRect();
+      // its day's column on screen ("Semaine"): it leaves from there; else (its day before the first one shown) from past the left edge
+      // of the screen, the side of the days before
+      const far = src?.width > 0;
+      el.style.zIndex = 3;
+      el.animate([{ transform:far ? `translate(${src.left + 6 - r.left}px,${src.top + 4 - r.top}px)` : `translateX(${-(r.right + 16)}px)`, opacity:far ? .6 : .3 },
+        { transform:'none', opacity:1 }], { duration:1400, delay:500 + i * 180, easing:'cubic-bezier(.2,.75,.25,1)', fill:'backwards' })
+        .finished.then(() => { el.style.zIndex = ''; }, () => {});
+    });
+    // ringed as long as the message is up (10 s, or until closed or replaced by another one)
+    const end = () => {
+      ui.carry = null;
+      grid.querySelectorAll('.task.carried').forEach(el => { el.classList.add('carry-off'); el.classList.remove('carried'); });
+    };
+    const msg = carryText();
+    if (msg) toast(msg, null, null, { ms:CARRY_MS, close:true, rise:true, onEnd:end }); else setTimeout(end, CARRY_MS);
+  }
+  // left open overnight, or sent to the background: back on screen on another day, today moves on (and what rolled over shows)
+  addEventListener('visibilitychange', () => { if (!document.hidden && ui.dayShown && ui.dayShown !== anchorDay()) { arrive(); render(); } });
 
   /* ---------- focus mode: today's column alone (the waiting / finished groups keep their own fold state) ---------- */
   function setFocus(on) {
@@ -2941,14 +3018,25 @@ const AncrageCore = (() => {
   });
 
   /* ---------- toast ---------- */
-  let toastTimer;
-  function toast(msg, label, fn) {
-    toastEl.classList.remove('is-error');
-    toastEl.innerHTML = `<span>${esc(msg)}</span>${label ? `<button type="button">${esc(label)}</button>` : ''}`;
-    if (label) toastEl.querySelector('button').onclick = () => { fn(); toastEl.hidden = true; };
+  // opts: ms shown (5 s), close (a × to close it), rise (rises into place), onEnd (once gone, however: time, ×, another toast…)
+  let toastTimer, toastEnd = null;
+  const CLOSE_IC = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  function hideToast() {
+    toastEl.hidden = true; clearTimeout(toastTimer);
+    const f = toastEnd; toastEnd = null; f?.();
+  }
+  function toast(msg, label, fn, { ms = 5000, close = false, rise = false, onEnd = null } = {}) {
+    const f = toastEnd; toastEnd = null; f?.(); // the one shown before is over
+    toastEl.classList.remove('is-error', 'in');
+    toastEl.innerHTML = `<span>${esc(msg)}</span>${label ? `<button type="button" class="act">${esc(label)}</button>` : ''}`
+      + (close ? `<button type="button" class="x" title="Fermer" aria-label="Fermer le message">${CLOSE_IC}</button>` : '');
+    if (label) toastEl.querySelector('.act').onclick = () => { fn(); hideToast(); };
+    if (close) toastEl.querySelector('.x').onclick = hideToast;
     toastEl.hidden = false;
+    if (rise) { void toastEl.offsetWidth; toastEl.classList.add('in'); } // replayed even if the toast was already up
+    toastEnd = onEnd;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 5000);
+    toastTimer = setTimeout(hideToast, ms);
   }
   const toastErr = msg => { toast(msg); toastEl.classList.add('is-error'); }; // something refused, and why
   // a task kept in the planning (unplanBlock), said to the person; t: { due } at least
@@ -4829,7 +4917,7 @@ const AncrageCore = (() => {
 
   // another space on screen (picked): what belonged to the space left is closed (its "Annuler" too); its own filter, weekend and today
   function enterSpace() {
-    toastEl.hidden = true; clearTimeout(toastTimer);
+    hideToast();
     closeMenu(false); closeAppMenu(false); closeWsMenu(false);
     [editor, creator, search].forEach(d => { if (d.open) d.close(); });
     if (sg.open) { resetTagMgr(); renderSettings(); } // the settings stay: their tags, export and import now speak of this space
@@ -4842,6 +4930,7 @@ const AncrageCore = (() => {
     pick(id); try { localStorage.setItem(KEY + '.ws', cur); } catch {}
     enterSpace();
     if (!frozen && C.syncSeries(db, ctx(), uid)) save(); // a rule left without an open occurrence since this space was last shown
+    arrive();
     render();
   }
   // a new empty space, last in the list (i: rank among several created at once); its colour kept if free, else a free one
@@ -5185,7 +5274,7 @@ const AncrageCore = (() => {
     root = merged; base = C.snapshotAll(root);
     const was = cur, we = showWe;
     pick(cur); // the same space, unless it was deleted there: then the first one
-    toastEl.hidden = true; clearTimeout(toastTimer); // its "Annuler" would bring this tab's old copy back
+    if (!toastEnd) hideToast(); // its "Annuler" would bring this tab's old copy back (the one about tasks rolled over has none: it stays)
     closeMenu(false);
     if (cur !== was) { enterSpace(); if (!replace) toast('Espace supprimé ' + where); } // replaced: the person's choice, nothing deleted there
     else {
@@ -5268,6 +5357,7 @@ const AncrageCore = (() => {
 
   fixHueClashes();
   if (!frozen && (C.syncSeries(db, ctx(), uid) || viewMoved)) save(); // a rule left without an open occurrence (data saved elsewhere): its next one
+  arrive();
   render();
   readLink();
 })();
