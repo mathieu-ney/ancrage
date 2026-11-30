@@ -996,7 +996,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       </button>
     </nav>
     <div class="views" role="group" aria-label="Vue">
-      <button type="button" data-view="rolling" aria-pressed="true" title="Autour d’aujourd’hui, selon la taille de l’écran">Adaptatif</button>
+      <button type="button" data-view="rolling" aria-pressed="true" title="Aujourd’hui et les jours suivants, selon la taille de l’écran">Adaptatif</button>
       <button type="button" data-view="week" aria-pressed="false" title="Du lundi au vendredi, semaine par semaine">Semaine</button>
       <button type="button" data-view="backlog" aria-pressed="false" title="Tout ce qui reste à faire, en liste : planifiées puis non planifiées (B)" hidden>Backlog</button>
     </div>
@@ -2267,13 +2267,13 @@ const AncrageCore = (() => {
   const passes = t => ui.filter.size === 0 || ui.filter.has(fkey(t));
   const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
   // Dates on screen: "Adaptatif" = a focus day (today shifted by ui.roll days on screen) with a span that depends on the screen:
-  //   < 900 px: focus + 3 ahead · ≥ 900 px: 1 back + focus + 3 ahead. "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
+  //   < 900 px: focus + 3 ahead · ≥ 900 px: focus + 4 ahead (no day before: ‹ goes back). "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
   // "Backlog": what is left to do, in a list (AncrageCore.backlog): the days with open tasks, then the unplanned ones. A view of the
   // spaces with "Non planifiées" on only
   const backlogData = () => C.backlog(db.tasks, ctx());
   const mqSmall = matchMedia("(max-width: 899.98px)");
   const mqPhone = matchMedia("(max-width: 599.98px)"); // phone layout: tags in one scrolling row (no "+N"), floating add button
-  const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:1, ahead:3 };
+  const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:0, ahead:4 };
   const weekDates = () => {
     if (ui.view === 'backlog') return backlogData().days.map(d => d.date);
     if (ui.view === 'week') return DAYS.slice(0, showWe ? 7 : 5).map((_, i) => iso(addDays(ui.week, i)));
