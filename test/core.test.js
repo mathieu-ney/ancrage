@@ -391,7 +391,7 @@ test('migration : version 8 (tâches non planifiées), rien ne change dans une c
   d.v = 7;
   const before = copy(main(d).tasks);
   assert.equal(C.migrate(d, env), 'ok');
-  assert.equal(d.v, 8);
+  assert.equal(d.v, C.DATA_VERSION); // et l'étape 9 ne touche pas une tâche sans note
   assert.deepEqual(copy(main(d).tasks), before);
 });
 
@@ -896,7 +896,7 @@ test('fusionner des espaces : sur un autre appareil, l’espace fusionné dispar
   assert.deepEqual(copy(m.data.perso.tasks.map(t => t.title)), ['A', 'B', 'C', 'D']);
 });
 
-test('note : lien et adresse affichés sous l’intitulé', () => {
+test('note d’avant : son lien et son adresse retrouvés (pour l’étape 9)', () => {
   const r = n => JSON.parse(JSON.stringify(C.noteRefs(n)));
   assert.deepEqual(r(undefined), { url:null, addr:null });
   assert.deepEqual(r('Rappeler Paul'), { url:null, addr:null });
@@ -950,4 +950,46 @@ test('sous-tâches : l’occurrence suivante d’une tâche récurrente les repr
   const e = data(); C.setRepeat(e, e.tasks[0], 'w1', c, newId); C.applyState(e.tasks[0], 'done', c); C.syncSeries(e, c, newId);
   assert.equal('subs' in e.tasks[1], false);
   assert.equal('subs' in e.series[0].tpl, false);
+});
+
+test('lien et adresse : un de chaque, nettoyés, affichés sous l’intitulé', () => {
+  assert.equal(C.cleanUrl('https://ex.fr/a?b=1'), 'https://ex.fr/a?b=1');
+  assert.equal(C.cleanUrl('  www.ancrage.fr/ '), 'https://www.ancrage.fr/');   // sans https:// : ajouté
+  assert.equal(C.cleanUrl('ex.fr:8080/x'), 'https://ex.fr:8080/x');
+  for (const bad of ['', 'rien', 'deux mots.fr', 'javascript:alert(1)', 'mailto:a@b.fr', 'ftp://ex.fr', 42, null]) assert.equal(C.cleanUrl(bad), '', String(bad));
+  assert.equal(C.cleanAddr('  10 rue\n de Rivoli  '), '10 rue de Rivoli');
+  assert.deepEqual(copy(C.taskRefs({ url:'https://www.ex.fr/doc/', addr:'Louvre' })), {
+    url:{ text:'ex.fr/doc', href:'https://www.ex.fr/doc/' },
+    addr:{ text:'Louvre', href:'https://www.google.com/maps/search/?api=1&query=Louvre' } });
+  assert.deepEqual(copy(C.taskRefs({ note:'https://ex.fr\n📍 Louvre' })), { url:null, addr:null }); // la note n'est plus lue
+  // au chargement : un champ abîmé disparaît
+  const t = { url:'pas un lien', addr:'  ' }; C.cleanRefs(t);
+  assert.deepEqual(t, {});
+});
+
+test('migration : version 9, le lien et l’adresse sortent de la note', () => {
+  const d = wrap({ projects:[], gone:{}, tasks:[
+    { id:'a', title:'A', state:'todo', date:TUE, note:'Code 1234\n📍 10 rue de Rivoli, Paris\nhttps://ex.fr/spec.\nÀ voir' }, // ligne du lien : seule, retirée
+    { id:'b', title:'B', state:'todo', date:TUE, note:'Voir www.ex.fr/doc pour le détail' },       // dans une phrase : la phrase reste
+    { id:'c', title:'C', state:'todo', date:TUE, note:'📍 Louvre\nhttps://ex.fr' },                  // plus rien d'autre : plus de note
+    { id:'d', title:'D', state:'todo', date:TUE, note:'Rappeler Paul' },                           // ni lien ni adresse : inchangée
+  ], series:[{ id:'s', every:1, unit:'w', start:TUE, last:TUE, tpl:{ title:'R', projectId:null, note:'📍 Gare de Lyon' } }] });
+  d.v = 8;
+  assert.equal(C.migrate(d, env), 'ok');
+  const [a, b, c, dd] = main(d).tasks;
+  assert.deepEqual([a.note, a.url, a.addr], ['Code 1234\nÀ voir', 'https://ex.fr/spec', '10 rue de Rivoli, Paris']);
+  assert.deepEqual([b.note, b.url, b.addr], ['Voir www.ex.fr/doc pour le détail', 'https://www.ex.fr/doc', undefined]);
+  assert.deepEqual([c.note, c.url, c.addr], [undefined, 'https://ex.fr', 'Louvre']);
+  assert.deepEqual([dd.note, dd.url, dd.addr], ['Rappeler Paul', undefined, undefined]);
+  assert.deepEqual([main(d).series[0].tpl.note, main(d).series[0].tpl.addr], [undefined, 'Gare de Lyon']);
+});
+
+test('tâche récurrente : l’occurrence suivante reprend le lien et l’adresse', () => {
+  const d = { projects:[], series:[], gone:{}, tasks:[{ id:'t', title:'Point', state:'todo', date:MON, url:'https://visio.ex.fr/42', addr:'Salle B' }] };
+  C.setRepeat(d, d.tasks[0], 'w1', hidden(MON), newId);
+  assert.equal(d.series[0].tpl.url, 'https://visio.ex.fr/42');
+  d.tasks[0].state = 'done';
+  C.tidy(d, hidden(MON), newId);
+  const nx = d.tasks.find(t => t.id !== 't');
+  assert.deepEqual([nx.url, nx.addr], ['https://visio.ex.fr/42', 'Salle B']);
 });

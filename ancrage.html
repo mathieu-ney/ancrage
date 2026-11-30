@@ -418,14 +418,13 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .grid.backlog .task[data-state="doing"] .ref svg{color:var(--tag)}
 .grid.backlog .task[data-state="doing"] .refs{padding-top:2px}
 .task[data-state="done"] .ref,.task[data-state="done"] .ref svg{color:var(--muted)}
-/* the Note field (creation, detail): "📍 Adresse" on the right of its label, the link and the address found under the text, clickable */
+/* the Note field (creation, detail): "+ Sous-tâche" by it */
 .note-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .note-pin{display:inline-flex;align-items:center;gap:4px;height:24px;margin:-4px 0;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
 .note-pin:hover{border-color:var(--ink-2);color:var(--ink)}
 .note-pin:disabled{opacity:.45;cursor:default;border-color:var(--line);color:var(--ink-2)} /* "Jour J" (deadline): no deadline possible, or no day yet */
 .note-pin[hidden]{display:none} /* "Jour J" once the deadline is the task's day */
 .note-pin:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-.note-refs{padding:0 2px;gap:3px;cursor:auto}
 /* Sous-tâches (creation, detail): one line each, its box, its text typed in place, × to remove it */
 .subs{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .subs:empty{display:none}
@@ -547,6 +546,14 @@ html.fx-open{overflow:hidden}
 .fx-bar .done{background:var(--ink)}
 .fx-bar .doing{background:none;border:1.5px solid var(--ink)}
 .fx-bar .here{background:var(--ink);opacity:.45;border:0}
+.fx-top .fx-new{flex:none;height:34px;padding:0 14px;display:inline-flex;align-items:center}
+.fx-note[role="button"]{cursor:text;border-radius:6px;margin:-4px -6px;padding:4px 6px}
+.fx-note[role="button"]:hover{background:var(--surface-2)}
+.fx-note-add{align-self:flex-start;margin-top:-6px;padding:0;text-decoration:none;color:var(--muted)}
+.fx-note-add:hover{text-decoration:underline}
+.fx-note-ta{display:block;width:100%;min-height:72px;resize:none;padding:8px 10px;margin:-2px 0 0;border:1.5px solid var(--ink);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.55}
+.fx-note-ta:focus{outline:none}
+.fx-note-hint{margin-top:-8px;font-size:11.5px;color:var(--muted)}
 .fx-x{flex:none;width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);cursor:pointer}
 .fx-x:hover{border-color:var(--ink)}
 .fx-main{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:720px;margin:0 auto;padding:12px 16px 24px}
@@ -594,6 +601,8 @@ html.fx-open{overflow:hidden}
 .fx-rv{margin:0;font-size:13px;color:var(--muted)}
 @media (max-width:599px){
   .fx-top{gap:10px;padding:10px 16px}
+  .fx-top .fx-new{width:34px;padding:0;justify-content:center;border-radius:50%;font-size:20px;font-weight:500}
+  .fx-new .kbd{display:none}
   .fx-main{justify-content:flex-start;padding:8px 16px calc(170px + env(safe-area-inset-bottom,0px))}
   .fx-card{padding:20px 18px;border-left-width:5px}
   /* the buttons at the bottom of the screen, under the thumb */
@@ -735,6 +744,22 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 .prop .due-wrap.is-empty input:not(:focus)::-webkit-datetime-edit{color:transparent}
 .prop .due-wrap.is-empty:not(:focus-within)::before{content:attr(data-empty);position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
 .prop .note-pin{grid-column:4;justify-self:start;margin:0 0 0 8px}
+/* Lien, Adresse: under the note, each shown once it has a value or its "+ Lien" / "+ Adresse" was pressed; typed in place; ↗ opens it
+   (new tab, Google Maps) */
+.ref-rows{display:grid;gap:0;margin-top:-6px} /* close under the note */
+.ref-rows:not(:has(.ref-row:not([hidden]))){display:none}
+.ref-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px;align-items:center;min-height:28px}
+.ref-row[hidden]{display:none}
+.ref-row > .ref-lbl{display:grid;place-items:center;color:var(--muted)} /* an icon, its name for screen readers and on hover */
+.ref-row .ref-wrap{display:flex;align-items:center;gap:2px;min-width:0}
+.ref-row .ref-in{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid transparent;border-radius:7px;background:none;font:inherit;font-size:14px;color:var(--ink);text-overflow:ellipsis}
+.ref-row .ref-in:hover{background:var(--surface-2)}
+.ref-row .ref-in:focus{outline:none;border-color:var(--line-2);background:var(--surface)}
+.ref-row .ref-in::placeholder{color:var(--muted);opacity:1}
+.ref-row .ref-in.bad{border-color:var(--late);background:var(--surface)}
+.ref-go{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--ink-2)}
+.ref-go:hover{background:var(--surface-2);color:var(--ink)}
+.ref-go[hidden]{display:none}
 /* (?) right of a value: its help in a bubble, on hover (computer) or on a tap (phone, or a click) */
 .tip{grid-column:3;position:relative;display:inline-flex;margin-left:6px}
 .tip-btn{width:20px;height:20px;padding:0;border:1px solid var(--line-2);border-radius:50%;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;line-height:1;display:grid;place-items:center;cursor:help}
@@ -1249,7 +1274,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <div class="prop"><label for="add-due">Deadline</label><span class="prop-v"><span class="due-wrap" data-empty="Aucune"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="tip" id="add-due-tip" hidden><button type="button" class="tip-btn" aria-label="Aide" aria-describedby="add-due-tip-bub">?</button><span class="tip-bub" role="tooltip" id="add-due-tip-bub"></span></span><button type="button" class="note-pin due-same" id="add-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span></div>
     </div>
     <p class="hint" id="add-day-hint" hidden></p>
-    <div class="note-field"><label for="add-note" class="sr-only">Note</label><span class="note-btns"><button type="button" class="note-pin" data-for="add-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button><button type="button" class="note-pin sub-pin" data-subs="add-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Note : contexte, lien, personne à relancer…"></textarea><div class="refs note-refs" data-for="add-note" hidden></div></div>
+    <div class="note-field"><label for="add-note" class="sr-only">Note</label><span class="note-btns"><button type="button" class="note-pin ref-pin" data-ref="add-addr" title="Ajouter une adresse (une seule par tâche), ouverte dans Google Maps">+ Adresse</button><button type="button" class="note-pin ref-pin" data-ref="add-url" title="Ajouter un lien (un seul par tâche), affiché sous l’intitulé">+ Lien</button><button type="button" class="note-pin sub-pin" data-subs="add-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Note : contexte, personne à relancer…"></textarea><div class="ref-rows"><div class="ref-row" data-for="add-addr" hidden><label for="add-addr" class="ref-lbl" title="Adresse"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg><span class="sr-only">Adresse</span></label><span class="ref-wrap"><input id="add-addr" class="ref-in" type="text" autocomplete="off" maxlength="200" placeholder="Adresse"><a class="ref-go" id="add-addr-go" target="_blank" rel="noopener noreferrer" title="Ouvrir dans Google Maps" aria-label="Ouvrir dans Google Maps" hidden><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 2h3v3M10 2L5.5 6.5M9 7.5V10H2V3h2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></div>
+      <div class="ref-row" data-for="add-url" hidden><label for="add-url" class="ref-lbl" title="Lien"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 7a2.3 2.3 0 0 0 3.3 0l1.8-1.8a2.3 2.3 0 0 0-3.3-3.3l-.6.6M7 5a2.3 2.3 0 0 0-3.3 0L1.9 6.8a2.3 2.3 0 0 0 3.3 3.3l.6-.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="sr-only">Lien</span></label><span class="ref-wrap"><input id="add-url" class="ref-in" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="www.exemple.fr"><a class="ref-go" id="add-url-go" target="_blank" rel="noopener noreferrer" title="Ouvrir le lien" aria-label="Ouvrir le lien" hidden><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 2h3v3M10 2L5.5 6.5M9 7.5V10H2V3h2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></div></div></div>
     <div class="field subs-field" hidden><span id="add-subs-lbl" class="sr-only">Sous-tâches</span><ul class="subs" id="add-subs" aria-labelledby="add-subs-lbl"></ul><button type="button" class="sub-add" data-for="add-subs" aria-label="Ajouter une sous-tâche">+ Ajouter</button></div>
     <!-- no "Ajouter" button: closing the dialog (Entrée, Échap, ✕, a click beside it) saves the task if something was typed, a title given -->
   </form>
@@ -1293,7 +1319,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <div class="prop"><label for="ed-due">Deadline</label><span class="prop-v"><span class="due-wrap" data-empty="Aucune"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span><span class="tip" id="ed-due-tip" hidden><button type="button" class="tip-btn" aria-label="Aide" aria-describedby="ed-due-tip-bub">?</button><span class="tip-bub" role="tooltip" id="ed-due-tip-bub"></span></span><button type="button" class="note-pin due-same" id="ed-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span></div>
     </div>
     <p class="hint is-error" id="ed-hint" hidden></p>
-    <div class="note-field"><label for="ed-note" class="sr-only">Note</label><span class="note-btns"><button type="button" class="note-pin" data-for="ed-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button><button type="button" class="note-pin sub-pin" data-subs="ed-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note, un lien…"></textarea><div class="refs note-refs" data-for="ed-note" hidden></div></div>
+    <div class="note-field"><label for="ed-note" class="sr-only">Note</label><span class="note-btns"><button type="button" class="note-pin ref-pin" data-ref="ed-addr" title="Ajouter une adresse (une seule par tâche), ouverte dans Google Maps">+ Adresse</button><button type="button" class="note-pin ref-pin" data-ref="ed-url" title="Ajouter un lien (un seul par tâche), affiché sous l’intitulé">+ Lien</button><button type="button" class="note-pin sub-pin" data-subs="ed-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note…"></textarea><div class="ref-rows"><div class="ref-row" data-for="ed-addr" hidden><label for="ed-addr" class="ref-lbl" title="Adresse"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg><span class="sr-only">Adresse</span></label><span class="ref-wrap"><input id="ed-addr" class="ref-in" type="text" autocomplete="off" maxlength="200" placeholder="Adresse"><a class="ref-go" id="ed-addr-go" target="_blank" rel="noopener noreferrer" title="Ouvrir dans Google Maps" aria-label="Ouvrir dans Google Maps" hidden><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 2h3v3M10 2L5.5 6.5M9 7.5V10H2V3h2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></div>
+      <div class="ref-row" data-for="ed-url" hidden><label for="ed-url" class="ref-lbl" title="Lien"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 7a2.3 2.3 0 0 0 3.3 0l1.8-1.8a2.3 2.3 0 0 0-3.3-3.3l-.6.6M7 5a2.3 2.3 0 0 0-3.3 0L1.9 6.8a2.3 2.3 0 0 0 3.3 3.3l.6-.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="sr-only">Lien</span></label><span class="ref-wrap"><input id="ed-url" class="ref-in" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="www.exemple.fr"><a class="ref-go" id="ed-url-go" target="_blank" rel="noopener noreferrer" title="Ouvrir le lien" aria-label="Ouvrir le lien" hidden><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 2h3v3M10 2L5.5 6.5M9 7.5V10H2V3h2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a></span></div></div></div>
     <div class="field subs-field" hidden><span id="ed-subs-lbl" class="sr-only">Sous-tâches</span><ul class="subs" id="ed-subs" aria-labelledby="ed-subs-lbl"></ul><button type="button" class="sub-add" data-for="ed-subs" aria-label="Ajouter une sous-tâche">+ Ajouter</button></div>
     <dl class="info" id="ed-info" aria-label="Historique"></dl>
   </form>
@@ -1390,7 +1417,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <label class="ex-opt"><input type="radio" name="ex-scope" value="all"><span><b>Toutes les tâches</b><small>Y compris les terminées · <span id="ex-n-all">0</span></small></span></label>
               </div>
             </fieldset>
-            <p class="sg-note">Fichier JSON avec, pour chaque tâche, son jour, son état, son tag, sa note, sa deadline et ses dates (création, début, attente, fin).</p>
+            <p class="sg-note">Fichier JSON avec, pour chaque tâche, son jour, son état, son tag, sa note, son lien, son adresse, sa deadline et ses dates (création, début, attente, fin).</p>
             <p class="tm-hint" id="ex-msg" role="status" hidden></p>
             <div class="sg-actions"><button class="primary" type="submit" id="ex-go">Exporter</button></div>
           </form>
@@ -1513,7 +1540,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
             <h3>Navigation</h3>
             <dl class="help-list">
               <dt><span class="kbd">T</span></dt><dd>aujourd’hui</dd>
-              <dt><span class="kbd">F</span></dt><dd>mode focus : les tâches d’aujourd’hui une à une (Entrée : terminé, ← → : les autres, Espace : détail, Échap : quitter)</dd>
+              <dt><span class="kbd">F</span></dt><dd>mode focus : les tâches d’aujourd’hui une à une (Entrée : terminé, ← → : les autres, Espace : détail, N : note, A : nouvelle tâche, Échap : quitter)</dd>
               <dt><span class="kbd">B</span></dt><dd>vue Backlog, puis retour à la vue d’avant (si l’espace active les tâches non planifiées)</dd>
               <dt><span class="kbd">S</span></dt><dd>rechercher</dd>
               <dt><span class="kbd">W</span></dt><dd>changer d’espace (dès 2 espaces)</dd>
@@ -1800,6 +1827,9 @@ const AncrageCore = (() => {
   const serie = (d, id) => d.series.find(s => s.id === id) || null;
   const seriesTasks = (d, s) => d.tasks.filter(t => t.seriesId === s.id);
   const latestOcc = (d, s) => seriesTasks(d, s).reduce((m, t) => !m || t.occ > m.occ ? t : m, null);
+  // what the next occurrence takes from the latest one: title, tag, note, link, address, subtasks (unticked)
+  const tplOf = t => ({ title:t.title, projectId:t.projectId, note:t.note || '', ...(t.url ? { url:t.url } : {}), ...(t.addr ? { addr:t.addr } : {}),
+    ...(t.subs?.length ? { subs:freshSubs(t.subs) } : {}) });
   // creates the next occurrence of every rule left without an open one; true when something was added
   function syncSeries(d, { today, showWe, now }, uid) {
     let added = false;
@@ -1810,6 +1840,8 @@ const AncrageCore = (() => {
       const tag = d.projects.some(p => p.id === src.projectId) ? src.projectId : null;
       const t = { id:uid(), title:src.title, projectId:tag, state:'todo', date:occDay(occ, { today, showWe }), created:now, createdAt:now, seriesId:s.id, occ };
       if (src.note) t.note = src.note;
+      if (src.url) t.url = src.url;
+      if (src.addr) t.addr = src.addr;
       if (src.subs?.length) t.subs = freshSubs(src.subs);
       t.due = t.date; // an occurrence is due the day it is planned on
       d.tasks.push(t); s.last = occ; added = true;
@@ -1837,7 +1869,7 @@ const AncrageCore = (() => {
       return;
     }
     const start = t.state === 'done' ? t.date : shownDate(t, ctx);
-    const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:{ title:t.title, projectId:t.projectId, note:t.note || '', ...(t.subs?.length ? { subs:freshSubs(t.subs) } : {}) } };
+    const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:tplOf(t) };
     d.series.push(ns); t.seriesId = ns.id; t.occ = start; t.due = start; // the deadline of a recurring task is its day, not editable
   }
 
@@ -1851,7 +1883,7 @@ const AncrageCore = (() => {
     const added = syncSeries(d, ctx, uid);
     d.series.forEach(s => {
       const l = latestOcc(d, s); if (!l) return;
-      s.tpl = { title:l.title, projectId:l.projectId, note:l.note || '', ...(l.subs?.length ? { subs:freshSubs(l.subs) } : {}) };
+      s.tpl = tplOf(l);
     });
     const used = new Set([...d.tasks.map(t => t.projectId), ...d.series.map(s => s.tpl.projectId)]);
     d.projects = d.projects.filter(p => p.saved || used.has(p.id));
@@ -1946,7 +1978,14 @@ const AncrageCore = (() => {
     },
     // 8 · tasks not planned yet (flag "unplanned", see isUnplanned): nothing to change in older data. The version tells an older
     //     Ancrage, which would show them on today and lose their place, to save nothing over them
-    () => {}
+    () => {},
+    // 9 · the link and the address of a task get fields of their own (url, addr), out of the note (see refsFromNote); rule
+    //     templates too. The version tells an older Ancrage, which would no longer show them, to save nothing over them
+    d => Object.values(d.data || {}).forEach(s => {
+      if (!isData(s)) return;
+      s.tasks.forEach(splitRefs);
+      (Array.isArray(s.series) ? s.series : []).forEach(r => { if (r?.tpl && typeof r.tpl === 'object') splitRefs(r.tpl); });
+    })
   ];
   const DATA_VERSION = MIGRATIONS.length, SPACES_V = 6;
 
@@ -2017,7 +2056,7 @@ const AncrageCore = (() => {
       if (!Array.isArray(s.series)) s.series = [];
       if (!s.gone || typeof s.gone !== 'object') s.gone = {};
       fixIds(s, env.uid);
-      s.tasks.forEach(t => { if ('subs' in t) { const l = cleanSubs(t.subs); if (l.length) t.subs = l; else delete t.subs; } });
+      s.tasks.forEach(t => { if ('subs' in t) { const l = cleanSubs(t.subs); if (l.length) t.subs = l; else delete t.subs; } cleanRefs(t); });
     });
     return 'ok';
   }
@@ -2197,13 +2236,15 @@ const AncrageCore = (() => {
   /* Link and address of a task, read from its note (nothing stored apart): the first web address of the note (http(s)://… or www.…),
      and the first line that starts with 📍 (what follows is the address). Shown under the title of the card; the address opens in Google Maps */
   const PIN = '📍';
+  const URL_RE = /(?:https?:\/\/|\bwww\.)[^\s<>"]+/i; // a web address in a text
+  // the link and the address a note of before held (step 9 of the migrations): its first web address, its 📍 line
   function noteRefs(note) {
     const out = { url:null, addr:null };
     if (typeof note !== 'string' || !note) return out;
     const line = note.split('\n').find(l => l.trimStart().startsWith(PIN));
     const a = line && line.trim().slice(PIN.length).trim();
     if (a) out.addr = { text:a, href:'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a) };
-    const m = note.match(/(?:https?:\/\/|\bwww\.)[^\s<>"]+/i);
+    const m = note.match(URL_RE);
     if (m) {
       let u = m[0];
       // punctuation that ends the sentence, not the address; a closing bracket stays when the address opened it (Wikipedia…)
@@ -2222,6 +2263,52 @@ const AncrageCore = (() => {
   }
   /* Sous-tâches of a task: t.subs = [{ text, done }] (absent when none), in their order. Ticked one by one in the detail; the card
      counts them ("2/5"). The next occurrence of a recurring task takes them back, none ticked */
+  /* Link and address of a task: fields of their own (t.url, t.addr), one of each at most. The link is kept as its full address
+     (https:// added to one typed without it), the address as one line of text, opened in Google Maps */
+  const URL_LEN = 500, ADDR_LEN = 200;
+  // a link as typed → its full address ('' when it is none: no dot, spaces, another scheme than http(s))
+  function cleanUrl(v) {
+    if (typeof v !== 'string') return '';
+    let u = v.trim(); if (!u || /\s/.test(u) || u.length > URL_LEN) return '';
+    if (!/^https?:\/\//i.test(u)) { if (/^[a-z][\w+.-]*:/i.test(u) && !/^[^:/]+:\d/.test(u)) return ''; u = 'https://' + u.replace(/^\/+/, ''); }
+    // its host (no URL here: the rules run without the page's globals), without user nor port
+    const host = (u.match(/^https?:\/\/([^/?#]*)/i)?.[1] || '').replace(/^[^@]*@/, '').replace(/:\d*$/, '').toLowerCase();
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host) && !/^\.|\.$|\.\./.test(host) || host === 'localhost' ? u : '';
+  }
+  const cleanAddr = v => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, ADDR_LEN) : '';
+  // the fields as they should be (on every load): kept only when valid
+  function cleanRefs(t) {
+    if ('url' in t) { const u = cleanUrl(t.url); if (u) t.url = u; else delete t.url; }
+    if ('addr' in t) { const a = cleanAddr(t.addr); if (a) t.addr = a; else delete t.addr; }
+  }
+  // what a card shows: { url:{ text, href }, addr:{ text, href } }, each null when absent. The link without https:// nor www.
+  function taskRefs(t) {
+    const u = cleanUrl(t?.url), a = cleanAddr(t?.addr);
+    return {
+      url:u ? { text:u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, '') || u, href:u } : null,
+      addr:a ? { text:a, href:'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a) } : null,
+    };
+  }
+  /* Step 9: a note of before → its fields. The 📍 line becomes the address and leaves the note; the first link becomes the link,
+     and leaves the note when it was alone on its line (in a sentence, the sentence stays as it was). Nothing done when the task
+     already has its own field */
+  function splitRefs(t) {
+    if (!t || typeof t !== 'object' || typeof t.note !== 'string' || !t.note) return;
+    const { url, addr } = noteRefs(t.note);
+    let lines = t.note.split('\n');
+    if (addr && !t.addr) { t.addr = addr.text; const i = lines.findIndex(l => l.trimStart().startsWith(PIN)); lines.splice(i, 1); }
+    if (url && !t.url) {
+      const u = cleanUrl(url.href);
+      if (u) {
+        t.url = u;
+        // the line of that first link: taken out when the link is all it holds (punctuation after it aside)
+        const i = lines.findIndex(l => URL_RE.test(l)), m = i >= 0 && lines[i].trim().match(URL_RE);
+        if (m && m.index === 0 && !lines[i].trim().slice(m[0].length).replace(/[.,;:!?'"»)\]]/g, '')) lines.splice(i, 1);
+      }
+    }
+    const note = lines.join('\n').replace(/^\s*\n|\n\s*$/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (note) t.note = note; else delete t.note;
+  }
   const SUB_MAX = 50, SUB_LEN = 200;
   // a list read from anywhere (import, another device): only lines with a text, at most SUB_MAX, each text at most SUB_LEN
   const cleanSubs = list => (Array.isArray(list) ? list : [])
@@ -2230,7 +2317,7 @@ const AncrageCore = (() => {
   const subCount = t => { const l = Array.isArray(t?.subs) ? t.subs : []; return { done:l.filter(x => x.done).length, total:l.length }; };
   const freshSubs = list => cleanSubs(list).map(x => ({ text:x.text, done:false }));
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
-    PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount, freshSubs,
+    PIN, noteRefs, URL_LEN, ADDR_LEN, cleanUrl, cleanAddr, cleanRefs, taskRefs, splitRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount, freshSubs,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, isUnplanned, shownDate, carriedSince, carriedFirst, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
     REPEAT, REPEAT_UNITS, WDAYS, repeatKey, repeatLabel, firstWd, lastWd, firstDow, lastDow, occAt, nextOcc, occDay, repeatKeys,
@@ -2266,7 +2353,7 @@ const AncrageCore = (() => {
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
   const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, moveTo, DEMO,
-    TODAY_ONLY, unplanBlock, REPEAT, REPEAT_UNITS, repeatKey, repeatLabel, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount } = C;
+    TODAY_ONLY, unplanBlock, REPEAT, REPEAT_UNITS, repeatKey, repeatLabel, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, cleanUrl, cleanAddr, taskRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now(), np:npOn });
   const snapDay = s => C.snapDay(s, showWe);
@@ -2628,19 +2715,19 @@ const AncrageCore = (() => {
   document.addEventListener('pointerdown', e => { if (ui.moreOpen && !e.target.closest('.more')) closeMore(false); });
   filtersEl.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.moreOpen) { e.preventDefault(); e.stopPropagation(); closeMore(true); } });
 
-  /* The link and the address of the note (noteRefs), one line each under the title, cut with "…". They sit beside the card's
+  /* The link and the address of the task (its own fields, taskRefs), one line each under the title, cut with "…". They sit beside the card's
      button (a link cannot be inside a button): a click on them opens the page in a new tab / Google Maps, the blank beside them the detail */
   const LINK_IC = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M5 7a2.3 2.3 0 0 0 3.3 0l1.8-1.8a2.3 2.3 0 0 0-3.3-3.3l-.6.6M7 5a2.3 2.3 0 0 0-3.3 0L1.9 6.8a2.3 2.3 0 0 0 3.3 3.3l.6-.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   const PIN_IC = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>';
-  function refsHtml(note) {
-    const { url, addr } = noteRefs(note);
+  function refsHtml(t) {
+    const { url, addr } = taskRefs(t);
     if (!url && !addr) return '';
     const a = (r, ic, tip) => `<a class="ref" href="${esc(r.href)}" target="_blank" rel="noopener noreferrer" draggable="false" title="${tip} : ${esc(r.text)}">${ic}<span>${esc(r.text)}</span></a>`;
     return (url ? a(url, LINK_IC, 'Ouvrir le lien') : '') + (addr ? a(addr, PIN_IC, 'Ouvrir dans Google Maps') : '');
   }
   function card(t, isToday = true) {
     const p = proj(t.projectId);
-    const refs = refsHtml(t.note);
+    const refs = refsHtml(t);
     // The project name is not written on cards (its colour says it), except in "Backlog": a long list, where the cards are neutral
     // with a stripe of the tag's colour and its name on the right
     const dn = t.state === 'doing' ? doingDays(t) : 0;
@@ -3052,7 +3139,27 @@ const AncrageCore = (() => {
   // id: the task being done · peek: another one looked at (← / →) · auto: put in progress here, id → its place (rank) before
   // · anim: how the next card comes in ('in' from below, 'back' from above) · refocus: what takes the keyboard focus after a render
   // · review: going through the waiting tasks ('on'), wid the one shown ('done': gone through, the end says so)
-  const fx = { id:null, peek:null, auto:new Map(), anim:'', refocus:null, review:null, wid:null };
+  // · noteEdit: the task whose note is edited in place (noteDraft: as typed)
+  const fx = { id:null, peek:null, auto:new Map(), anim:'', refocus:null, review:null, wid:null, noteEdit:null, noteDraft:'' };
+  /* Remembered in this browser, per space: focus mode open, on which task (and the review), so a reload (an update, the phone
+     waking up) opens it again, the same day. Gone once it is left */
+  const FX_KEY = KEY + '.focus';
+  let fxSaved = '';
+  function fxRemember() {
+    if (!cur) return;
+    const v = ui.focus ? JSON.stringify({ day:anchorDay(), id:fx.id, review:fx.review, wid:fx.wid, auto:[...fx.auto] }) : '';
+    if (v === fxSaved) return; fxSaved = v;
+    let m = {}; try { m = JSON.parse(localStorage.getItem(FX_KEY)) || {}; } catch {}
+    if (v) m[cur] = JSON.parse(v); else delete m[cur];
+    try { localStorage.setItem(FX_KEY, JSON.stringify(m)); } catch {}
+  }
+  function fxRestore() { // on loading the page, before its first render
+    let m = {}; try { m = JSON.parse(localStorage.getItem(FX_KEY)) || {}; } catch {}
+    const r = cur && m[cur];
+    if (!r || r.day !== anchorDay() || ui.view === 'backlog') return;
+    ui.focus = true; fx.id = r.id || null; fx.review = r.review || null; fx.wid = r.wid || null;
+    fx.auto = new Map(Array.isArray(r.auto) ? r.auto : []); fx.anim = 'in';
+  }
   let fxFrom = null; // had the keyboard focus before: gets it back on leaving
   function fxQueue() {
     const d = anchorDay();
@@ -3089,7 +3196,7 @@ const AncrageCore = (() => {
   function setFocus(on) {
     if (!!ui.focus === on) return;
     if (on && ui.view === 'backlog') return; // "Backlog": no day of its own to go through
-    ui.focus = on; fx.peek = null; fx.refocus = null; fx.review = null; fx.wid = null;
+    ui.focus = on; fx.peek = null; fx.refocus = null; fx.review = null; fx.wid = null; fxNoteEnd();
     if (on) {
       fxFrom = document.activeElement; ui.np = false; if (sel.size) clearSel();
       fx.auto.clear(); fx.id = null; fx.anim = 'in';
@@ -3144,23 +3251,40 @@ const AncrageCore = (() => {
     const to = q[q.indexOf(t) + dir]; if (!to) return;
     fx.peek = to === fxCur(q) ? null : to.id; fx.anim = dir > 0 ? 'in' : 'back'; render();
   }
+  /* The note of the task shown, edited in place (N, or a click on it): saved as it is typed, as in the detail; Échap, a click
+     elsewhere or another task shown ends it */
+  function fxNoteStart(t) {
+    fx.noteEdit = t.id; fx.noteDraft = t.note || ''; fx.refocus = '#fx-note-ta'; render();
+    const ta = fxEl.querySelector('#fx-note-ta'); if (ta) ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function fxNoteEnd() {
+    if (!fx.noteEdit) return false;
+    fx.noteEdit = null; fx.noteDraft = '';
+    return true;
+  }
   const FX_BOX = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.2l2.2 2.2 4.6-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function renderFocus() {
     const on = !!ui.focus;
     fxEl.hidden = !on; $('.app').inert = on;
     document.documentElement.classList.toggle('fx-open', on);
+    fxRemember();
     if (!on) { fxEl.innerHTML = ''; return; }
+    // a field being typed in survives the render (a change from another device): its text and caret
+    const typing = fxEl.contains(document.activeElement) && document.activeElement.matches('#fx-note-ta') ? document.activeElement : null;
+    const caret = typing && [typing.id, typing.selectionStart, typing.selectionEnd];
     const d = anchorDay(), wl = fxWaitList();
     if (fx.review === 'on' && !fxWaitShown(wl)) { fx.review = wl.length ? 'done' : null; fx.wid = null; } // gone meanwhile (another device)
     const w = fxWaitShown(wl), q = w ? [] : fxQueue(), cur = w ? null : fxCur(q), t = w || fxShown(q);
     if (!w && t) fx.review = null; // back to tasks to do (a follow-up added): the review is offered again at the end
     if (!t || t === cur || w) fx.peek = null;
+    if (fx.noteEdit && fx.noteEdit !== t?.id) fxNoteEnd(); // another task shown: its note is no longer edited
     const mine = db.tasks.filter(x => shownDate(x) === d), done = mine.filter(x => x.state === 'done');
     const waiting = wl.length;
     const at = w ? wl.indexOf(w) + 1 : t ? done.length + q.indexOf(t) + 1 : 0, total = w ? wl.length : done.length + q.length;
     const bar = (w ? wl : [...done, ...q]).map(x => `<i class="${x === t ? 'here' : w ? 'todo' : x.state}"></i>`).join('');
     const top = `<header class="fx-top"><span class="fx-day">${w ? 'En attente' : dayName(d)}</span>${total ? `<span class="fx-pos">${t ? `${at} / ${total}` : `${done.length} / ${total}`}</span>` : ''}
         <div class="fx-bar" aria-hidden="true">${bar}</div>
+        <button type="button" class="primary fx-new" data-fx="add" title="Nouvelle tâche (A)" aria-label="Ajouter une tâche"><span class="add-plus" aria-hidden="true">+</span><span class="add-txt">Ajouter</span><span class="kbd">A</span></button>
         <button type="button" class="fx-x" data-fx="close" title="Quitter le mode focus (Échap)" aria-label="Quitter le mode focus">${XICON}</button></header>`;
     let main;
     if (!t) {
@@ -3179,7 +3303,7 @@ const AncrageCore = (() => {
       const dn = t.state === 'doing' ? doingDays(t) : t.state === 'waiting' ? waitDays(t) : 0;
       const meta = `<div class="fx-meta"><span class="fx-tag hue" style="${hueStyle(p)}"><span class="sw"></span>${p ? esc(p.name) : 'Sans tag'}</span>
           <span class="fx-st">${ICON[t.state]}${STATES[t.state]}${dn ? ` · depuis ${dn === 1 ? 'hier' : dn + ' j'}` : ''}</span>${t.seriesId ? REP_ICON : ''}${due}</div>`;
-      const refs = refsHtml(t.note);
+      const refs = refsHtml(t);
       const subs = (t.subs || []).map((s, i) => `<li><button type="button" class="fx-sub" role="checkbox" aria-checked="${!!s.done}" data-fx="sub" data-i="${i}"><span class="bx">${s.done ? FX_BOX : ''}</span><span class="tx">${esc(s.text)}</span></button></li>`).join('');
       const tmr = relDay(fxNextDay()).toLowerCase();
       const acts = w
@@ -3200,7 +3324,10 @@ const AncrageCore = (() => {
         <article class="fx-card hue${fx.anim ? ' ' + fx.anim : ''}" style="${hueStyle(p)}" data-id="${t.id}">
           ${meta}
           <h2 class="fx-title" id="fx-title">${esc(t.title)}</h2>
-          ${t.note ? `<p class="fx-note">${esc(t.note)}</p>` : ''}${refs ? `<div class="fx-refs">${refs}</div>` : ''}
+          ${fx.noteEdit === t.id
+            ? `<textarea class="fx-note-ta" id="fx-note-ta" maxlength="2000" rows="3" placeholder="Une note, un lien…" aria-label="Note de la tâche">${esc(fx.noteDraft)}</textarea><span class="fx-note-hint">Enregistrée au fil de la frappe · Échap : terminer</span>`
+            : t.note ? `<p class="fx-note" role="button" tabindex="0" data-fx="note" title="Modifier la note (N)">${esc(t.note)}</p>`
+            : `<button type="button" class="fx-link fx-note-add" data-fx="note" title="N">+ Ajouter une note</button>`}${refs ? `<div class="fx-refs">${refs}</div>` : ''}
           ${subs ? `<ul class="fx-subs" aria-label="Sous-tâches">${subs}</ul>` : ''}
           <div class="fx-acts">${acts}</div>
         </article>
@@ -3210,14 +3337,41 @@ const AncrageCore = (() => {
     fxEl.innerHTML = top + `<div class="fx-main">${main}</div>`;
     fx.anim = '';
     if (editor.open || creator.open) return;
+    const back = caret && fxEl.querySelector('#' + caret[0]);
+    if (back) { back.focus({ preventScroll:true }); back.setSelectionRange(caret[1], caret[2]); fx.refocus = null; fxFit(); return; }
+    fxFit();
     const want = fx.refocus && fxEl.querySelector(fx.refocus); fx.refocus = null;
     if (want) want.focus({ preventScroll:true });
     else if (!fxEl.contains(document.activeElement) || document.activeElement === document.body) fxEl.focus({ preventScroll:true });
   }
+  const fxFit = () => { const ta = fxEl.querySelector('#fx-note-ta'); if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * .4) + 'px'; } };
+  fxEl.addEventListener('input', e => {
+    if (e.target.id === 'fx-note-ta') {
+      const t = db.tasks.find(x => x.id === fx.noteEdit); if (!t) return;
+      fx.noteDraft = e.target.value;
+      const v = e.target.value.trim(); if (v) t.note = v; else delete t.note;
+      save(); fxFit();
+    }
+  });
+  // the fields' own keys (the page's shortcuts never see them: they are typed in a field)
+  fxEl.addEventListener('keydown', e => {
+    if (e.target.id === 'fx-note-ta') {
+      e.stopPropagation();
+      if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); fxNoteEnd(); render(); }
+    } else if (e.target.matches?.('p.fx-note') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); e.stopPropagation(); const t = fxWaitShown() || fxShown(); if (t) fxNoteStart(t);
+    }
+  });
+  // leaving the note: its editing ends (its text is already saved)
+  fxEl.addEventListener('focusout', e => {
+    if (!e.relatedTarget && !document.hasFocus()) return; // the window left: kept as it is
+    if (e.target.id === 'fx-note-ta' && fxNoteEnd()) setTimeout(render);
+  });
   fxEl.addEventListener('click', e => {
     const b = e.target.closest('[data-fx]'); if (!b) return;
     const act = b.dataset.fx, t = fxWaitShown() || fxShown();
     if (act === 'close') { setFocus(false); return; }
+    if (act === 'add') { hideToast(); openCreator(); return; } // the same "Nouvelle tâche" as the page's "+ Ajouter", over focus mode
     if (act === 'review') { fxReview(true); return; }
     if (!t) return;
     if (act === 'done') fxDone(t);
@@ -3232,6 +3386,7 @@ const AncrageCore = (() => {
     else if (act === 'w-done') fxWaitDone(t);
     else if (act === 'resume') fxResume(t);
     else if (act === 'follow') { hideToast(); openFollowUp(t); }
+    else if (act === 'note') fxNoteStart(t);
     else if (act === 'sub') {
       const s = t.subs?.[+b.dataset.i]; if (!s) return;
       s.done = !s.done; hideToast(); save(); fx.refocus = `.fx-sub[data-i="${b.dataset.i}"]`; render();
@@ -3251,6 +3406,8 @@ const AncrageCore = (() => {
       else if (fx.peek) fxTake(t); else fxDone(t);
     }
     else if (k === ' ' && !onBtn) { e.preventDefault(); const t = fxWaitShown() || fxShown(); if (t) { hideToast(); openEditor(t); } }
+    else if (k === 'a' || k === 'A') { e.preventDefault(); hideToast(); openCreator(); }
+    else if (k === 'n' || k === 'N') { e.preventDefault(); const t = fxWaitShown() || fxShown(); if (t) fxNoteStart(t); }
   }
   // the detail closed (or a new task added) over focus mode: the keyboard goes back to it, not to the page behind
   ['#editor', '#creator'].forEach(id => $(id).addEventListener('close', () => { if (ui.focus) setTimeout(() => { if (!$('#editor').open && !$('#creator').open) fxEl.focus({ preventScroll:true }); }); }));
@@ -3404,27 +3561,35 @@ const AncrageCore = (() => {
   addDue.addEventListener('input', () => syncDueClear(addDue));
   $('#add-due-clear').onclick = () => { addDue.value = ''; syncDueClear(addDue); addDue.focus(); };
   const addStateVal = () => addForm.querySelector('input[name="add-state"]:checked')?.value || 'todo';
-  /* Note field (creation and detail): the link and the address it holds, under it as on the card, and "📍 Adresse", which adds
-     the 📍 line at the end (the caret after it) or, when the note has one, selects the address to retype it */
-  function syncNoteRefs(ta) {
-    const box = document.querySelector(`.note-refs[data-for="${ta.id}"]`), h = refsHtml(ta.value);
-    box.innerHTML = h; box.hidden = !h;
+  /* Lien and Adresse (creation and detail): one of each. ↗ opens what is typed; a link that is none (no dot, spaces…) shows red,
+     and is not kept */
+  // its row shown while it has a value or is being typed in; "+ Lien" / "+ Adresse" the rest of the time
+  function syncRefRow(input) {
+    const row = input.closest('.ref-row'), pin = document.querySelector(`.ref-pin[data-ref="${input.id}"]`);
+    row.hidden = !input.value.trim() && document.activeElement !== input; pin.hidden = !row.hidden;
   }
-  $('#add-note').addEventListener('input', e => syncNoteRefs(e.target));
-  document.querySelectorAll('.note-pin[data-for]').forEach(b => b.addEventListener('click', () => {
-    const ta = document.getElementById(b.dataset.for), lines = ta.value.split('\n');
-    const i = lines.findIndex(l => l.trimStart().startsWith(PIN));
-    ta.focus();
-    if (i >= 0) {
-      const at = lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0), l = lines[i], rest = l.slice(l.indexOf(PIN) + PIN.length);
-      ta.setSelectionRange(at + l.length - rest.trimStart().length, at + l.trimEnd().length);
-      return;
-    }
-    const head = ta.value.replace(/\s+$/, ''), v = `${head ? head + '\n' : ''}${PIN} `;
-    if (v.length > ta.maxLength) return;
-    ta.value = v; ta.setSelectionRange(v.length, v.length); ta.scrollTop = ta.scrollHeight;
-    ta.dispatchEvent(new Event('input', { bubbles:true }));
+  document.querySelectorAll('.ref-pin').forEach(b => b.addEventListener('click', () => {
+    const input = document.getElementById(b.dataset.ref);
+    input.closest('.ref-row').hidden = false; b.hidden = true; input.focus();
   }));
+  // Échap in the address, the link or a subtask, and Entrée in the address or the link: out of the field (its row folds back when
+  // left empty), the dialog stays open; a second Échap closes it. (Entrée in a subtask adds the next one: subsList)
+  [addForm, edForm].forEach(f => f.addEventListener('keydown', e => {
+    if (e.isComposing || !(e.key === 'Escape' && e.target.matches?.('.ref-in, .sub-t') || e.key === 'Enter' && e.target.matches?.('.ref-in'))) return;
+    e.preventDefault(); e.stopImmediatePropagation(); e.target.blur(); // before the form's own Entrée (save and close)
+  }));
+  // left empty: back to its button
+  document.querySelectorAll('.ref-in').forEach(i => i.addEventListener('blur', () => { if (!i.value.trim()) syncRefRow(i); }));
+  function syncRef(input) {
+    const url = input.id.endsWith('-url'), v = input.value.trim();
+    const ok = url ? cleanUrl(v) : cleanAddr(v), go = $('#' + input.id + '-go');
+    go.hidden = !ok; if (ok) go.href = url ? ok : taskRefs({ addr:ok }).addr.href;
+    input.classList.toggle('bad', url && !!v && !ok);
+    input.title = url && v && !ok ? 'Lien non reconnu : www.exemple.fr ou https://…' : '';
+    syncRefRow(input);
+    return ok;
+  }
+  ['#add-url', '#add-addr'].forEach(id => $(id).addEventListener('input', e => syncRef(e.target)));
   /* Sous-tâches (creation, detail): a line per subtask, its box and its text typed in place. Entrée adds the next one below,
      Retour arrière in an empty one removes it, × too. Lines left without text are not kept. onChange: after any change */
   const SUB_DEL = '<svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -3470,7 +3635,8 @@ const AncrageCore = (() => {
     if (date === undefined && ui.view === 'backlog' && npOn) date = NP; // "Backlog": a new task without a day by default ("Non planifiée")
     $('#cr-heading').textContent = 'Nouvelle tâche';
     addTitle.value = '';
-    $('#add-note').value = ''; syncNoteRefs($('#add-note'));
+    $('#add-note').value = '';
+    ['#add-url', '#add-addr'].forEach(id => { $(id).value = ''; syncRef($(id)); });
     addSubs.set([]);
     addDue.value = ''; addDue.disabled = false; addDue.title = ''; syncDueClear(addDue);
     fillRepeat($('#add-repeat'), addDate || anchorDay(), '');
@@ -3513,16 +3679,20 @@ const AncrageCore = (() => {
   /* No "Ajouter" button: closing the dialog saves the task, if the form was changed since it opened and has a title
      (no title, or nothing changed: closed without a task). A day that cannot be used keeps it open, the hint saying why */
   let addSnap = '';
-  const addSnapshot = () => JSON.stringify([addTitle.value, $('#add-note').value, addSubs.get(), addDay.value, addNp, addPP.get(), addStateVal(), $('#add-repeat').value, addDue.value]);
+  const addSnapshot = () => JSON.stringify([addTitle.value, $('#add-note').value, $('#add-url').value, $('#add-addr').value, addSubs.get(), addDay.value, addNp, addPP.get(), addStateVal(), $('#add-repeat').value, addDue.value]);
   function closeCreator() {
     if (!creator.open) return;
     const title = addTitle.value.trim();
     if (!title || addSnapshot() === addSnap) { creator.close(); return; }
     if (!addNp && (!addDate || addDate < todayIso())) { if (!addDayHint.textContent || addDayHint.hidden) dayHint('Choisissez un jour.', true); addDay.focus(); return; }
+    if ($('#add-url').value.trim() && !cleanUrl($('#add-url').value)) { dayHint('Lien non reconnu : www.exemple.fr ou https://…', true); $('#add-url').focus(); return; }
     const p = proj(addPP.get());
     const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:addNp ? anchorDay() : addDate, created:Date.now(), createdAt:Date.now() };
     if (addNp) t.unplanned = true;
     const note = $('#add-note').value.trim(); if (note) t.note = note;
+    const url = cleanUrl($('#add-url').value), addr = cleanAddr($('#add-addr').value);
+    if (url) t.url = url;
+    if (addr) t.addr = addr;
     const subs = addSubs.get(); if (subs.length) t.subs = subs;
     if (isDueDay(addDue.value)) t.due = addDue.value;
     applyState(t, addStateVal()); // "En cours" lands on today whatever day was picked
@@ -4235,7 +4405,9 @@ const AncrageCore = (() => {
     editing = t;
     const typing = document.activeElement;
     if (typing !== edTitle) edTitle.value = t.title;
-    if (typing !== $('#ed-note')) { $('#ed-note').value = t.note || ''; syncNoteRefs($('#ed-note')); }
+    if (typing !== $('#ed-note')) $('#ed-note').value = t.note || '';
+    if (typing !== $('#ed-url')) { $('#ed-url').value = t.url || ''; syncRef($('#ed-url')); }
+    if (typing !== $('#ed-addr')) { $('#ed-addr').value = t.addr || ''; syncRef($('#ed-addr')); }
     if (!edSubs.typing()) edSubs.set(t.subs);
     if (typing !== edDate) edDate.value = shownDate(t) || '';
     if (typing !== edDue) syncEdDue(t);
@@ -4246,7 +4418,9 @@ const AncrageCore = (() => {
   function openEditor(t, byPointer = false) {
     editing = t; editorByPointer = byPointer; edPicking = false;
     edTitle.value = t.title;
-    $('#ed-note').value = t.note || ''; syncNoteRefs($('#ed-note'));
+    $('#ed-note').value = t.note || '';
+    $('#ed-url').value = t.url || ''; syncRef($('#ed-url'));
+    $('#ed-addr').value = t.addr || ''; syncRef($('#ed-addr'));
     edSubs.set(t.subs);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
@@ -4329,13 +4503,21 @@ const AncrageCore = (() => {
     if (subsChip(editing) !== before) render();
   });
   $('#ed-note').addEventListener('input', e => {
-    syncNoteRefs(e.target);
     if (!editing) return;
-    const v = e.target.value.trim(), before = refsHtml(editing.note);
+    const v = e.target.value.trim();
     if (v) editing.note = v; else delete editing.note;
     save();
-    if (refsHtml(editing.note) !== before) render(); // only its link and its address show on the card
   });
+  // Lien, Adresse: saved as typed (a link that is none yet is not kept); the card shows them under the title
+  ['url', 'addr'].forEach(k => $('#ed-' + k).addEventListener('input', e => {
+    const v = syncRef(e.target);
+    if (!editing || (editing[k] || '') === (v || '')) return;
+    if (v) editing[k] = v; else delete editing[k];
+    save(); render();
+  }));
+  // left: the link shown as kept (https:// added); one that is none stays, in red, until changed
+  $('#ed-url').addEventListener('change', e => { const v = cleanUrl(e.target.value); if (v) { e.target.value = v; syncRef(e.target); } });
+  $('#ed-addr').addEventListener('change', e => { e.target.value = cleanAddr(e.target.value); syncRef(e.target); });
   edTitle.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); editor.close(); } });
   edTitle.addEventListener('blur', () => { if (editing && !edTitle.value.trim()) edTitle.value = editing.title; });
   // Tab goes through the 4 states one by one (a group of radios is a single stop otherwise): in from ✕ on the first, back in
@@ -4462,13 +4644,15 @@ const AncrageCore = (() => {
       root = before; repick(); save(); render();
     });
   }
-  // a copy of the task ("Copie - " + title, tag, deadline, note), "À faire" and not repeated, on the day it shows (today for a finished one
+  // a copy of the task ("Copie - " + title, tag, deadline, note, link, address), "À faire" and not repeated, on the day it shows (today for a finished one
   // from the past), just below it. From the detail, the detail shows the copy (its "Supprimer" undoes it); from the menu, "Annuler"
   function duplicateTask(t, open) {
     const d = shownDate(t), now = Date.now();
     const c = { id:uid(), title:`Copie - ${t.title}`.slice(0, 160), projectId:t.projectId || null, state:'todo', date:d === null ? t.date : d < todayIso() ? anchorDay() : d, created:now, createdAt:now };
     if (d === null) c.unplanned = true; // an unplanned task's copy: unplanned too
     if (t.note) c.note = t.note;
+    if (t.url) c.url = t.url;
+    if (t.addr) c.addr = t.addr;
     if (t.due) c.due = t.due;
     if (t.state === 'todo' && t.rank != null) c.rank = t.rank + .5; // between it and the next one, until the next reordering
     db.tasks.splice(db.tasks.indexOf(t) + 1, 0, c); reveal(c); ui.flash = c.id; save(); render();
@@ -4778,7 +4962,7 @@ const AncrageCore = (() => {
       tags: d.projects.filter(p => scope === 'all' || used.has(p.id)).map(p => ({ id:p.id, name:p.name, hue:p.hue })),
       tasks: tasks.map(t => ({
         id:t.id, title:t.title, state:t.state, stateLabel:STATES[t.state],
-        date:day(t), tagId:t.projectId || null, tag:tagName(t.projectId), note:t.note || null, due:t.due || null,
+        date:day(t), tagId:t.projectId || null, tag:tagName(t.projectId), note:t.note || null, url:t.url || null, addr:t.addr || null, due:t.due || null,
         seriesId:t.seriesId || null, occ:t.occ || null,
         createdAt:isoTime(t.createdAt || (t.created > 1e12 ? t.created : null)),
         doingSince: t.state === 'doing' ? isoTime(t.doingAt) : null,
@@ -4786,7 +4970,7 @@ const AncrageCore = (() => {
         doneAt: t.state === 'done' ? isoTime(t.doneAt) : null
       })),
       series: d.series.filter(r => scope === 'all' || tasks.some(t => t.seriesId === r.id))
-        .map(r => ({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last, title:r.tpl.title, tagId:r.tpl.projectId || null, note:r.tpl.note || null, dueIn:r.tpl.dueIn ?? null }))
+        .map(r => ({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last, title:r.tpl.title, tagId:r.tpl.projectId || null, note:r.tpl.note || null, url:r.tpl.url || null, addr:r.tpl.addr || null, dueIn:r.tpl.dueIn ?? null }))
     };
   }
   function exportJson(scope) {
@@ -4861,6 +5045,7 @@ const AncrageCore = (() => {
       const np = state === 'todo' && (t.date == null || t.date === '') && !t.seriesId; // a to-do without a day: unplanned (no deadline then)
       return { id:safeId(t.id), title, state, date:isDay(t.date) ? t.date : anchorDay(), np, // a weekend date is kept (shown on the Monday after while the weekend is hidden)
         tagId:safeId(t.tagId ?? t.projectId), tag:str(t.tag, 40), note:noteStr(t.note), due:!np && isDueDay(t.due) ? t.due : null,
+        url:cleanUrl(t.url) || null, addr:cleanAddr(t.addr) || null, legacy:!('url' in t) && !('addr' in t),
         createdAt:toMs(t.createdAt), doingAt:toMs(t.doingSince ?? t.doingAt), doneAt:toMs(t.doneAt),
         waitingSince:isDay(t.waitingSince) ? t.waitingSince : null,
         seriesId:safeId(t.seriesId), occ:isDay(t.occ) ? t.occ : null };
@@ -4869,7 +5054,8 @@ const AncrageCore = (() => {
     const series = (Array.isArray(j?.series) ? j.series : []).map(r => ({
       id:safeId(r?.id), every:Math.min(12, Math.max(1, parseInt(r?.every, 10) || 1)), unit:REPEAT_UNITS.includes(r?.unit) ? r.unit : 'week',
       start:isDay(r?.start) ? r.start : null, last:isDay(r?.last) ? r.last : null,
-      title:str(r?.title, 160), tagId:safeId(r?.tagId), note:noteStr(r?.note), dueIn:Number.isInteger(r?.dueIn) ? r.dueIn : null
+      title:str(r?.title, 160), tagId:safeId(r?.tagId), note:noteStr(r?.note), dueIn:Number.isInteger(r?.dueIn) ? r.dueIn : null,
+      url:cleanUrl(r?.url) || null, addr:cleanAddr(r?.addr) || null, legacy:!(r && ('url' in r || 'addr' in r))
     })).filter(r => r.id && r.start && r.title);
     return { tags, tasks, series };
   }
@@ -4942,7 +5128,8 @@ const AncrageCore = (() => {
     // rules: an unknown one is added (a rule already here is kept as it is)
     (f.series || []).forEach(r => {
       if (serieIn(r.id)) return;
-      d.series.push({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last || r.start, tpl:{ title:r.title, projectId:tagFor(r.tagId, null), note:r.note, ...(r.dueIn != null ? { dueIn:r.dueIn } : {}) } });
+      d.series.push({ id:r.id, every:r.every, unit:r.unit, start:r.start, last:r.last || r.start, tpl:{ title:r.title, projectId:tagFor(r.tagId, null), note:r.note, ...(r.url ? { url:r.url } : {}), ...(r.addr ? { addr:r.addr } : {}), ...(r.dueIn != null ? { dueIn:r.dueIn } : {}) } });
+      if (r.legacy) C.splitRefs(d.series.at(-1).tpl);
     });
     const ids = new Set(d.tasks.map(t => t.id)); let added = 0, skipped = 0;
     f.tasks.forEach(t => {
@@ -4951,6 +5138,9 @@ const AncrageCore = (() => {
       const x = { id, title:t.title, projectId:tagFor(t.tagId, t.tag), state:t.state, date:t.date, created:Date.now() + added, createdAt:t.createdAt || Date.now() };
       if (t.np) x.unplanned = true;
       if (t.note) x.note = t.note;
+      if (t.url) x.url = t.url;
+      if (t.addr) x.addr = t.addr;
+      if (t.legacy) C.splitRefs(x); // a file of before: its link and its address were in the note
       if (t.due) x.due = t.due;
       const sr = t.seriesId && t.occ && serieIn(t.seriesId);
       if (sr) { x.seriesId = sr.id; x.occ = t.occ; if (t.occ > sr.last) sr.last = t.occ; }
@@ -5099,7 +5289,7 @@ const AncrageCore = (() => {
   }
   function srMatch(t, words) {
     const p = proj(t.projectId);
-    const note = [t.note, ...(t.subs || []).map(x => x.text)].filter(Boolean).join('\n'); // the subtasks are searched with the note
+    const note = [t.note, t.url, t.addr, ...(t.subs || []).map(x => x.text)].filter(Boolean).join('\n'); // the subtasks, the link and the address are searched with the note
     const inTitle = hits(t.title, words), inNote = note ? hits(note, words) : null, inTag = p ? hits(p.name, words) : null;
     const found = new Set([...inTitle.found, ...(inNote?.found || []), ...(inTag?.found || [])]);
     if (found.size < words.length) return null;
@@ -5675,6 +5865,7 @@ const AncrageCore = (() => {
   fixHueClashes();
   if (!frozen && (C.syncSeries(db, ctx(), uid) || viewMoved)) save(); // a rule left without an open occurrence (data saved elsewhere): its next one
   arrive();
+  fxRestore(); // focus mode open when the page was left (reloaded), the same day
   render();
   readLink();
 })();

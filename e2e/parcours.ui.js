@@ -207,7 +207,10 @@ test('sous-tâches : saisies dans « Nouvelle tâche », gardées à l’enregis
   await page.keyboard.press('Enter');
   await page.keyboard.type('Envoyer le programme');
   assert.ok(await page.locator('#creator').isVisible()); // Entrée dans une sous-tâche n'enregistre pas
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); // sort de la sous-tâche, la fenêtre reste ouverte
+  assert.ok(await page.locator('#creator').isVisible());
+  await page.keyboard.press('Escape'); // puis la ferme, en enregistrant
+  await page.locator('#creator').waitFor({ state: 'hidden' });
   const t = (await saved(page)).tasks.find(t => t.title === 'Préparer le séminaire');
   assert.deepEqual(t.subs, [{ text:'Réserver la salle', done:false }, { text:'Envoyer le programme', done:false }]);
   assert.equal((await page.locator(`#grid .task[data-id="${t.id}"] .ck`).textContent()).trim(), '0/2');
@@ -469,6 +472,92 @@ test('mode focus : la file vidée, la revue des tâches en attente est proposée
   await offer.waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#focus').waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('mode focus : note modifiée sur place (N), « + Ajouter » (A) ouvre « Nouvelle tâche » par-dessus, toujours ouvert après rechargement', async () => {
+  const { page, ctx, errors, reload } = await open();
+  const count = async () => (await saved(page)).tasks.length;
+  const before = await count();
+  await page.keyboard.press('f');
+  const id = await page.locator('#focus .fx-card').getAttribute('data-id');
+  // N : la note se modifie sur place, enregistrée au fil de la frappe ; Échap termine
+  await page.keyboard.press('n');
+  await page.locator('#fx-note-ta').waitFor();
+  await page.keyboard.type('Appeler Paul avant 14 h');
+  await page.waitForFunction(([k, id]) => Object.values(JSON.parse(localStorage[k]).data).some(d => d.tasks.some(t => t.id === id && /Appeler Paul avant 14 h$/.test(t.note || ''))), [KEY, id]);
+  await page.keyboard.press('Escape');
+  await page.locator('#focus p.fx-note', { hasText: 'Appeler Paul' }).waitFor();
+  assert.equal(await page.locator('#focus').isVisible(), true); // Échap n'a fermé que la note
+  // A (ou « + Ajouter ») : la même « Nouvelle tâche » qu'en dehors, par-dessus ; fermée, on revient à la même tâche
+  assert.match(await page.locator('#focus .fx-new').textContent(), /\+\s*Ajouter\s*A/);
+  await page.keyboard.press('a');
+  await page.locator('#creator').waitFor({ state: 'visible' });
+  await page.locator('#add-title').fill('Idée : script d’export');
+  await page.keyboard.press('Escape');
+  await page.locator('#creator').waitFor({ state: 'hidden' });
+  assert.equal(await count(), before + 1);
+  assert.equal(await page.locator('#focus').isVisible(), true);
+  assert.equal(await page.locator('#focus .fx-card').getAttribute('data-id'), id);
+  await page.locator('#focus .fx-new').click();
+  await page.locator('#creator').waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await page.locator('#creator').waitFor({ state: 'hidden' });
+  // rechargée : le mode focus revient sur la même tâche
+  await reload('?keep');
+  await page.locator('#focus .fx-card').waitFor();
+  assert.equal(await page.locator('#focus .fx-card').getAttribute('data-id'), id);
+  // quitté : plus rouvert au chargement suivant
+  await page.keyboard.press('Escape');
+  await page.locator('#focus').waitFor({ state: 'hidden' });
+  await reload('?keep');
+  assert.equal(await page.locator('#focus').isVisible(), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('adresse et lien : sous la note, ouverts par « + Adresse » / « + Lien », affichés sous l’intitulé, un lien non reconnu refusé à la création', async () => {
+  const { page, ctx, errors } = await open();
+  const id = await page.locator('#grid .day.is-today .task[data-state="todo"]').first().getAttribute('data-id');
+  await page.locator(`#grid .task[data-id="${id}"] .open`).click({ position: { x: 4, y: 4 } });
+  await page.locator('#editor').waitFor({ state: 'visible' });
+  // cachés tant qu'ils sont vides ; leur bouton, dans l'ordre Adresse, Lien, Sous-tâche
+  assert.deepEqual(await page.locator('#editor .note-btns button:visible').allTextContents(), ['+ Adresse', '+ Lien', '+ Sous-tâche']);
+  assert.equal(await page.locator('#ed-url').isVisible(), false);
+  await page.locator('#editor .ref-pin[data-ref="ed-addr"]').click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'ed-addr');
+  await page.keyboard.type('10 rue de Rivoli, Paris');
+  await page.keyboard.press('Escape'); // sort du champ, la fenêtre reste ouverte
+  assert.equal(await page.locator('#editor').isVisible(), true);
+  assert.notEqual(await page.evaluate(() => document.activeElement.id), 'ed-addr');
+  await page.locator('#editor .ref-pin[data-ref="ed-url"]').click();
+  await page.keyboard.type('www.example.com/spec');
+  await page.keyboard.press('Enter'); // Entrée aussi sort du champ, sans fermer ; le lien est complété
+  assert.equal(await page.locator('#editor').isVisible(), true);
+  assert.equal(await page.locator('#ed-url').inputValue(), 'https://www.example.com/spec');
+  assert.deepEqual(await page.locator('#editor .note-btns button:visible').allTextContents(), ['+ Sous-tâche']);
+  assert.equal(await page.locator('#ed-url-go').getAttribute('href'), 'https://www.example.com/spec');
+  await page.locator('#ed-close').click();
+  const refs = page.locator(`#grid .task[data-id="${id}"] .refs`);
+  assert.match(await refs.innerText(), /example\.com\/spec[\s\S]*10 rue de Rivoli, Paris/);
+  const t = (await saved(page)).tasks.find(x => x.id === id);
+  assert.deepEqual([t.url, t.addr, t.note], ['https://www.example.com/spec', '10 rue de Rivoli, Paris', undefined]);
+  // Nouvelle tâche : un lien qui n'en est pas un la garde ouverte, en le disant
+  await page.keyboard.press('a');
+  await page.locator('#add-title').fill('Visite chantier');
+  await page.locator('#creator .ref-pin[data-ref="add-url"]').click();
+  await page.keyboard.type('pas un lien');
+  await page.keyboard.press('Escape'); // hors du champ
+  await page.keyboard.press('Escape'); // fermer : refusé
+  assert.equal(await page.locator('#creator').isVisible(), true);
+  assert.match(await page.locator('#add-day-hint').textContent(), /Lien non reconnu/);
+  await page.locator('#add-url').fill('chantier.example.fr');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('#creator').waitFor({ state: 'hidden' });
+  const n = (await saved(page)).tasks.find(x => x.title === 'Visite chantier');
+  assert.equal(n.url, 'https://chantier.example.fr');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
