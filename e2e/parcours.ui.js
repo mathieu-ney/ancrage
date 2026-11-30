@@ -152,3 +152,64 @@ test('Paramètres → Compte : taille des données, en rouge près de la limite 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('sous-tâches : ajoutées et cochées dans le détail, « 1/2 » sur la carte, trouvées par la recherche', async () => {
+  const { page, ctx, errors, reload } = await open();
+  const card = page.locator('#grid .task[data-state="todo"]').first();
+  const id = await card.getAttribute('data-id');
+  await card.locator('[data-act="detail"]').click();
+  await page.locator('#editor').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#ed-subs').isVisible(), false);   // sans sous-tâche : le bloc est masqué
+  await page.locator('#editor .sub-pin').click();
+  await page.keyboard.type('Relire la section 2');
+  await page.keyboard.press('Enter');                       // la suivante, sans fermer le détail
+  await page.keyboard.type('Envoyer à Paul');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Backspace');                   // ligne vide : retirée
+  assert.ok(await page.locator('#editor').isVisible());
+  const rows = page.locator('#ed-subs .sub');
+  assert.equal(await rows.count(), 2);
+  await rows.first().locator('input[type="checkbox"]').check();
+  const chip = page.locator(`#grid .task[data-id="${id}"] .ck`);
+  assert.equal((await chip.textContent()).trim(), '1/2');
+  await page.keyboard.press('Escape');
+  await reload('?keep');
+  assert.equal((await chip.textContent()).trim(), '1/2');
+  assert.deepEqual((await saved(page)).tasks.find(t => t.id === id).subs,
+    [{ text:'Relire la section 2', done:true }, { text:'Envoyer à Paul', done:false }]);
+  // la recherche trouve le texte d'une sous-tâche
+  await page.keyboard.press('s');
+  await page.locator('#sr-input').fill('envoyer paul');
+  await page.locator('#sr-list [role=option]').first().waitFor();
+  assert.match(await page.locator('#sr-list').textContent(), /Envoyer à Paul/);
+  await page.keyboard.press('Escape');
+  // supprimer la dernière : la pastille disparaît
+  await page.locator(`#grid .task[data-id="${id}"] [data-act="detail"]`).click();
+  await page.locator('#ed-subs .sub').first().hover();
+  await page.locator('#ed-subs .sub-del').first().click();
+  await page.locator('#ed-subs .sub').first().hover();
+  await page.locator('#ed-subs .sub-del').first().click();
+  assert.equal(await chip.count(), 0);
+  assert.equal(await page.locator('#ed-subs').isVisible(), false);   // la dernière retirée : masqué de nouveau
+  assert.ok(await page.locator('#editor .sub-pin').isVisible());
+  assert.equal('subs' in (await saved(page)).tasks.find(t => t.id === id), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('sous-tâches : saisies dans « Nouvelle tâche », gardées à l’enregistrement', async () => {
+  const { page, ctx, errors } = await open();
+  await page.keyboard.press('a');
+  await page.locator('#add-title').fill('Préparer le séminaire');
+  await page.locator('#creator .sub-pin').click();
+  await page.keyboard.type('Réserver la salle');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Envoyer le programme');
+  assert.ok(await page.locator('#creator').isVisible()); // Entrée dans une sous-tâche n'enregistre pas
+  await page.keyboard.press('Escape');
+  const t = (await saved(page)).tasks.find(t => t.title === 'Préparer le séminaire');
+  assert.deepEqual(t.subs, [{ text:'Réserver la salle', done:false }, { text:'Envoyer le programme', done:false }]);
+  assert.equal((await page.locator(`#grid .task[data-id="${t.id}"] .ck`).textContent()).trim(), '0/2');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

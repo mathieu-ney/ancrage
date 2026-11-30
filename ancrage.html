@@ -423,6 +423,28 @@ body:has(.np:not(.in-list)) .theme-fab{display:none}
 .note-pin[hidden]{display:none} /* "Jour J" once the deadline is the task's day */
 .note-pin:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .note-refs{padding:0 2px;gap:3px;cursor:auto}
+/* Sous-tâches (creation, detail): one line each, its box, its text typed in place, × to remove it */
+.subs{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.subs:empty{display:none}
+.sub{display:flex;align-items:center;gap:8px;padding:0 4px 0 8px;border-radius:8px}
+.sub:hover,.sub:focus-within{background:var(--surface-2)}
+.field .sub input[type="checkbox"]{flex:none;width:16px;height:16px;padding:0;margin:0;accent-color:var(--ink);cursor:pointer}
+.field .sub .sub-t{flex:1;height:32px;padding:0 4px;border:0;border-radius:0;background:none}
+.field .sub .sub-t:focus{background:none}
+.sub.done .sub-t{color:var(--muted);text-decoration:line-through}
+.sub-del{flex:none;width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer;opacity:0}
+.sub:hover .sub-del,.sub:focus-within .sub-del{opacity:1}
+.sub-del:hover{color:var(--ink);background:var(--line)}
+@media (hover:none){ .sub-del{opacity:1} }
+.subs-field[hidden]{display:none} /* no subtask: only "+ Sous-tâche" in the note's header */
+.field.subs-field{gap:4px}
+.sub-add{justify-self:start;height:26px;padding:0 8px;margin-left:2px;border:0;border-radius:6px;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.sub-add:hover{color:var(--ink);background:var(--surface-2)}
+.sub-add:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.note-btns{display:inline-flex;gap:6px}
+.ck{display:inline-flex;align-items:center;gap:3px;vertical-align:1px;margin-left:6px;font-family:var(--f-mono);font-size:10.5px;font-weight:500;line-height:1.5;padding:0 5px;border-radius:4px;border:1px solid var(--line-2);color:var(--ink-2);background:var(--surface);white-space:nowrap}
+.ck svg{flex:none}
+.ck.full{color:var(--muted)}
 .note-refs[hidden]{display:none}
 .note-refs .ref{font-size:12.5px;color:var(--ink-2);max-width:100%}
 .note-refs .ref svg{color:var(--ink-2)}
@@ -1098,7 +1120,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <label class="field"><span>Répéter</span><select id="add-repeat"></select></label>
       <div class="field"><span class="note-head"><label for="add-due">Deadline</label><button type="button" class="note-pin due-same" id="add-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span><span class="due-wrap"><input id="add-due" type="date"><button type="button" class="due-clear" id="add-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
-    <div class="field"><span class="note-head"><label for="add-note">Note</label><button type="button" class="note-pin" data-for="add-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Contexte, lien, personne à relancer…"></textarea><div class="refs note-refs" data-for="add-note" hidden></div></div>
+    <div class="field"><span class="note-head"><label for="add-note">Note</label><span class="note-btns"><button type="button" class="note-pin sub-pin" data-subs="add-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button><button type="button" class="note-pin" data-for="add-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span></span><textarea id="add-note" rows="3" maxlength="2000" placeholder="Contexte, lien, personne à relancer…"></textarea><div class="refs note-refs" data-for="add-note" hidden></div></div>
+    <div class="field subs-field" hidden><span id="add-subs-lbl">Sous-tâches</span><ul class="subs" id="add-subs" aria-labelledby="add-subs-lbl"></ul><button type="button" class="sub-add" data-for="add-subs" aria-label="Ajouter une sous-tâche">+ Ajouter</button></div>
     <!-- no "Ajouter" button: closing the dialog (Entrée, Échap, ✕, a click beside it) saves the task if something was typed, a title given -->
   </form>
 </dialog>
@@ -1145,7 +1168,8 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
       <div class="field"><span class="note-head"><label for="ed-due">Deadline</label><button type="button" class="note-pin due-same" id="ed-due-same"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 8.6V5.4a3 3 0 0 1 6 0v3.2l.8.9H2.2zM5 10.6a1.1 1.1 0 0 0 2 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Jour J</button></span><span class="due-wrap"><input id="ed-due" type="date"><button type="button" class="due-clear" id="ed-due-clear" title="Retirer la deadline" aria-label="Retirer la deadline" hidden><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></span></div>
     </div>
     <p class="hint" id="ed-rep-hint" hidden></p>
-    <div class="field"><span class="note-head"><label for="ed-note">Note</label><button type="button" class="note-pin" data-for="ed-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note, un lien…"></textarea><div class="refs note-refs" data-for="ed-note" hidden></div></div>
+    <div class="field"><span class="note-head"><label for="ed-note">Note</label><span class="note-btns"><button type="button" class="note-pin sub-pin" data-subs="ed-subs" title="Découper la tâche en sous-tâches, à cocher une à une">+ Sous-tâche</button><button type="button" class="note-pin" data-for="ed-note" title="Ajouter une ligne 📍 : l’adresse s’affiche sous l’intitulé et s’ouvre dans Google Maps"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11s3.8-3.6 3.8-6.3a3.8 3.8 0 0 0-7.6 0C2.2 7.4 6 11 6 11z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="6" cy="4.7" r="1.3" fill="currentColor"/></svg>Adresse</button></span></span><textarea id="ed-note" rows="3" maxlength="2000" placeholder="Ajouter une note, un lien…"></textarea><div class="refs note-refs" data-for="ed-note" hidden></div></div>
+    <div class="field subs-field" hidden><span id="ed-subs-lbl">Sous-tâches</span><ul class="subs" id="ed-subs" aria-labelledby="ed-subs-lbl"></ul><button type="button" class="sub-add" data-for="ed-subs" aria-label="Ajouter une sous-tâche">+ Ajouter</button></div>
     <dl class="info" id="ed-info" aria-label="Historique"></dl>
     <div class="ed-actions">
       <button class="danger" type="button" id="ed-delete">Supprimer</button>
@@ -1400,6 +1424,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>Deadline dépassée</dt><dd>pastille rouge, tant que la tâche n’est pas terminée</dd>
               <dt>Tâche récurrente</dt><dd>la suivante apparaît une fois celle-ci terminée ; deadline fixée à son jour prévu</dd>
               <dt>Tags anciens</dt><dd>plus utilisés depuis 30 jours ; les 8 plus récents restent toujours actifs</dd>
+              <dt>Sous-tâches</dt><dd>dans la tâche (Nouvelle tâche, détail), sous la note : Entrée en ajoute une ; la carte affiche « 2/5 » ; une tâche récurrente les reprend, décochées</dd>
             </dl>
           </div>
         </section>
@@ -1634,6 +1659,7 @@ const AncrageCore = (() => {
       const tag = d.projects.some(p => p.id === src.projectId) ? src.projectId : null;
       const t = { id:uid(), title:src.title, projectId:tag, state:'todo', date:occDay(occ, { today, showWe }), created:now, createdAt:now, seriesId:s.id, occ };
       if (src.note) t.note = src.note;
+      if (src.subs?.length) t.subs = freshSubs(src.subs);
       t.due = t.date; // an occurrence is due the day it is planned on
       d.tasks.push(t); s.last = occ; added = true;
     });
@@ -1660,7 +1686,7 @@ const AncrageCore = (() => {
       return;
     }
     const start = t.state === 'done' ? t.date : shownDate(t, ctx);
-    const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:{ title:t.title, projectId:t.projectId, note:t.note || '' } };
+    const ns = { id:uid(), every:r.every, unit:r.unit, start, last:start, tpl:{ title:t.title, projectId:t.projectId, note:t.note || '', ...(t.subs?.length ? { subs:freshSubs(t.subs) } : {}) } };
     d.series.push(ns); t.seriesId = ns.id; t.occ = start; t.due = start; // the deadline of a recurring task is its day, not editable
   }
 
@@ -1674,7 +1700,7 @@ const AncrageCore = (() => {
     const added = syncSeries(d, ctx, uid);
     d.series.forEach(s => {
       const l = latestOcc(d, s); if (!l) return;
-      s.tpl = { title:l.title, projectId:l.projectId, note:l.note || '' };
+      s.tpl = { title:l.title, projectId:l.projectId, note:l.note || '', ...(l.subs?.length ? { subs:freshSubs(l.subs) } : {}) };
     });
     const used = new Set([...d.tasks.map(t => t.projectId), ...d.series.map(s => s.tpl.projectId)]);
     d.projects = d.projects.filter(p => p.saved || used.has(p.id));
@@ -1840,6 +1866,7 @@ const AncrageCore = (() => {
       if (!Array.isArray(s.series)) s.series = [];
       if (!s.gone || typeof s.gone !== 'object') s.gone = {};
       fixIds(s, env.uid);
+      s.tasks.forEach(t => { if ('subs' in t) { const l = cleanSubs(t.subs); if (l.length) t.subs = l; else delete t.subs; } });
     });
     return 'ok';
   }
@@ -2042,8 +2069,17 @@ const AncrageCore = (() => {
     }
     return out;
   }
+  /* Sous-tâches of a task: t.subs = [{ text, done }] (absent when none), in their order. Ticked one by one in the detail; the card
+     counts them ("2/5"). The next occurrence of a recurring task takes them back, none ticked */
+  const SUB_MAX = 50, SUB_LEN = 200;
+  // a list read from anywhere (import, another device): only lines with a text, at most SUB_MAX, each text at most SUB_LEN
+  const cleanSubs = list => (Array.isArray(list) ? list : [])
+    .filter(x => x && typeof x === 'object' && typeof x.text === 'string' && x.text.trim())
+    .slice(0, SUB_MAX).map(x => ({ text:x.text.trim().slice(0, SUB_LEN), done:!!x.done }));
+  const subCount = t => { const l = Array.isArray(t?.subs) ? t.subs : []; return { done:l.filter(x => x.done).length, total:l.length }; };
+  const freshSubs = list => cleanSubs(list).map(x => ({ text:x.text, done:false }));
   return { pad, iso, parse, addDays, monday, isoWeek, dayDiff, isWeekend, snapWeekday,
-    PIN, noteRefs,
+    PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount, freshSubs,
     snapDay, anchorDay, defaultWeek, stepDay,
     CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
@@ -2079,7 +2115,7 @@ const AncrageCore = (() => {
   /* ---------- rules (AncrageCore, script above), bound to the clock and to the weekend setting ---------- */
   const C = AncrageCore;
   const { pad, iso, parse, addDays, monday, isoWeek, dayDiff, moveTo, DEMO,
-    TODAY_ONLY, unplanBlock, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, PIN, noteRefs } = C;
+    TODAY_ONLY, unplanBlock, REPEAT, occAt, repeatKeys, HUES, HUE_NEAR, hueGap, pickHue, DATA_VERSION, safeId, PIN, noteRefs, SUB_MAX, SUB_LEN, cleanSubs, subCount } = C;
   const todayIso = () => iso(new Date());
   const ctx = () => ({ today:todayIso(), showWe, now:Date.now(), np:npOn });
   const snapDay = s => C.snapDay(s, showWe);
@@ -2366,6 +2402,13 @@ const AncrageCore = (() => {
     sel.value = keys.includes(current) ? current : '';
   }
   const FLAG = '<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 10.5V1.8M3 2.2h5.6l-1.2 2 1.2 2H3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const BOX_IC = '<svg width="9" height="9" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.8" y="1.8" width="8.4" height="8.4" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.9 6.1l1.5 1.5 2.8-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // the subtasks on the card: "2/5" after the title (open tasks; all done: greyed)
+  function subsChip(t) {
+    if (t.state === 'done') return '';
+    const { done, total } = subCount(t);
+    return total ? `<span class="ck${done === total ? ' full' : ''}" title="Sous-tâches : ${done} terminée${done > 1 ? 's' : ''} sur ${total}">${BOX_IC}${done}/${total}</span>` : '';
+  }
   const REP_ICON = '<svg class="rep-ic" width="11" height="11" viewBox="0 0 12 12" role="img" aria-label="Tâche récurrente"><title>Tâche récurrente</title><path d="M9.8 4.6A4 4 0 0 0 2.4 4M2.2 7.4a4 4 0 0 0 7.4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M2 1.8v2.4h2.4M10 10.2V7.8H7.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   /* ---------- elements ---------- */
@@ -2481,7 +2524,7 @@ const AncrageCore = (() => {
     return `<li class="task hue${ui.flash === t.id ? ' new' : ''}${sel.has(t.id) ? ' selected' : ''}" data-id="${t.id}" data-state="${t.state}" draggable="true" style="${hueStyle(p)}" title="Cliquer pour voir le détail · coche : ${checkTip.toLowerCase()}${finePointer.matches && !mqPhone.matches ? ' · clic droit : plus d’options' : ''}">
       <div class="body">
         <button class="check" type="button" data-act="toggle" title="${checkTip}" aria-label="${checkTip} : ${esc(t.title)}"><span class="st">${ICON[t.state]}</span></button>
-        <button class="open" type="button" data-act="detail" aria-haspopup="dialog" aria-label="${esc(t.title)} — ${STATES[t.state]}${np ? ', non planifiée' : ''}${t.seriesId ? ', récurrente' : ''}${late ? ', en retard' : ''}. Voir le détail."><span class="txt"><span class="t"><span class="tt">${esc(t.title)}</span>${t.seriesId ? REP_ICON : ''}${t.state === 'todo' || dueOut ? due : ''}</span>${t.state === 'waiting' ? due : ''}${meta}</span></button>
+        <button class="open" type="button" data-act="detail" aria-haspopup="dialog" aria-label="${esc(t.title)} — ${STATES[t.state]}${np ? ', non planifiée' : ''}${t.seriesId ? ', récurrente' : ''}${late ? ', en retard' : ''}. Voir le détail."><span class="txt"><span class="t"><span class="tt">${esc(t.title)}</span>${t.seriesId ? REP_ICON : ''}${subsChip(t)}${t.state === 'todo' || dueOut ? due : ''}</span>${t.state === 'waiting' ? due : ''}${meta}</span></button>
       ${ui.view === 'backlog' && p ? `<span class="tg" title="Tag : ${esc(p.name)}">${esc(p.name)}</span>` : ''}${refs ? `<div class="refs" data-act="detail">${refs}</div>` : ''}</div>${quick}
     </li>`;
   }
@@ -2926,11 +2969,53 @@ const AncrageCore = (() => {
     ta.value = v; ta.setSelectionRange(v.length, v.length); ta.scrollTop = ta.scrollHeight;
     ta.dispatchEvent(new Event('input', { bubbles:true }));
   }));
+  /* Sous-tâches (creation, detail): a line per subtask, its box and its text typed in place. Entrée adds the next one below,
+     Retour arrière in an empty one removes it, × too. Lines left without text are not kept. onChange: after any change */
+  const SUB_DEL = '<svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  function subsList(ul, onChange) {
+    const field = ul.closest('.subs-field'), pin = document.querySelector(`.sub-pin[data-subs="${ul.id}"]`);
+    const sync = () => { const none = !ul.children.length; field.hidden = none; pin.hidden = !none; };
+    const row = (x = { text:'', done:false }) => {
+      const li = document.createElement('li');
+      li.className = 'sub' + (x.done ? ' done' : '');
+      li.innerHTML = `<input type="checkbox" aria-label="Sous-tâche terminée"${x.done ? ' checked' : ''}><input type="text" class="sub-t" maxlength="${SUB_LEN}" placeholder="Sous-tâche" aria-label="Sous-tâche"><button type="button" class="sub-del" title="Supprimer la sous-tâche" aria-label="Supprimer la sous-tâche">${SUB_DEL}</button>`;
+      li.querySelector('.sub-t').value = x.text;
+      return li;
+    };
+    const rows = () => [...ul.children];
+    const focusText = (li, end = true) => { const i = li?.querySelector('.sub-t'); if (!i) return; i.focus(); const n = end ? i.value.length : 0; i.setSelectionRange(n, n); };
+    const add = after => {
+      if (ul.children.length >= SUB_MAX) return null;
+      const li = row(); after ? after.after(li) : ul.append(li); sync(); focusText(li); return li;
+    };
+    const drop = li => {
+      const prev = li.previousElementSibling, next = li.nextElementSibling;
+      li.remove(); sync(); onChange();
+      if (prev || next) focusText(prev || next); else pin.focus(); // the last one gone: back to "+ Sous-tâche"
+    };
+    ul.addEventListener('change', e => { if (e.target.type === 'checkbox') { e.target.closest('.sub').classList.toggle('done', e.target.checked); onChange(); } });
+    ul.addEventListener('input', e => { if (e.target.classList.contains('sub-t')) onChange(); });
+    ul.addEventListener('click', e => { const b = e.target.closest('.sub-del'); if (b) drop(b.closest('.sub')); });
+    ul.addEventListener('keydown', e => {
+      const i = e.target.closest('.sub-t'); if (!i || e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (i.value.trim()) add(i.closest('.sub')); } // not the dialog's Entrée (save and close)
+      else if (e.key === 'Backspace' && !i.value) { e.preventDefault(); drop(i.closest('.sub')); }
+    });
+    ul.nextElementSibling.addEventListener('click', () => add(null));
+    pin.addEventListener('click', () => add(null));
+    return {
+      get: () => cleanSubs(rows().map(li => ({ text:li.querySelector('.sub-t').value, done:li.querySelector('input[type="checkbox"]').checked }))),
+      set(list) { ul.replaceChildren(...(list || []).map(row)); sync(); },
+      typing: () => ul.contains(document.activeElement),
+    };
+  }
+  const addSubs = subsList($('#add-subs'), () => {});
   function openCreator(date) {
     if (date === undefined && ui.view === 'backlog' && npOn) date = NP; // "Backlog": a new task without a day by default ("Non planifiée")
     $('#cr-heading').textContent = 'Nouvelle tâche';
     addTitle.value = '';
     $('#add-note').value = ''; syncNoteRefs($('#add-note'));
+    addSubs.set([]);
     addDue.value = ''; addDue.disabled = false; addDue.title = ''; syncDueClear(addDue);
     fillRepeat($('#add-repeat'), addDate || anchorDay(), '');
     addForm.querySelector('#add-st-todo').checked = true;
@@ -2971,7 +3056,7 @@ const AncrageCore = (() => {
   /* No "Ajouter" button: closing the dialog saves the task, if the form was changed since it opened and has a title
      (no title, or nothing changed: closed without a task). A day that cannot be used keeps it open, the hint saying why */
   let addSnap = '';
-  const addSnapshot = () => JSON.stringify([addTitle.value, $('#add-note').value, addDay.value, addNp, addPP.get(), addStateVal(), $('#add-repeat').value, addDue.value]);
+  const addSnapshot = () => JSON.stringify([addTitle.value, $('#add-note').value, addSubs.get(), addDay.value, addNp, addPP.get(), addStateVal(), $('#add-repeat').value, addDue.value]);
   function closeCreator() {
     if (!creator.open) return;
     const title = addTitle.value.trim();
@@ -2981,6 +3066,7 @@ const AncrageCore = (() => {
     const t = { id:uid(), title, projectId:p ? p.id : null, state:'todo', date:addNp ? anchorDay() : addDate, created:Date.now(), createdAt:Date.now() };
     if (addNp) t.unplanned = true;
     const note = $('#add-note').value.trim(); if (note) t.note = note;
+    const subs = addSubs.get(); if (subs.length) t.subs = subs;
     if (isDueDay(addDue.value)) t.due = addDue.value;
     applyState(t, addStateVal()); // "En cours" lands on today whatever day was picked
     setRepeat(t, $('#add-repeat').value);
@@ -3692,6 +3778,7 @@ const AncrageCore = (() => {
     const typing = document.activeElement;
     if (typing !== edTitle) edTitle.value = t.title;
     if (typing !== $('#ed-note')) { $('#ed-note').value = t.note || ''; syncNoteRefs($('#ed-note')); }
+    if (!edSubs.typing()) edSubs.set(t.subs);
     if (typing !== edDate) edDate.value = shownDate(t) || '';
     if (typing !== edDue) syncEdDue(t);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
@@ -3702,6 +3789,7 @@ const AncrageCore = (() => {
     editing = t; editorByPointer = byPointer; edPicking = false;
     edTitle.value = t.title;
     $('#ed-note').value = t.note || ''; syncNoteRefs($('#ed-note'));
+    edSubs.set(t.subs);
     edForm.querySelectorAll('input[name="ed-state"]').forEach(r => { r.checked = r.value === t.state; });
     edPP.set(t.projectId);
     edDate.value = shownDate(t) || '';
@@ -3767,6 +3855,14 @@ const AncrageCore = (() => {
     if (editing && v) { editing.title = v; commit(); }
   });
   $('#ed-repeat').addEventListener('change', e => { if (editing) { setRepeat(editing, e.target.value); syncEdDue(editing); commit(); } });
+  // a subtask ticked, typed, added or removed: saved at once, the card's "2/5" redrawn when it changes
+  const edSubs = subsList($('#ed-subs'), () => {
+    if (!editing) return;
+    const before = subsChip(editing), l = edSubs.get();
+    if (l.length) editing.subs = l; else delete editing.subs;
+    save();
+    if (subsChip(editing) !== before) render();
+  });
   $('#ed-note').addEventListener('input', e => {
     syncNoteRefs(e.target);
     if (!editing) return;
@@ -4514,11 +4610,12 @@ const AncrageCore = (() => {
   }
   function srMatch(t, words) {
     const p = proj(t.projectId);
-    const inTitle = hits(t.title, words), inNote = t.note ? hits(t.note, words) : null, inTag = p ? hits(p.name, words) : null;
+    const note = [t.note, ...(t.subs || []).map(x => x.text)].filter(Boolean).join('\n'); // the subtasks are searched with the note
+    const inTitle = hits(t.title, words), inNote = note ? hits(note, words) : null, inTag = p ? hits(p.name, words) : null;
     const found = new Set([...inTitle.found, ...(inNote?.found || []), ...(inTag?.found || [])]);
     if (found.size < words.length) return null;
     const byNote = inNote && [...inNote.found].some(i => !inTitle.found.has(i)); // the note found what the title did not: show where
-    return { t, p, title:marked(t.title, inTitle.ranges), tag:p ? marked(p.name, inTag.ranges) : 'Sans tag', snip:byNote ? snippet(t.note, words) : '' };
+    return { t, p, title:marked(t.title, inTitle.ranges), tag:p ? marked(p.name, inTag.ranges) : 'Sans tag', snip:byNote ? snippet(note, words) : '' };
   }
   // the day the task shows on in the grid (today for carried, in progress and waiting ones)
   function srWhen(t) {

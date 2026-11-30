@@ -873,3 +873,38 @@ test('note : lien et adresse affichés sous l’intitulé', () => {
   assert.equal(r('📍').addr, null);                 // ligne vide : pas d'adresse
   assert.equal(r('RDV au 📍 Louvre').addr, null);   // pas en début de ligne
 });
+
+test('sous-tâches : nettoyées au chargement, comptées pour la carte', () => {
+  assert.deepEqual(copy(C.cleanSubs([{ text:'  Relire ', done:1 }, { text:'' }, { text:'  ' }, null, 'x', { done:true }, { text:'Envoyer' }])),
+    [{ text:'Relire', done:true }, { text:'Envoyer', done:false }]);  // sans texte ou pas une sous-tâche : retirée
+  assert.deepEqual(copy(C.cleanSubs('pas une liste')), []);
+  assert.equal(C.cleanSubs(Array.from({ length:80 }, (_, i) => ({ text:'s' + i }))).length, C.SUB_MAX);
+  assert.equal(C.cleanSubs([{ text:'x'.repeat(500) }])[0].text.length, C.SUB_LEN);
+  assert.deepEqual(copy(C.subCount({ subs:[{ text:'a', done:true }, { text:'b', done:false }] })), { done:1, total:2 });
+  assert.deepEqual(copy(C.subCount({})), { done:0, total:0 });
+  // au chargement (migrate) : une liste vide ou abîmée disparaît, une bonne est gardée nettoyée
+  const d = { v:C.DATA_VERSION, spaces:[{ id:'main', name:'Principal', hue:255, we:false, created:0 }], gone:{},
+    data:{ main:{ projects:[], series:[], gone:{}, tasks:[
+      { id:'a', title:'A', state:'todo', date:TUE, subs:[{ text:' un ', done:false }] },
+      { id:'b', title:'B', state:'todo', date:TUE, subs:[{ text:'' }] },
+      { id:'c', title:'C', state:'todo', date:TUE, subs:'abîmée' }] } } };
+  assert.equal(C.migrate(d, { now:0, uid:newId, oldSamples:() => ({ titles:[], tags:[] }), showWe:false }), 'ok');
+  const [a, b, c] = d.data.main.tasks;
+  assert.deepEqual(copy(a.subs), [{ text:'un', done:false }]);
+  assert.equal('subs' in b, false);
+  assert.equal('subs' in c, false);
+});
+
+test('sous-tâches : l’occurrence suivante d’une tâche récurrente les reprend, décochées', () => {
+  const d = data(), c = hidden(TUE), [t] = d.tasks;
+  t.subs = [{ text:'Préparer', done:true }, { text:'Envoyer', done:false }];
+  C.setRepeat(d, t, 'w1', c, newId);
+  assert.deepEqual(copy(d.series[0].tpl.subs), [{ text:'Préparer', done:false }, { text:'Envoyer', done:false }]);
+  C.applyState(t, 'done', c); C.syncSeries(d, c, newId);
+  assert.deepEqual(copy(d.tasks[1].subs), [{ text:'Préparer', done:false }, { text:'Envoyer', done:false }]);
+  assert.deepEqual(copy(t.subs), [{ text:'Préparer', done:true }, { text:'Envoyer', done:false }]); // celle terminée garde les siennes
+  // sans sous-tâches : rien d'ajouté
+  const e = data(); C.setRepeat(e, e.tasks[0], 'w1', c, newId); C.applyState(e.tasks[0], 'done', c); C.syncSeries(e, c, newId);
+  assert.equal('subs' in e.tasks[1], false);
+  assert.equal('subs' in e.series[0].tpl, false);
+});
