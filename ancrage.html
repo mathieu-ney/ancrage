@@ -102,7 +102,7 @@ button,input,select{font:inherit;color:inherit}
 .pp-opt:hover,.pp-opt:focus-visible,.pp-add:hover,.pp-add:focus-visible{background:var(--surface-2);outline:none}
 .pp-opt:focus-visible,.pp-add:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .pp-add{color:var(--ink-2);font-weight:600}
-/* "Anciens tags · N": folds the tags no longer used today or later */
+/* "Anciens tags · N": folds the old tags (AncrageCore.activeTags) */
 .pp-old{display:flex;align-items:center;gap:6px;min-height:30px;margin-top:4px;padding:0 10px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left;cursor:pointer;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--muted);width:100%}
 .pp-old:hover,.pp-old:focus-visible{color:var(--ink);background:var(--surface-2);outline:none}
 .pp-old:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -1380,7 +1380,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
               <dt>Relance</dt><dd>crée une tâche à faire</dd>
               <dt>Deadline dépassée</dt><dd>pastille rouge, tant que la tâche n’est pas terminée</dd>
               <dt>Tâche récurrente</dt><dd>la suivante apparaît une fois celle-ci terminée ; deadline fixée à son jour prévu</dd>
-              <dt>Tags anciens</dt><dd>plus utilisés aujourd’hui ni après</dd>
+              <dt>Tags anciens</dt><dd>plus utilisés depuis 30 jours ; les 8 plus récents restent toujours actifs</dd>
             </dl>
           </div>
         </section>
@@ -1667,6 +1667,24 @@ const AncrageCore = (() => {
   const HUE_NEAR = 15; // closer than this, two tags read as the same colour
   const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
   // First free palette colour (in palette order); when all 10 are taken, the hue farthest from every one in use
+  /* Active tags (the others are "old": folded apart in the tag pickers, their colours free for new tags). A tag is active when it has no
+     task yet, or a task unplanned, in progress, waiting, or shown less than TAG_GRACE days ago (or later). Below TAG_MIN active ones,
+     the most recently used tags come back until there are TAG_MIN: a space with few tags never folds any. Returns their ids (a Set) */
+  const TAG_GRACE = 30, TAG_MIN = 8;
+  function activeTags(projects, tasks, c) {
+    const last = new Map(); // tag id → its latest day ('9999-12-31': unplanned, in progress or waiting)
+    for (const t of tasks) {
+      if (!t.projectId) continue;
+      const d = shownDate(t, c), k = d === null || TODAY_ONLY[t.state] ? '9999-12-31' : d;
+      if (!(last.get(t.projectId) >= k)) last.set(t.projectId, k);
+    }
+    const from = iso(addDays(parse(c.today), -TAG_GRACE));
+    const on = new Set(projects.filter(p => !last.has(p.id) || last.get(p.id) > from).map(p => p.id));
+    projects.filter(p => !on.has(p.id)).sort((a, b) => last.get(b.id).localeCompare(last.get(a.id)))
+      .slice(0, Math.max(0, TAG_MIN - on.size)).forEach(p => on.add(p.id));
+    return on;
+  }
+
   function pickHue(used) {
     const free = HUES.find(h => used.every(u => hueGap(h, u) >= HUE_NEAR));
     if (free != null) return free;
@@ -2011,7 +2029,7 @@ const AncrageCore = (() => {
     CARRIED, TODAY_ONLY, isUnplanned, shownDate, unplanBlock, unplan, waitDays, doingDays, isLate, moveTo, applyState, backlog,
     REPEAT, firstWd, lastWd, occAt, nextOcc, occDay, repeatKeys,
     serie, seriesTasks, latestOcc, syncSeries, dropSuccessor, setRepeat, tidy,
-    HUES, HUE_NEAR, hueGap, pickHue,
+    HUES, HUE_NEAR, hueGap, pickHue, TAG_GRACE, TAG_MIN, activeTags,
     DATA_VERSION, safeId, migrate, MAIN, DEMO, VIEWS, blank, isData, initial,
     snapshot, stamp, merge, digest, dropOthers,
     snapshotAll, stampAll, mergeAll, digestAll, dropOthersAll, isPristine, moveTask, mergeSpace };
@@ -2259,13 +2277,18 @@ const AncrageCore = (() => {
     });
     if (changed) save();
   }
-  // Active tag = used by a task of today or later, unplanned, or in progress / waiting; a tag with no task at all is new, so active too.
-  // Others are "old": listed apart in the tag picker. Computed on the fly, so reusing one makes it active again.
+  // Active tag (AncrageCore.activeTags): used in the last 30 days or later, or among the 8 most recent. Others are "old": listed apart in
+  // the tag picker. Computed on the fly, so reusing one makes it active again
   const isActiveTag = p => isActiveIn(p, db, showWe, npOn);
-  // the same in any space: its data d, its weekend setting we (its tags in the settings)
+  // the same in any space: its data d, its weekend setting we (its tags in the settings). Worked out once per space and setting until the
+  // current script turn ends (pickers ask for every tag in a row), then again: the tasks may have changed
+  let activeMemo = null;
   function isActiveIn(p, d, we, np) {
-    const mine = d.tasks.filter(t => t.projectId === p.id), c = { ...ctx(), showWe:we, np };
-    return !mine.length || mine.some(t => TODAY_ONLY[t.state] || dayKey(C.shownDate(t, c)) >= todayIso());
+    if (!activeMemo) { activeMemo = new Map(); queueMicrotask(() => { activeMemo = null; }); }
+    const key = `${we ? 1 : 0}${np ? 1 : 0}`, byD = activeMemo.get(d) || new Map();
+    activeMemo.set(d, byD);
+    if (!byD.has(key)) byD.set(key, C.activeTags(d.projects, d.tasks, { ...ctx(), showWe:we, np }));
+    return byD.get(key).has(p.id);
   }
   const hueStyle = p => p ? `--h:${p.hue};--cm:1` : '--h:250;--cm:0';
   const fkey = t => t.projectId || 'none';

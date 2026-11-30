@@ -260,6 +260,32 @@ test('couleurs des tags', () => {
   assert.ok(C.HUES.every(h => C.hueGap(full, h) >= 15));
 });
 
+test('tags actifs : 30 jours de grâce, et toujours les 8 plus récents', () => {
+  const tags = n => Array.from({ length:n }, (_, i) => ({ id:'p' + i, name:'Tag ' + i }));
+  const done = (id, date) => ({ id:'t' + id + date, projectId:id, state:'done', date });
+  const ids = s => [...s].sort();
+  const c = hidden(FRI);
+  // peu de tags : aucun ne devient ancien, même inutilisé depuis longtemps
+  assert.deepEqual(ids(C.activeTags(tags(3), [done('p0', '2025-01-06'), done('p1', '2026-03-02')], c)), ['p0', 'p1', 'p2']);
+  // beaucoup de tags : on garde ceux des 30 derniers jours, puis on complète jusqu'à 8 avec les plus récents
+  const many = tags(12), old = d => C.iso(C.addDays(C.parse(FRI), -d));
+  const tasks = many.map((p, i) => done(p.id, old(10 + 10 * i))); // p0 il y a 10 j, p1 20 j, p2 30 j (hors délai), … p11 120 j
+  const on = C.activeTags(many, tasks, c);
+  assert.equal(on.size, 8);
+  assert.deepEqual(ids(on), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']);
+  // plus de 8 tags récents : tous restent actifs
+  const recent = many.map((p, i) => done(p.id, old(i)));
+  assert.equal(C.activeTags(many, recent, c).size, 12);
+  // sans tâche, en cours, en attente ou non planifié : actif quelle que soit sa date
+  const t2 = [...tasks];
+  t2[11] = { id:'w', projectId:'p11', state:'waiting', date:'2025-01-06' };
+  t2[10] = { id:'u', projectId:'p10', state:'todo', unplanned:true, date:'2025-01-06' };
+  const on2 = C.activeTags([...many, { id:'neuf', name:'Neuf' }], t2, withNp(FRI));
+  assert.ok(on2.has('p11') && on2.has('p10') && on2.has('neuf'));
+  // p0, p1 (moins de 30 j) + p10, p11, neuf = 5 : complétés par les 3 plus récents (p2, p3, p4) ; p5 et au-delà restent anciens
+  assert.deepEqual(ids(on2), ['neuf', 'p0', 'p1', 'p10', 'p11', 'p2', 'p3', 'p4']);
+});
+
 /* ---------- données enregistrées : version et migrations ---------- */
 let n = 0;
 const env = { now:at(TUE, 9), uid:() => 'new' + ++n, oldSamples:() => ({ titles:['Point hebdo équipe', 'Chiffrer le lot 2'], tags:['int', 'av'] }) };
