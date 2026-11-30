@@ -2673,7 +2673,7 @@ const AncrageCore = (() => {
         ${date === today ? `<div class="dcount">${caption}</div>` : ""}
         <ul class="list">${date === today ? listHtml(shown, true, fin) : (shown.length ? listHtml(shown, false) : '<li class="empty">Rien de prévu.</li>') + (date > today ? inlineRow() : '')}</ul>
       </section>`;
-    }).join('') + (npOpen() ? npHtml() : ''); // the "Non planifiées" drawer: fixed over the days, but in the grid like a day
+    }).join('') + (npOpen() && !ui.npClosing ? npHtml() : ''); // the "Non planifiées" drawer (a render while it slides out: gone at once): fixed over the days, but in the grid like a day
     const npList = grid.querySelector('.np .list'); if (npList) npList.scrollTop = npScroll;
     ui.flash = null;
   }
@@ -2790,9 +2790,26 @@ const AncrageCore = (() => {
   }
   function setNp(on) {
     if (on && ui.view === 'backlog') return; // "Backlog": its block is always there
-    if (!npOn || !!ui.np === on) return;
-    ui.np = ui.npOpening = on; render();
+    if (!npOn || !!ui.np === on || ui.npClosing) return;
+    const el = !on && !reduceMotion.matches && grid.querySelector('.np:not(.in-list)');
+    if (!el) { ui.np = ui.npOpening = on; render(); return; }
+    // closed: it slides back out to the right (on a phone, down), the way it came in, then leaves the page
+    ui.npClosing = true;
+    el.animate([{ transform:'none' }, { transform:mqPhone.matches ? 'translateY(100%)' : 'translateX(100%)' }], { duration:200, easing:'ease-in', fill:'forwards' })
+      .finished.catch(() => {}).then(() => { ui.npClosing = false; ui.np = ui.npOpening = false; render(); });
   }
+  // A click outside the drawer closes it. Not a drag (tasks go from the days to it and back), nor the lasso; not a click in it, on its
+  // button, in a dialog or a message (its "Annuler"), nor one that only closes a menu or a dialog left open
+  let npDown = null;
+  document.addEventListener('pointerdown', e => {
+    npDown = { x:e.clientX, y:e.clientY, keep:!!e.target.closest?.('.np, #np-btn, dialog, .menu, #toast')
+      || !!document.querySelector('dialog[open], .menu:not([hidden])') };
+  }, true);
+  document.addEventListener('click', e => {
+    const d = npDown; npDown = null;
+    if (!npOpen() || !d || d.keep || e.detail === 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
+    setNp(false);
+  });
 
   /* ---------- add-form day: native date field (today or later; a weekend day goes to the Monday after while the weekend is hidden) ---------- */
   let addDate = null, addNp = false; // addNp: "Non planifiée" chosen (✕ of the day), see setAddNp

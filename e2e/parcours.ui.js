@@ -314,3 +314,23 @@ test('report : à la première visite du jour, les tâches d’hier arrivent sur
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('volet « Non planifiées » : un clic en dehors le ferme, un clic dedans ou un glisser-déposer non', async () => {
+  const { page, ctx, errors } = await open();
+  await page.locator('#np-btn').click();
+  await page.locator('#grid .np').waitFor();
+  await page.locator('#grid .np .np-title').click(); // dedans : reste ouvert
+  assert.equal(await page.locator('#grid .np').count(), 1);
+  await page.locator('#grid .day.is-today .day-head .dname').click(); // en dehors : se ferme
+  await page.locator('#grid .np').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#np-btn').getAttribute('aria-expanded'), 'false');
+  // glisser une tâche d'un jour vers le volet : il reste ouvert et la prend
+  await page.locator('#np-btn').click();
+  const card = page.locator('#grid .day:not(.is-today) .task[data-state="todo"]').first();
+  const id = await card.getAttribute('data-id');
+  await card.dragTo(page.locator('#grid .np .list'));
+  await page.locator(`#grid .np .task[data-id="${id}"]`).waitFor();
+  assert.equal(await page.locator('#grid .np').count(), 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
