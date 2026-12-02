@@ -559,6 +559,16 @@ html.fx-open{overflow:hidden}
 .fx-main{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:720px;margin:0 auto;padding:12px 16px 24px}
 .fx-card{display:flex;flex-direction:column;gap:14px;padding:28px 30px 26px;border:1px solid var(--edge);border-left:6px solid var(--solid);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
 .fx-card.in{animation:fx-next .32s cubic-bezier(.2,.8,.3,1)}
+/* swiped: its content follows the finger (not the card itself: on a phone its buttons are fixed to the screen), then the next
+   one slides in from that side */
+.fx-card{touch-action:pan-y}
+.fx-card > :not(.fx-acts){transition:transform .2s ease-out}
+.fx-card.swiping,.fx-card.sl-next,.fx-card.sl-prev{overflow:hidden}
+.fx-card.swiping > :not(.fx-acts){transform:translateX(var(--dx,0));transition:none}
+.fx-card.sl-next > :not(.fx-acts){animation:fx-sl-next .26s ease-out}
+.fx-card.sl-prev > :not(.fx-acts){animation:fx-sl-prev .26s ease-out}
+@keyframes fx-sl-next{from{opacity:0;transform:translateX(56px)}}
+@keyframes fx-sl-prev{from{opacity:0;transform:translateX(-56px)}}
 .fx-card.back{animation:fx-prev .32s cubic-bezier(.2,.8,.3,1)}
 @keyframes fx-next{from{opacity:0;transform:translateY(18px)}}
 @keyframes fx-prev{from{opacity:0;transform:translateY(-18px)}}
@@ -586,13 +596,20 @@ html.fx-open{overflow:hidden}
 .fx-acts .primary{height:44px;padding:0 22px;font-size:15px;display:inline-flex;align-items:center}
 .fx-acts .ghost{height:44px}
 .fx-acts .kbd{margin-left:10px}
-.fx-more{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto}
+.fx-title,.fx-meta{cursor:pointer} /* a touch on them opens the detail */
+/* "Plus tard | Demain": one button in two halves, both "not now" (today, at the bottom; the next day) */
+.fx-split{display:inline-flex}
+.fx-split .ghost{border-radius:0}
+.fx-split .ghost:first-child{border-radius:9px 0 0 9px}
+.fx-split .ghost:last-child{border-radius:0 9px 9px 0;margin-left:-1px}
+.fx-split .ghost:hover,.fx-split .ghost:focus-visible{position:relative;z-index:1}
 .fx-link{padding:4px 2px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:13px;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px;cursor:pointer}
 .fx-link:hover{color:var(--ink);text-decoration-color:currentColor}
 .fx-peek{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px;padding:9px 12px;border:1px dashed var(--line-2);border-radius:10px;font-size:13px;color:var(--ink-2)}
-.fx-next{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:18px;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:13px;text-align:left;cursor:pointer}
-.fx-next b{font-weight:500;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fx-next:hover b{color:var(--ink)}
+.fx-next{display:flex;align-items:baseline;gap:8px;width:100%;margin-top:6px;padding:8px 6px;border:0;border-radius:8px;background:none;color:var(--ink-2);font:inherit;font-size:13.5px;text-align:left;cursor:pointer} /* right under the card */
+.fx-next b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-next:hover{background:var(--surface-2)}
+.fx-next .chev{flex:none;align-self:center;margin-left:auto;color:var(--muted)}
 .fx-nav{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:12px;color:var(--muted)}
 .fx-end{display:flex;flex-direction:column;align-items:center;gap:14px}
 .fx-end .fin{width:min(420px,100%);padding:30px 20px 26px}
@@ -604,7 +621,11 @@ html.fx-open{overflow:hidden}
   .fx-top .fx-new{width:34px;padding:0;justify-content:center;border-radius:50%;font-size:20px;font-weight:500}
   .fx-new .kbd{display:none}
   .fx-main{justify-content:center;padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px))} /* in the middle of the screen */
-  .fx-main:has(.fx-acts){padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))} /* a task: in the middle of the room above its buttons */
+  /* a task: in the middle of the room above its buttons and "Ensuite" (--fx-dock: the buttons' height, measured) */
+  .fx-main:has(.fx-acts){padding-bottom:calc(var(--fx-dock,126px) + 48px)}
+  /* "Ensuite": right above the line over the buttons, across the screen */
+  html.fx-open .toast{bottom:var(--fx-toast,calc(20px + env(safe-area-inset-bottom,0px)))} /* above the buttons (fxDock) */
+  .fx-next{position:fixed;left:0;right:0;bottom:var(--fx-dock,126px);z-index:1;width:auto;margin:0;padding:10px 16px;border-radius:0;background:var(--bg)}
   .fx-card{padding:20px 18px;border-left-width:5px}
   /* the buttons at the bottom of the screen, under the thumb */
   .fx-acts{position:fixed;left:0;right:0;bottom:0;z-index:1;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
@@ -612,9 +633,9 @@ html.fx-open{overflow:hidden}
   .fx-acts .primary{flex:1 1 100%;justify-content:center;height:50px}
   .fx-acts .ghost{flex:1;height:44px}
   .fx-acts .kbd,.fx-nav{display:none}
-  .fx-more{margin:4px 0 0;width:100%;justify-content:center}
+  .fx-split{flex:2;display:flex}
 }
-@media (prefers-reduced-motion: reduce){.fx,.fx-card.in,.fx-card.back{animation:none}}
+@media (prefers-reduced-motion: reduce){.fx,.fx-card.in,.fx-card.back,.fx-card.sl-next > *,.fx-card.sl-prev > *{animation:none}}
 /* sorting: a line shows where the dragged task will land */
 .task.ins-before::before,.task.ins-after::after{content:"";position:absolute;left:2px;right:2px;height:2px;border-radius:2px;background:var(--ink);pointer-events:none}
 .task.ins-before::before{top:-4px}
@@ -1094,7 +1115,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 @media (max-width:599.98px){ .ws-btn{font-size:18px;padding:0 6px} }
 .follow-btn{display:inline-flex;align-items:center;gap:7px;height:38px;font-weight:600}
 
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:12;max-width:calc(100vw - 32px)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);border-radius:10px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:14px;font-size:13.5px;box-shadow:var(--shadow);z-index:12;width:max-content;max-width:calc(100vw - 32px)}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px}
 .toast.is-error{background:var(--late);color:var(--late-ink)} /* something refused: why */
 .toast .x{text-decoration:none;font-weight:400;display:flex;opacity:.7;margin:-2px -4px -2px -6px;padding:4px;border-radius:6px}
@@ -3242,15 +3263,17 @@ const AncrageCore = (() => {
     const c = fxCur(); if (c && c !== t) fxRelease(c);
     fxStart(t); fx.id = t.id; fx.anim = 'in'; save(); render();
   }
-  function fxStep(dir) {
-    if (fx.review === 'on') {
-      const w = fxWaitList(), t = fxWaitShown(w), to = t && w[w.indexOf(t) + dir];
-      if (to) { fx.wid = to.id; fx.anim = dir > 0 ? 'in' : 'back'; render(); }
-      return;
-    }
-    const q = fxQueue(), t = fxShown(q); if (!t) return;
-    const to = q[q.indexOf(t) + dir]; if (!to) return;
-    fx.peek = to === fxCur(q) ? null : to.id; fx.anim = dir > 0 ? 'in' : 'back'; render();
+  // the task before (dir -1) or after (1) the one shown, in the queue or in the review; null at either end
+  function fxNeighbour(dir) {
+    if (fx.review === 'on') { const w = fxWaitList(), t = fxWaitShown(w); return t && w[w.indexOf(t) + dir] || null; }
+    const q = fxQueue(), t = fxShown(q); return t && q[q.indexOf(t) + dir] || null;
+  }
+  // ← / → (or the card swiped: swipe, it slides in from the side it was pushed to): another task looked at, nothing changed
+  function fxStep(dir, swipe = false) {
+    const to = fxNeighbour(dir); if (!to) return;
+    if (fx.review === 'on') fx.wid = to.id;
+    else fx.peek = to === fxCur() ? null : to.id;
+    fx.anim = swipe ? (dir > 0 ? 'sl-next' : 'sl-prev') : dir > 0 ? 'in' : 'back'; render();
   }
   /* The note of the task shown, edited in place (N, or a click on it): saved as it is typed, as in the detail; Échap, a click
      elsewhere or another task shown ends it */
@@ -3304,7 +3327,7 @@ const AncrageCore = (() => {
       const p = proj(t.projectId), late = isLate(t), peek = t !== cur;
       const due = t.due ? `<span class="dl${late ? ' late' : t.due === todayIso() ? ' soon' : ''}" title="Deadline : ${fmtLong.format(parse(t.due))}">${FLAG}${late ? `${dayDiff(todayIso(), t.due)} j de retard` : t.due === todayIso() ? 'Deadline aujourd’hui' : 'Deadline ' + fmtDue.format(parse(t.due))}</span>` : '';
       const dn = t.state === 'doing' ? doingDays(t) : t.state === 'waiting' ? waitDays(t) : 0;
-      const meta = `<div class="fx-meta"><span class="fx-tag hue" style="${hueStyle(p)}"><span class="sw"></span>${p ? esc(p.name) : 'Sans tag'}</span>
+      const meta = `<div class="fx-meta" data-fx="detail" title="Voir le détail (Espace)"><span class="fx-tag hue" style="${hueStyle(p)}"><span class="sw"></span>${p ? esc(p.name) : 'Sans tag'}</span>
           <span class="fx-st">${ICON[t.state]}${STATES[t.state]}${dn ? ` · depuis ${dn === 1 ? 'hier' : dn + ' j'}` : ''}</span>${t.seriesId ? REP_ICON : ''}${due}</div>`;
       const refs = refsHtml(t);
       const subs = (t.subs || []).map((s, i) => `<li><button type="button" class="fx-sub" role="checkbox" aria-checked="${!!s.done}" data-fx="sub" data-i="${i}"><span class="bx">${s.done ? FX_BOX : ''}</span><span class="tx">${esc(s.text)}</span></button></li>`).join('');
@@ -3313,20 +3336,18 @@ const AncrageCore = (() => {
         ? `<button type="button" class="primary" data-fx="w-next" title="La laisser en attente et passer à la suivante">Toujours en attente<span class="kbd">Entrée</span></button>
            <button type="button" class="ghost" data-fx="resume" title="Le retour est arrivé : la reprendre maintenant">Reprendre</button>
            <button type="button" class="ghost" data-fx="follow">Relancer</button>
-           <button type="button" class="ghost" data-fx="w-done">Terminé</button>
-           <span class="fx-more"><button type="button" class="fx-link" data-fx="detail">Détail</button></span>`
+           <button type="button" class="ghost" data-fx="w-done">Terminé</button>`
         : peek
         ? `<button type="button" class="primary" data-fx="take">Commencer celle-ci<span class="kbd">Entrée</span></button>
            <button type="button" class="ghost" data-fx="unpeek">Revenir à la tâche en cours</button>`
         : `<button type="button" class="primary" data-fx="done">Terminé<span class="kbd">Entrée</span></button>
-           <button type="button" class="ghost" data-fx="later" title="La remettre à faire, en bas de la journée">Plus tard</button>
-           <button type="button" class="ghost" data-fx="wait">En attente</button>
-           <span class="fx-more"><button type="button" class="fx-link" data-fx="tomorrow">Reporter à ${tmr}</button><button type="button" class="fx-link" data-fx="detail">Détail</button></span>`;
+           <span class="fx-split" role="group" aria-label="Pas maintenant"><button type="button" class="ghost" data-fx="later" title="La remettre à faire, en bas de la journée">Plus tard</button><button type="button" class="ghost" data-fx="tomorrow" title="La reporter à ${tmr}">${relDay(fxNextDay())}</button></span>
+           <button type="button" class="ghost" data-fx="wait">En attente</button>`;
       const next = w ? fxWaitAfter(w, wl) : q[q.indexOf(t) + 1];
       main = `${peek && cur ? `<div class="fx-peek">Aperçu : la tâche en cours reste « ${esc(cur.title)} ».</div>` : ''}
         <article class="fx-card hue${fx.anim ? ' ' + fx.anim : ''}" style="${hueStyle(p)}" data-id="${t.id}">
           ${meta}
-          <h2 class="fx-title" id="fx-title">${esc(t.title)}</h2>
+          <h2 class="fx-title" id="fx-title" data-fx="detail" title="Voir le détail (Espace)">${esc(t.title)}</h2>
           ${fx.noteEdit === t.id
             ? `<textarea class="fx-note-ta" id="fx-note-ta" maxlength="2000" rows="3" placeholder="Une note, un lien…" aria-label="Note de la tâche">${esc(fx.noteDraft)}</textarea><span class="fx-note-hint">Enregistrée au fil de la frappe · Échap : terminer</span>`
             : t.note ? `<p class="fx-note" role="button" tabindex="0" data-fx="note" title="Modifier la note (N)">${esc(t.note)}</p>`
@@ -3334,10 +3355,11 @@ const AncrageCore = (() => {
           ${subs ? `<ul class="fx-subs" aria-label="Sous-tâches">${subs}</ul>` : ''}
           <div class="fx-acts">${acts}</div>
         </article>
-        ${next ? `<button type="button" class="fx-next" data-fx="next" title="Voir la suivante (→)"><span>Ensuite</span><b>${esc(next.title)}</b></button>` : ''}
+        ${next ? `<button type="button" class="fx-next" data-fx="next" title="Voir la suivante (→)"><span>Ensuite</span><b>${esc(next.title)}</b><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}
         <div class="fx-nav"><span>← → parcourir</span><span>Espace : détail · Échap : ${w ? 'arrêter la revue' : 'quitter'}</span></div>`;
     }
     fxEl.innerHTML = top + `<div class="fx-main">${main}</div>`;
+    fxDock();
     fx.anim = '';
     if (editor.open || creator.open) return;
     const back = caret && fxEl.querySelector('#' + caret[0]);
@@ -3370,6 +3392,51 @@ const AncrageCore = (() => {
     if (!e.relatedTarget && !document.hasFocus()) return; // the window left: kept as it is
     if (e.target.id === 'fx-note-ta' && fxNoteEnd()) setTimeout(render);
   });
+  /* The card swiped with a finger (or a pen): to the left, the next task; to the right, the one before; as ← / →, it only looks
+     (nothing finished nor put off). Its content follows the finger, past FX_SWIPE px it goes, else it comes back; at either end
+     of the queue it resists. A vertical move is a scroll; the tap that ends a swipe presses nothing */
+  /* On a phone the buttons are fixed at the bottom of the screen: their height (it changes with the task: the waiting review has
+     more of them, a narrow screen wraps them) tells "Ensuite" where to sit, right above them, and the page how much room to leave */
+  const fxDockObs = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fxDock(false)) : null;
+  function fxDock(watch = true) {
+    const acts = fxEl.querySelector('.fx-acts');
+    if (watch) { fxDockObs?.disconnect(); if (acts) fxDockObs?.observe(acts); }
+    if (acts) fxEl.style.setProperty('--fx-dock', acts.getBoundingClientRect().height + 'px');
+    // the messages (its "Annuler") rise above the buttons and "Ensuite", not over them
+    const next = acts && fxEl.querySelector('.fx-next');
+    if (acts) document.documentElement.style.setProperty('--fx-toast', acts.getBoundingClientRect().height + (next ? next.getBoundingClientRect().height : 0) + 10 + 'px');
+    else document.documentElement.style.removeProperty('--fx-toast');
+  }
+  const FX_SWIPE = 60;
+  let fxSwipe = null, fxSwallow = false;
+  fxEl.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || !e.isPrimary) return;
+    const card = e.target.closest('.fx-card');
+    if (!card || e.target.closest('.fx-acts, textarea, input')) return;
+    fxSwipe = { x:e.clientX, y:e.clientY, id:e.pointerId, card, on:false, prev:!!fxNeighbour(-1), next:!!fxNeighbour(1) };
+  });
+  fxEl.addEventListener('pointermove', e => {
+    const w = fxSwipe; if (!w || e.pointerId !== w.id) return;
+    let dx = e.clientX - w.x; const dy = e.clientY - w.y;
+    if (!w.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { fxSwipe = null; return; } // a scroll
+      if (Math.abs(dx) < 10) return;
+      w.on = true; w.card.classList.add('swiping');
+    }
+    if (dx < 0 ? !w.next : !w.prev) dx /= 4; // nothing that way
+    w.card.style.setProperty('--dx', dx + 'px');
+  });
+  const fxSwipeEnd = e => {
+    const w = fxSwipe; if (!w || e.pointerId !== w.id) return;
+    fxSwipe = null; if (!w.on) return;
+    const dx = e.clientX - w.x;
+    w.card.classList.remove('swiping'); w.card.style.removeProperty('--dx');
+    fxSwallow = true; setTimeout(() => { fxSwallow = false; }, 350);
+    if (e.type === 'pointerup' && Math.abs(dx) > FX_SWIPE) fxStep(dx < 0 ? 1 : -1, true);
+  };
+  fxEl.addEventListener('pointerup', fxSwipeEnd);
+  fxEl.addEventListener('pointercancel', fxSwipeEnd);
+  fxEl.addEventListener('click', e => { if (fxSwallow) { fxSwallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   fxEl.addEventListener('click', e => {
     const b = e.target.closest('[data-fx]'); if (!b) return;
     const act = b.dataset.fx, t = fxWaitShown() || fxShown();

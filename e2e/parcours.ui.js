@@ -575,3 +575,37 @@ test('décocher une tâche terminée la remet à faire, même si elle était en 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('mode focus sur téléphone : glisser la carte parcourt la file, sans rien changer', async () => {
+  const { page, ctx, errors } = await open('', { width: 390, height: 844 });
+  await page.locator('#grid .day.is-today .focus-toggle').click();
+  await page.locator('#focus .fx-card').waitFor();
+  const shown = () => page.locator('#focus .fx-card').getAttribute('data-id');
+  // un glissement au doigt (pointeurs « touch ») de dx pixels sur la carte
+  const swipe = dx => page.evaluate(async dx => {
+    const t = document.querySelector('#fx-title'), w = ms => new Promise(r => setTimeout(r, ms));
+    const P = (type, x) => t.dispatchEvent(new PointerEvent(type, { bubbles:true, cancelable:true, pointerId:3, pointerType:'touch', isPrimary:true, clientX:x, clientY:300 }));
+    P('pointerdown', 200); for (let i = 1; i <= 5; i++) { P('pointermove', 200 + dx * i / 5); await w(10); } P('pointerup', 200 + dx);
+  }, dx);
+  const first = await shown();
+  await swipe(-120); // vers la gauche : la suivante
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id !== id, first);
+  const second = await shown();
+  assert.equal(await page.locator('#focus .fx-peek').count(), 1); // seulement regardée
+  await swipe(-25);  // trop court : rien
+  assert.equal(await shown(), second);
+  await swipe(130);  // vers la droite : la précédente
+  await page.waitForFunction(id => document.querySelector('#focus .fx-card')?.dataset.id === id, first);
+  await swipe(130);  // au début de la file : elle reste
+  assert.equal(await shown(), first);
+  const s = await saved(page);
+  assert.equal(s.tasks.find(t => t.id === second).state, 'todo'); // rien n'a changé
+  assert.equal(await page.locator('#focus .fx-next').isVisible(), true);
+  assert.equal(await page.locator('#editor').isVisible(), false); // glisser sur le titre n'ouvre pas le détail
+  // deux étages de boutons : Terminé, puis « Plus tard | Lundi » et En attente ; toucher le titre ouvre le détail
+  assert.deepEqual((await page.locator('#focus .fx-acts button').allInnerTexts()).map(x => x.trim()), ['Terminé', 'Plus tard', 'Lundi', 'En attente']);
+  await page.locator('#fx-title').click();
+  await page.locator('#editor').waitFor({ state: 'visible' });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
