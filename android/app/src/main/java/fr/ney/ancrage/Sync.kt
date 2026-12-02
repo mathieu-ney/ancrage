@@ -49,6 +49,7 @@ class Sync(private val context: Context) {
         } catch (e: Exception) {
             val refused = e as? Refused ?: e.cause as? Refused
             if (refused == null && (e as? FirebaseFirestoreException)?.code == FirebaseFirestoreException.Code.UNAVAILABLE) return false
+            if (e is Core.Stuck || e.cause is Core.Stuck) return false // the JavaScript engine not answering: the tap sent later
             refresh() // the list as it really is, the tapped task back in its state
             store.problem = when (refused?.why) {
                 "newer" -> "Les tâches viennent d'une version plus récente d'Ancrage : cochez depuis l'appli."

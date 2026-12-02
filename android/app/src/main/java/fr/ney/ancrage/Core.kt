@@ -1,16 +1,19 @@
 package fr.ney.ancrage
 
 import android.content.Context
-import androidx.concurrent.futures.await
 import androidx.javascriptengine.JavaScriptSandbox
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ExecutionException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -39,21 +42,48 @@ class Core(private val context: Context) {
                 if (out != "unfit") return JSONObject(out)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: Stuck) {
+                throw e // the engine, not the core: the other core would wait as long
             } catch (e: Exception) { error = e } // the fetched core may not suit this widget.js: the built-in one next
         }
         throw error ?: IllegalStateException("ancrage-core incompatible")
     }
 
     /* Android allows one connected sandbox per process: one at a time here, whichever worker or screen asks. And never cancelled once
-       started: the library's flag "a sandbox is connected" stays up for good when a connection is cancelled midway (until the process dies). */
+       started: the library's flag "a sandbox is connected" stays up for good when a connection is cancelled midway (until the process dies).
+       But never waited for without end either: a connection or a run that does not come back in time is given up on (Stuck), else the
+       lock stayed taken and every refresh after it waited behind it, the widget stuck on « Actualisation… » until the process died. */
     private suspend fun eval(code: String): String = sandboxLock.withLock {
         withContext(NonCancellable) {
-            val sandbox = JavaScriptSandbox.createConnectedInstanceAsync(context.applicationContext).await()
+            val sandbox = connect()
             try {
-                sandbox.createIsolate().use { it.evaluateJavaScriptAsync(code).await() }
-            } finally { sandbox.close() }
+                sandbox.createIsolate().use { within(RUN_MS, it.evaluateJavaScriptAsync(code)) }
+            } finally { sandbox.close() } // a run still going fails with it
         }
     }
+
+    // a connection late to come is not cancelled (see above) but kept, and waited for again by the next run: asking for another one
+    // meanwhile would fail (« Binding to already bound service »)
+    private suspend fun connect(): JavaScriptSandbox {
+        val future = connecting ?: JavaScriptSandbox.createConnectedInstanceAsync(context.applicationContext).also { connecting = it }
+        return try {
+            within(CONNECT_MS, future).also { connecting = null }
+        } catch (e: Stuck) {
+            throw e
+        } catch (e: Exception) {
+            connecting = null; throw e
+        }
+    }
+
+    // the future's value, or Stuck when it takes longer than ms; the future itself is left as it is (not cancelled)
+    private suspend fun <T> within(ms: Long, future: ListenableFuture<T>): T = withTimeoutOrNull(ms) {
+        suspendCancellableCoroutine { cont ->
+            future.addListener({
+                cont.resumeWith(try { Result.success(future.get()) } catch (e: ExecutionException) { Result.failure(e.cause ?: e) }
+                    catch (e: Exception) { Result.failure(e) })
+            }, Runnable::run)
+        }
+    } ?: throw Stuck()
 
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
 
@@ -73,10 +103,14 @@ class Core(private val context: Context) {
     }
 
     class Unsupported : Exception("Le moteur JavaScript d'Android (WebView) est trop ancien : mettez à jour Android System WebView.")
+    class Stuck : Exception("Le moteur JavaScript d'Android ne répond pas : nouvel essai à la prochaine actualisation.")
 
     companion object {
         const val SITE = "https://ancrage-tasks.web.app/ancrage.html"
+        private const val CONNECT_MS = 20_000L
+        private const val RUN_MS = 30_000L
         private val sandboxLock = Mutex()
+        @Volatile private var connecting: ListenableFuture<JavaScriptSandbox>? = null
         private fun q(s: String) = JSONObject.quote(s)
     }
 }
