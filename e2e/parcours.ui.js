@@ -489,6 +489,15 @@ test('mode focus : note modifiée sur place (N), « + Ajouter » (A) ouvre « No
   await page.waitForFunction(([k, id]) => Object.values(JSON.parse(localStorage[k]).data).some(d => d.tasks.some(t => t.id === id && /Appeler Paul avant 14 h$/.test(t.note || ''))), [KEY, id]);
   await page.keyboard.press('Escape');
   await page.locator('#focus p.fx-note', { hasText: 'Appeler Paul' }).waitFor();
+  // rouverte au clic : le champ a la taille de la note affichée, rien ne bouge
+  const box = async sel => { const b = await page.locator(sel).boundingBox(); return [b.x, b.y, b.width, b.height].map(Math.round); };
+  const shownNote = await box('#focus p.fx-note'), shownTitle = await box('#fx-title');
+  await page.locator('#focus p.fx-note').click();
+  await page.locator('#fx-note-ta').waitFor();
+  assert.deepEqual(await box('#fx-note-ta'), shownNote);
+  assert.deepEqual(await box('#fx-title'), shownTitle);
+  await page.keyboard.press('Escape');
+  await page.locator('#focus p.fx-note').waitFor();
   assert.equal(await page.locator('#focus').isVisible(), true); // Échap n'a fermé que la note
   // A (ou « + Ajouter ») : la même « Nouvelle tâche » qu'en dehors, par-dessus ; fermée, on revient à la même tâche
   assert.match(await page.locator('#focus .fx-new').textContent(), /\+\s*Ajouter\s*A/);

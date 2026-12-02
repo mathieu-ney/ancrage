@@ -551,9 +551,9 @@ html.fx-open{overflow:hidden}
 .fx-note[role="button"]:hover{background:var(--surface-2)}
 .fx-note-add{align-self:flex-start;margin-top:-6px;padding:0;text-decoration:none;color:var(--muted)}
 .fx-note-add:hover{text-decoration:underline}
-.fx-note-ta{display:block;width:100%;min-height:72px;resize:none;padding:8px 10px;margin:-2px 0 0;border:1.5px solid var(--ink);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.55}
+.fx-note-ta{display:block;box-sizing:border-box;width:calc(100% + 12px);min-height:0;max-height:30vh;resize:none;padding:4px 6px;margin:-4px -6px;border:0;border-radius:6px;
+  box-shadow:inset 0 0 0 1.5px var(--ink);background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;field-sizing:content} /* the size of the note shown: nothing moves when it is edited; it grows with what is typed (fxFit) */
 .fx-note-ta:focus{outline:none}
-.fx-note-hint{margin-top:-8px;font-size:11.5px;color:var(--muted)}
 .fx-x{flex:none;width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);cursor:pointer}
 .fx-x:hover{border-color:var(--ink)}
 .fx-main{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:720px;margin:0 auto;padding:12px 16px 24px}
@@ -3349,7 +3349,7 @@ const AncrageCore = (() => {
           ${meta}
           <h2 class="fx-title" id="fx-title" data-fx="detail" title="Voir le détail (Espace)">${esc(t.title)}</h2>
           ${fx.noteEdit === t.id
-            ? `<textarea class="fx-note-ta" id="fx-note-ta" maxlength="2000" rows="3" placeholder="Une note, un lien…" aria-label="Note de la tâche">${esc(fx.noteDraft)}</textarea><span class="fx-note-hint">Enregistrée au fil de la frappe · Échap : terminer</span>`
+            ? `<textarea class="fx-note-ta" id="fx-note-ta" maxlength="2000" rows="1" placeholder="Une note…" aria-label="Note de la tâche" title="Enregistrée au fil de la frappe · Échap : terminer">${esc(fx.noteDraft)}</textarea>`
             : t.note ? `<p class="fx-note" role="button" tabindex="0" data-fx="note" title="Modifier la note (N)">${esc(t.note)}</p>`
             : `<button type="button" class="fx-link fx-note-add" data-fx="note" title="N">+ Ajouter une note</button>`}${refs ? `<div class="fx-refs">${refs}</div>` : ''}
           ${subs ? `<ul class="fx-subs" aria-label="Sous-tâches">${subs}</ul>` : ''}
@@ -3369,7 +3369,10 @@ const AncrageCore = (() => {
     if (want) want.focus({ preventScroll:true });
     else if (!fxEl.contains(document.activeElement) || document.activeElement === document.body) fxEl.focus({ preventScroll:true });
   }
-  const fxFit = () => { const ta = fxEl.querySelector('#fx-note-ta'); if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * .4) + 'px'; } };
+  // the note's field as tall as its text (the note shown is): one line for a one-line note, more only as lines are typed
+  // (sized by the browser itself where it can, to the fraction of a pixel; else measured, to the pixel)
+  const fxFitNative = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
+  const fxFit = () => { const ta = !fxFitNative && fxEl.querySelector('#fx-note-ta'); if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, innerHeight * .3) + 'px'; } };
   fxEl.addEventListener('input', e => {
     if (e.target.id === 'fx-note-ta') {
       const t = db.tasks.find(x => x.id === fx.noteEdit); if (!t) return;
