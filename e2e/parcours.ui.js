@@ -618,3 +618,28 @@ test('mode focus sur téléphone : glisser la carte parcourt la file, sans rien 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('texte long collé dans le titre d’une nouvelle tâche : titre court « … », texte complet en note', async () => {
+  const { page, ctx, errors } = await open();
+  const txt = 'Relire le compte rendu du comité de pilotage du 12 novembre et renvoyer les corrections à toute l’équipe projet avant vendredi.\nPoints : budget, planning.';
+  const paste = sel => page.evaluate(([sel, txt]) => {
+    const el = document.querySelector(sel), dt = new DataTransfer(); dt.setData('text/plain', txt); el.focus();
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData:dt, bubbles:true, cancelable:true }));
+  }, [sel, txt]);
+  // Nouvelle tâche : les deux se voient avant d'enregistrer
+  await page.keyboard.press('a');
+  await paste('#add-title');
+  assert.match(await page.locator('#add-title').inputValue(), /^Relire le compte rendu .*…$/);
+  assert.equal(await page.locator('#add-note').inputValue(), txt);
+  await page.keyboard.press('Escape');
+  await page.locator('#creator').waitFor({ state: 'hidden' });
+  // ajout rapide en bas de la colonne : le texte complet va dans la note de la tâche créée
+  await page.locator('#grid .day.is-today .ia-open').click();
+  await paste('#grid .ia-input');
+  await page.locator('#grid .ia-input').press('Enter');
+  await page.waitForFunction(k => Object.values(JSON.parse(localStorage[k]).data).some(d => d.tasks.filter(t => t.title.startsWith('Relire le compte rendu')).length === 2), KEY);
+  const ts = (await saved(page)).tasks.filter(t => t.title.startsWith('Relire le compte rendu'));
+  ts.forEach(t => { assert.ok(t.title.endsWith('…') && t.title.length <= 80, t.title); assert.equal(t.note, txt); });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

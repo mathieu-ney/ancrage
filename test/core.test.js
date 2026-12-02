@@ -993,3 +993,22 @@ test('tâche récurrente : l’occurrence suivante reprend le lien et l’adress
   const nx = d.tasks.find(t => t.id !== 't');
   assert.deepEqual([nx.url, nx.addr], ['https://visio.ex.fr/42', 'Salle B']);
 });
+
+test('texte long collé dans le titre d’une nouvelle tâche : titre court, texte complet en note', () => {
+  assert.equal(C.splitPasted('Appeler Paul'), null);                     // tient comme titre
+  assert.equal(C.splitPasted('x'.repeat(C.TITLE_SHORT)), null);
+  assert.equal(C.splitPasted('   '), null);
+  // une seule ligne trop longue : coupée à un mot, « … »
+  const long = 'Relire le compte rendu du comité de pilotage du 12 novembre et renvoyer les corrections à toute l’équipe projet avant vendredi';
+  const a = C.splitPasted(long);
+  assert.ok(a.title.endsWith('…') && a.title.length <= C.TITLE_SHORT, a.title);
+  assert.ok(long.startsWith(a.title.slice(0, -1)));
+  assert.ok(!/\s…$/.test(a.title));                                      // pas d'espace avant « … »
+  assert.equal(a.note, long);
+  // plusieurs lignes : la première en titre, tout le texte en note
+  const b = C.splitPasted('\r\n  Bonjour Mathieu,\r\n\r\nPeux-tu valider le devis ci-joint ?\r\nMerci  ');
+  assert.deepEqual(copy(b), { title:'Bonjour Mathieu,', note:'Bonjour Mathieu,\n\nPeux-tu valider le devis ci-joint ?\nMerci' });
+  // un mot sans espace trop long : coupé net
+  assert.equal(C.splitPasted('a'.repeat(200)).title, 'a'.repeat(C.TITLE_SHORT - 1) + '…');
+  assert.equal(C.splitPasted('y '.repeat(1500)).note.length, C.NOTE_LEN); // la note a sa limite
+});
