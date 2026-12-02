@@ -1228,7 +1228,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
     </button>
     <!-- the view: icons, the one shown with its name too (its title tells the others) -->
     <div class="views" role="group" aria-label="Vue">
-      <button type="button" data-view="rolling" aria-pressed="true" aria-label="Adaptatif" title="Adaptatif : aujourd’hui et les jours suivants, selon la taille de l’écran"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="9" height="10" rx="1.6"/><path d="M6 3.5v9"/><path d="M13 4.5v7M15 6v4" opacity=".5"/></g></svg><span class="vw-txt">Adaptatif</span></button>
+      <button type="button" data-view="rolling" aria-pressed="true" aria-label="Adaptatif" title="Adaptatif : la veille (sur ordinateur), aujourd’hui et les jours suivants, selon la taille de l’écran"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="9" height="10" rx="1.6"/><path d="M6 3.5v9"/><path d="M13 4.5v7M15 6v4" opacity=".5"/></g></svg><span class="vw-txt">Adaptatif</span></button>
       <button type="button" data-view="week" aria-pressed="false" aria-label="Semaine" title="Semaine : du lundi au vendredi, semaine par semaine"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="3" width="13" height="10" rx="1.6"/><path d="M4.75 3.5v9M8 3.5v9M11.25 3.5v9"/></g></svg><span class="vw-txt">Semaine</span></button>
       <button type="button" data-view="backlog" aria-pressed="false" aria-label="Backlog" title="Backlog : tout ce qui reste à faire, en liste : planifiées puis non planifiées (B)" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="2.6" cy="4" r="1" fill="currentColor"/><circle cx="2.6" cy="8" r="1" fill="currentColor"/><circle cx="2.6" cy="12" r="1" fill="currentColor"/></svg><span class="vw-txt">Backlog</span></button>
     </div>
@@ -2625,13 +2625,13 @@ const AncrageCore = (() => {
   const passes = t => ui.filter.size === 0 || ui.filter.has(fkey(t));
   const dayName = s => DAYS[(parse(s).getDay() + 6) % 7];
   // Dates on screen: "Adaptatif" = a focus day (today shifted by ui.roll days on screen) with a span that depends on the screen:
-  //   < 900 px: focus + 3 ahead · ≥ 900 px: focus + 4 ahead (no day before: ‹ goes back). "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
+  //   < 900 px: focus + 3 ahead · ≥ 900 px: 1 back + focus + 3 ahead. "Semaine" is Mon–Fri of ui.week (Mon–Sun with the weekend shown)
   // "Backlog": what is left to do, in a list (AncrageCore.backlog): the days with open tasks, then the unplanned ones. A view of the
   // spaces with "Non planifiées" on only
   const backlogData = () => C.backlog(db.tasks, ctx());
   const mqSmall = matchMedia("(max-width: 899.98px)");
   const mqPhone = matchMedia("(max-width: 599.98px)"); // phone layout: tags in one scrolling row (no "+N"), floating add button
-  const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:0, ahead:4 };
+  const span = () => mqSmall.matches ? { back:0, ahead:3 } : { back:1, ahead:3 };
   const weekDates = () => {
     if (ui.view === 'backlog') return backlogData().days.map(d => d.date);
     if (ui.view === 'week') return DAYS.slice(0, showWe ? 7 : 5).map((_, i) => iso(addDays(ui.week, i)));
