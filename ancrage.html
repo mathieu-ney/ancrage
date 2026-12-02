@@ -603,7 +603,8 @@ html.fx-open{overflow:hidden}
   .fx-top{gap:10px;padding:10px 16px}
   .fx-top .fx-new{width:34px;padding:0;justify-content:center;border-radius:50%;font-size:20px;font-weight:500}
   .fx-new .kbd{display:none}
-  .fx-main{justify-content:flex-start;padding:8px 16px calc(170px + env(safe-area-inset-bottom,0px))}
+  .fx-main{justify-content:center;padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px))} /* in the middle of the screen */
+  .fx-main:has(.fx-acts){padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))} /* a task: in the middle of the room above its buttons */
   .fx-card{padding:20px 18px;border-left-width:5px}
   /* the buttons at the bottom of the screen, under the thumb */
   .fx-acts{position:fixed;left:0;right:0;bottom:0;z-index:1;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
@@ -2821,7 +2822,7 @@ const AncrageCore = (() => {
       const dn = dayName(date);
       return `<section class="day${cls}" data-date="${date}" aria-label="${dn} ${fmtShort.format(parse(date))}">
         <header class="day-head"><span class="dname">${dn}</span><span class="ddate">${fmtShort.format(parse(date))}</span>${date === today ? sortBtn(mine, 'les tâches d’aujourd’hui') : ''}${date === anchorDay() /* focus toggle: on today (next Monday on weekends) */
-          ? `<button type="button" class="focus-toggle" data-act="focus" aria-haspopup="dialog" title="Mode focus : une tâche à la fois (F)" aria-label="Mode focus : une tâche à la fois"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>` : ''}${date === today /* the header (+) is only on today; other days use the inline add */
+          ? `<button type="button" class="focus-toggle" data-act="focus" aria-haspopup="dialog" title="Mode focus : une tâche à la fois (F)" aria-label="Mode focus : une tâche à la fois"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M2.5 2.5L6 6M10 2.5h3.5V6M13.5 2.5L10 6M13.5 10v3.5H10M13.5 13.5L10 10M6 13.5H2.5V10M2.5 13.5L6 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}${date === today /* the header (+) is only on today; other days use the inline add */
           ? `<button type="button" class="day-add" data-act="add" title="Ajouter une tâche à ${dn.toLowerCase()}" aria-label="Ajouter une tâche à ${dn.toLowerCase()}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>` : ''}</header>
         ${date === today ? `<div class="dist" aria-hidden="true">${dist}</div>` : ""}
         ${date === today ? `<div class="dcount">${caption}</div>` : ""}
@@ -3127,7 +3128,7 @@ const AncrageCore = (() => {
   // left open overnight, or sent to the background: back on screen on another day, today moves on (and what rolled over shows)
   addEventListener('visibilitychange', () => { if (!document.hidden && ui.dayShown && ui.dayShown !== anchorDay()) { arrive(); render(); } });
 
-  /* ---------- focus mode: today's tasks one at a time, over the whole page (◎ in today's header, or F; ✕ or Échap to leave).
+  /* ---------- focus mode: today's tasks one at a time, over the whole page (the full-screen icon in today's header, or F; ✕ or Échap to leave).
      The queue: today's tasks in progress, then to do, in the column's order (whatever the tag filter; waiting and finished ones are out).
      The one shown is put in progress. "Terminé" (Entrée) brings the next one; "Plus tard" puts it back to do, at the bottom of today's
      column; "En attente" and "Reporter à demain" take it out of the queue: each with "Annuler". ← / → look at the others without
