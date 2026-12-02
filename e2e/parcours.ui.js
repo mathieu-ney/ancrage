@@ -561,3 +561,17 @@ test('adresse et lien : sous la note, ouverts par « + Adresse » / « + Lien »
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('décocher une tâche terminée la remet à faire, même si elle était en cours ou en attente', async () => {
+  const { page, ctx, errors } = await open();
+  for (const st of ['doing', 'waiting']) {
+    const id = await page.locator(`#grid .day.is-today .task[data-state="${st}"]`).first().getAttribute('data-id');
+    await page.locator(`#grid .task[data-id="${id}"] .check`).click();
+    await page.waitForFunction(id => document.querySelector(`#grid .task[data-id="${id}"]`)?.dataset.state === 'done', id);
+    await page.locator(`#grid .task[data-id="${id}"] .check`).click();
+    await page.waitForFunction(id => document.querySelector(`#grid .task[data-id="${id}"]`)?.dataset.state === 'todo', id);
+    assert.equal((await saved(page)).tasks.find(t => t.id === id).state, 'todo', st);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

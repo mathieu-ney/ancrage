@@ -70,7 +70,7 @@ test('widget : terminer puis décocher, comme la case de l’appli (dates de fus
   assert.equal(a.mt, at(TUE, 10)); // daté pour la fusion
   assert.equal(b.mt, undefined);   // rien d'autre n'a changé
   const back = JSON.parse(set(done.json, 'a', false, TUE).json).data[C.MAIN].tasks.find(t => t.id === 'a');
-  assert.equal(back.state, 'waiting'); assert.equal(back.waitingSince, '2026-09-25'); assert.equal(back.doneAt, undefined);
+  assert.equal(back.state, 'todo'); assert.equal(back.doneAt, undefined); // décochée : à faire, pas de retour à « en attente »
 });
 
 test('widget : déjà dans l’état demandé, rien à écrire', () => {

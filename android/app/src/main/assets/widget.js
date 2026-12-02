@@ -59,7 +59,7 @@ const AncrageWidget = (() => {
     if (!t) return JSON.stringify({ ok:false, why:'gone' });
     if ((t.state === 'done') === done) return JSON.stringify({ ok:true, json:null });
     const base = C.snapshotAll(d), c = ctxOf(sp, today, now), from = t.state;
-    const to = done ? 'done' : t.prev && t.prev !== 'done' ? t.prev : 'todo';
+    const to = done ? 'done' : 'todo'; // unchecked: back to do, as the app's check does
     if (C.applyState(t, to, c) && from === 'done' && t.seriesId) C.dropSuccessor(s, t);
     C.tidy(s, c, uid);
     C.stampAll(d, base, now);
