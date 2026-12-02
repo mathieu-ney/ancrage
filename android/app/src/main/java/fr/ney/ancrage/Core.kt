@@ -1,6 +1,8 @@
 package fr.ney.ancrage
 
 import android.content.Context
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.javascriptengine.JavaScriptSandbox
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CancellationException
@@ -11,6 +13,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ExecutionException
@@ -18,7 +22,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /* The rules of Ancrage, run as the app runs them: its "ancrage-core" script, then assets/widget.js on top, in Android's JavaScript
-   sandbox (the V8 of the system WebView). The core is the site's when fetched (at most once a day: a deploy reaches the widget
+   sandbox (the V8 of the system WebView); where that sandbox does not answer (seen on an Android 14 phone) or is missing, in a
+   WebView kept off screen, the same V8 by another way. The core is the site's when fetched (at most once a day: a deploy reaches the widget
    without a new APK), else the copy built into the APK. */
 class Core(private val context: Context) {
     private val fetched = File(context.filesDir, "core.js")
@@ -32,7 +37,6 @@ class Core(private val context: Context) {
         run("AncrageWidget.set(${q(json)}, ${q(space)}, ${q(task)}, $done, ${q(today)}, $now)")
 
     private suspend fun run(call: String): JSONObject {
-        if (!JavaScriptSandbox.isSupported()) throw Unsupported()
         val glue = asset("widget.js")
         val cores = listOfNotNull(fetched.takeIf { it.exists() }?.readText(), asset("core.js"))
         var error: Exception? = null
@@ -55,11 +59,48 @@ class Core(private val context: Context) {
        lock stayed taken and every refresh after it waited behind it, the widget stuck on « Actualisation… » until the process died. */
     private suspend fun eval(code: String): String = sandboxLock.withLock {
         withContext(NonCancellable) {
-            val sandbox = connect()
-            try {
-                sandbox.createIsolate().use { within(RUN_MS, it.evaluateJavaScriptAsync(code)) }
-            } finally { sandbox.close() } // a run still going fails with it
+            val store = Store(context)
+            // the sandbox stuck lately: the WebView straight away for a day (no 20 s lost on each run), then the sandbox tried again
+            val stuckLately = System.currentTimeMillis() - store.sandboxStuckAt < 86_400_000L
+            if (!stuckLately && JavaScriptSandbox.isSupported()) try {
+                return@withContext sandboxEval(code).also { store.engine = null }
+            } catch (_: Stuck) {
+                store.sandboxStuckAt = System.currentTimeMillis()
+            }
+            webEval(code).also { store.engine = "WebView" }
         }
+    }
+
+    private suspend fun sandboxEval(code: String): String {
+        val sandbox = connect()
+        try {
+            return sandbox.createIsolate().use { within(RUN_MS, it.evaluateJavaScriptAsync(code)) }
+        } finally { sandbox.close() } // a run still going fails with it
+    }
+
+    /* The same code in a WebView off screen, on the main thread as a WebView must be. Its errors come back as text (« error: … »), as
+       evaluateJavascript gives no other way; the value comes as JSON, decoded here. */
+    private suspend fun webEval(code: String): String = withContext(Dispatchers.Main) {
+        val web = WebView(context.applicationContext)
+        try {
+            web.settings.javaScriptEnabled = true
+            val out = withTimeoutOrNull(RUN_MS) {
+                suspendCancellableCoroutine<Unit> { cont ->
+                    web.webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) { if (cont.isActive) cont.resume(Unit) }
+                    }
+                    web.loadDataWithBaseURL(null, "<!DOCTYPE html><html></html>", "text/html", "utf-8", null)
+                }
+                suspendCancellableCoroutine<String?> { cont ->
+                    web.evaluateJavascript("(function(){try{return String((0,eval)(${q(code)}))}catch(e){return 'error: '+e}})()") {
+                        if (cont.isActive) cont.resume(it)
+                    }
+                }
+            } ?: throw Stuck()
+            val text = JSONArray("[$out]").opt(0) as? String ?: throw IllegalStateException("WebView : pas de réponse")
+            if (text.startsWith("error: ")) throw IllegalStateException(text.removePrefix("error: "))
+            text
+        } finally { web.destroy() }
     }
 
     // a connection late to come is not cancelled (see above) but kept, and waited for again by the next run: asking for another one
@@ -102,7 +143,6 @@ class Core(private val context: Context) {
         } catch (_: Exception) {} // offline: tried again at the next refresh
     }
 
-    class Unsupported : Exception("Le moteur JavaScript d'Android (WebView) est trop ancien : mettez à jour Android System WebView.")
     class Stuck : Exception("Le moteur JavaScript d'Android ne répond pas : nouvel essai à la prochaine actualisation.")
 
     companion object {

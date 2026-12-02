@@ -30,6 +30,12 @@ class Store(context: Context) {
     var coreAt: Long // last fetch of the site's core
         get() = prefs.getLong("coreAt", 0)
         set(v) = prefs.edit { putLong("coreAt", v) }
+    var sandboxStuckAt: Long // last time Android's JavaScript sandbox did not answer (Core)
+        get() = prefs.getLong("sandboxStuckAt", 0)
+        set(v) = prefs.edit { putLong("sandboxStuckAt", v) }
+    var engine: String? // the engine of the last run when not the sandbox: "WebView" (shown in the app)
+        get() = prefs.getString("engine", null)
+        set(v) = prefs.edit { putString("engine", v) }
 
     // notifications of today's deadlines (Notifier): on or off, the time of the day's alert (minutes after midnight), and for the day
     // notifyDay, the tasks already announced and those dismissed (keys "space/task/due": a deadline moved is announced again)

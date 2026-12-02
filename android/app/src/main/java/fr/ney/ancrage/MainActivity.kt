@@ -136,7 +136,8 @@ class MainActivity : ComponentActivity() {
         spacesTitle.visibility = spaces.visibility
 
         status.text = store.problem ?: if (store.at > 0)
-            "Widget à jour " + DateUtils.getRelativeTimeSpanString(store.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) + "."
+            "Widget à jour " + DateUtils.getRelativeTimeSpanString(store.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS) +
+                (if (store.engine != null) " (calculé dans une WebView : le moteur JavaScript d'Android ne répondait pas)." else ".")
         else ""
         showNotify()
         findViewById<Button>(R.id.pin).visibility =
