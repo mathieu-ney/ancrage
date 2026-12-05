@@ -78,7 +78,8 @@ object Notifier {
     }
 
     /** The group's summary, which bundles the notifications in the shade: out while some are, gone with the last one. Silent
-        (the tasks' notifications ring, not it); its text shows only where Android shows the group collapsed. */
+        (the tasks' notifications ring, not it); Android (from 7, so always here) never shows it: the group shows
+        its newest notification on top, the others under it, unfolded. It still has to be there, or nothing is grouped. */
     @SuppressLint("MissingPermission") // only after the notifications themselves, allowed() checked
     private fun summary(context: Context, count: Int) {
         val manager = NotificationManagerCompat.from(context)
