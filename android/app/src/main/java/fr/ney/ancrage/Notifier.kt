@@ -25,10 +25,13 @@ import java.util.Locale
    as the widget's icon does. They ring once a day, from the time set in the app (an alarm then refreshes: Work.morning); a task
    with a deadline that shows up later in the day rings once, at the next refresh. Every refresh keeps them true to the account,
    silently: a task finished, moved or without deadline any more loses its notification. A notification swiped away does not come
-   back that day, nor one opened by a tap; the next day, those still there ring again. */
+   back that day, nor one opened by a tap; the next day, those still there ring again. They are bundled together in the
+   notification shade: Android groups them only under a summary notification of their group (summary()), silent, out while
+   at least one of them is. */
 object Notifier {
     private const val CHANNEL = "deadlines"
     private const val GROUP = "fr.ney.ancrage.DEADLINES"
+    private const val SUMMARY = 1 // the group's summary: no tag (the tasks' notifications have one, and the id 0)
     const val DONE = "fr.ney.ancrage.NOTIF_DONE"
     const val MORNING = "fr.ney.ancrage.MORNING"
     private val DUE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
@@ -61,6 +64,7 @@ object Notifier {
         channel(context)
         for (k in shown) runCatching { manager.notify(tag(k), 0, build(context, wanted.getValue(k), k)) }
         store.notified = shown
+        summary(context, shown.size)
     }
 
     /** A task finished from its notification or from the widget: its notification goes, not to come back that day. */
@@ -70,6 +74,31 @@ object Notifier {
         keys.forEach { NotificationManagerCompat.from(context).cancel(tag(it), 0) }
         store.notified -= keys.toSet()
         store.dismissed += keys
+        summary(context, store.notified.size)
+    }
+
+    /** The group's summary, which bundles the notifications in the shade: out while some are, gone with the last one. Silent
+        (the tasks' notifications ring, not it); its text shows only where Android shows the group collapsed. */
+    @SuppressLint("MissingPermission") // only after the notifications themselves, allowed() checked
+    private fun summary(context: Context, count: Int) {
+        val manager = NotificationManagerCompat.from(context)
+        if (count == 0) { manager.cancel(SUMMARY); return }
+        val text = if (count > 1) "$count deadlines aujourd'hui" else "1 deadline aujourd'hui"
+        runCatching {
+            manager.notify(SUMMARY, NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle(text)
+                .setContentText(text)
+                .setStyle(NotificationCompat.InboxStyle().setSummaryText(text))
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setColor(0xFFB26A00.toInt())
+                .setGroup(GROUP)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .build())
+        }
     }
 
     // the deadline alone under the title (no space's name: beside the title, as a subtext, it shortened it)
