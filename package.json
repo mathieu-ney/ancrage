@@ -1,6 +1,7 @@
 {
   "name": "ancrage",
   "private": true,
+  "license": "MIT",
   "description": "Ancrage tient dans ancrage.html ; ce fichier ne sert qu'aux tests : npm test (règles, sans dépendance), npm run test:ui (parcours dans Chrome, avec playwright-core).",
   "scripts": {
     "test": "node --test",

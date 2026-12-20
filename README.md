@@ -176,4 +176,8 @@ Le workflow de publication lance les deux d'abord : rien n'est publié si un tes
 - Compte Google facultatif : mêmes espaces et tâches sur tous les appareils
 - Paramètres → Données → « Créer l'espace Démo » : deux semaines de tâches fictives, et quelques non planifiées, dans un espace à part ; on s'en défait en supprimant l'espace
 
+## Licence
+
+Code publié sous licence MIT : voir [`LICENSE`](LICENSE).
+
 Claudé par Mathieu Ney.

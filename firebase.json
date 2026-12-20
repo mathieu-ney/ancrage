@@ -8,6 +8,7 @@
       "firebase.json",
       "firestore.rules",
       "README.md",
+      "LICENSE",
       "CLAUDE.md",
       "package.json",
       "skills-lock.json",
