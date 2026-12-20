@@ -1,5 +1,6 @@
 # Publie les règles Firestore (firestore.rules) à chaque push sur main qui les modifie. Relançable à la main depuis l'onglet Actions.
-# Même compte de service que l'hébergement (secret FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS), qui a les droits nécessaires.
+# Seulement si le dépôt a son projet Firebase : variable FIREBASE_PROJECT_ID et secret FIREBASE_SERVICE_ACCOUNT, les mêmes que
+# pour l'hébergement (voir firebase-hosting-merge.yml) ; le compte de service doit pouvoir publier les règles.
 name: Règles Firestore
 
 on:
@@ -17,6 +18,7 @@ permissions:
 
 jobs:
   deploy:
+    if: vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -26,8 +28,9 @@ jobs:
       - name: Clé du compte de service
         run: echo "$SA" > "$RUNNER_TEMP/sa.json"
         env:
-          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS }}
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Publication
-        run: npx --yes firebase-tools@14 deploy --only firestore:rules --project ancrage-tasks --non-interactive
+        run: npx --yes firebase-tools@14 deploy --only firestore:rules --project "$PROJECT" --non-interactive
         env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json

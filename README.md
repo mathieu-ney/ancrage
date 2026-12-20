@@ -6,8 +6,8 @@ L'application tient dans un seul fichier : [`ancrage.html`](ancrage.html).
 
 ## Utilisation
 
-- **En ligne** : https://ancrage-tasks.web.app (Firebase Hosting).
-- **Sur mobile** : ouvrir l'adresse ci-dessus, puis « Installer l'application » (Chrome Android) ou Partager → « Sur l'écran d'accueil » (Safari iOS). L'application s'ouvre ensuite sans réseau grâce au service worker (`sw.js`).
+- **En ligne** : sur son propre projet Firebase (voir « Héberger sa propre instance » ci-dessous).
+- **Sur mobile** : ouvrir l'adresse de son instance, puis « Installer l'application » (Chrome Android) ou Partager → « Sur l'écran d'accueil » (Safari iOS). L'application s'ouvre ensuite sans réseau grâce au service worker (`sw.js`).
 - **En local** : ouvrir `ancrage.html` dans un navigateur (double-clic), ou lancer le serveur de test :
 
   ```bash
@@ -17,13 +17,32 @@ L'application tient dans un seul fichier : [`ancrage.html`](ancrage.html).
   puis ouvrir http://localhost:8766.
 - **Comme application** (Chrome, Edge) : depuis http://localhost:8766 ou un hébergement en `https://`, menu du navigateur → « Installer Ancrage ». Le manifeste et les icônes sont dans `manifest.webmanifest` et `icons/`.
 
-Publier une nouvelle version (config dans `firebase.json` et `.firebaserc`) : automatique à chaque push sur `main`, merge d'une pull request compris (GitHub Actions, [`.github/workflows/firebase-hosting-merge.yml`](.github/workflows/firebase-hosting-merge.yml), secret `FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS`). Le workflow peut aussi être relancé depuis l'onglet Actions. À la main :
-
-```bash
-firebase deploy --only hosting
-```
-
 Les tâches sont enregistrées dans le stockage local du navigateur. Pour les sauvegarder ou les passer d'un navigateur à l'autre : Paramètres → Données → Exporter (JSON) un espace au choix ou tous les espaces ; Importer dans l'espace affiché ou, pour un fichier de tous les espaces, dans les espaces du même nom.
+
+## Héberger sa propre instance
+
+Ancrage est fait pour Firebase Hosting, sur le projet Firebase de chacun : le compte (Google) et la synchronisation utilisent le projet qui héberge la page, sans rien modifier dans le code.
+
+1. Créer un projet sur https://console.firebase.google.com, puis, dans ce projet :
+   - **Authentication** → Méthode de connexion → activer **Google** ;
+   - **Firestore Database** → créer la base (mode production : les règles d'Ancrage la ferment) ;
+   - **Paramètres du projet** → Vos applications → ajouter une **application Web** (sa config est celle que sert `/__/firebase/init.json`).
+2. Installer la CLI (`npm install -g firebase-tools`), se connecter (`firebase login`), puis, dans le dossier du dépôt, choisir le projet (crée `.firebaserc`, ignoré par git) :
+
+   ```bash
+   firebase use --add
+   ```
+3. Publier l'appli et les règles :
+
+   ```bash
+   firebase deploy --only hosting,firestore:rules
+   ```
+
+   L'appli est en ligne sur `https://<projet>.web.app`. Pour un autre domaine : Hosting → Ajouter un domaine personnalisé, puis l'ajouter aussi dans Authentication → Paramètres → Domaines autorisés.
+
+**Publication automatique** (facultatif), pour un dépôt GitHub à soi : dans Settings → Secrets and variables → Actions, ajouter la variable `FIREBASE_PROJECT_ID` (l'identifiant du projet) et le secret `FIREBASE_SERVICE_ACCOUNT` (la clé JSON d'un compte de service du projet ; `firebase init hosting:github` la crée). Chaque push sur `main` publie alors l'appli ([`firebase-hosting-merge.yml`](.github/workflows/firebase-hosting-merge.yml), après les tests) et, s'il les modifie, les règles ([`firestore-rules.yml`](.github/workflows/firestore-rules.yml)). Sans ces réglages, seuls les tests tournent.
+
+**Le compte en local** : `node .claude/serve.js` sert aussi `__/firebase/init.json` s'il existe dans le dossier du dépôt (ignoré par git). Y copier la config de l'application Web du projet (`{ "apiKey": …, "authDomain": …, "projectId": …, "appId": … }`) : la connexion fonctionne alors sur http://localhost:8766 (`localhost` est un domaine autorisé par défaut).
 
 ## Menu ⋯ et paramètres
 
@@ -41,14 +60,14 @@ Chaque espace a ses propres tâches, tags et règles de répétition : rien ne p
 - **Créer, gérer** : Paramètres → l'espace, ou Nouvel espace (aussi en bas du sélecteur) : nom, couleur, réglages « Afficher le week-end » et « Tâches non planifiées » propres à chaque espace, suppression (confirmée ; impossible pour le dernier espace). Les données d'avant les espaces forment le premier, « Principal », qu'on peut renommer.
 - **Changer d'espace** : dès deux espaces, le nom de l'espace affiché apparaît à côté du logo (à sa place sous 1 100 px de large) et un liseré de sa couleur court en haut de la fenêtre ; un clic ouvre la liste, `W` aussi, `1` à `9` ouvrent directement un espace (sur n'importe quel clavier, AZERTY compris). Changer d'espace ferme ce qui appartenait au précédent, son « Annuler » compris.
 - **Déplacer une tâche** : son détail → « Déplacer vers… ». Son tag la suit (celui du même nom dans l'espace d'arrivée, sinon une copie, qui garde sa couleur si elle y est libre) ; une tâche récurrente emporte sa règle et toutes ses occurrences.
-- **Export / import** : un fichier d'un espace (format 2) va dans l'espace affiché ; un fichier de tous les espaces (format 3 : `spaces`, un bloc par espace avec nom, couleur, week-end, tâches non planifiées, tags, tâches et répétitions) s'ajoute aux espaces du même nom, créés s'il le faut, ou les remplace tous. Nom du fichier : `AAAA-MM-JJ-espace.json` (ex. `2026-10-02-perso.json`) pour un espace, `AAAA-MM-JJ-utilisateur.json` pour tous (l'adresse du compte connecté avant le @, ex. `2026-10-02-ney-mathieu.json` ; sans compte, `2026-10-02-ancrage.json`).
+- **Export / import** : un fichier d'un espace (format 2) va dans l'espace affiché ; un fichier de tous les espaces (format 3 : `spaces`, un bloc par espace avec nom, couleur, week-end, tâches non planifiées, tags, tâches et répétitions) s'ajoute aux espaces du même nom, créés s'il le faut, ou les remplace tous. Nom du fichier : `AAAA-MM-JJ-espace.json` (ex. `2026-10-02-perso.json`) pour un espace, `AAAA-MM-JJ-utilisateur.json` pour tous (l'adresse du compte connecté avant le @, ex. `2026-10-02-prenom-nom.json` ; sans compte, `2026-10-02-ancrage.json`).
 - **Retenus par ce navigateur**, pour chaque espace : filtre de tag, groupes repliés, dernier tag utilisé ; et l'espace ouvert en dernier.
 
 ## Compte et synchronisation
 
-Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les tâches suivent le compte sur tous les appareils (version en ligne ou `localhost` ; pas en fichier ouvert localement, où l'entrée du menu n'apparaît pas et la rubrique Compte le signale).
+Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les tâches suivent le compte sur tous les appareils (instance hébergée sur Firebase, ou `localhost` avec la config du projet, voir plus bas ; pas en fichier ouvert localement, où l'entrée du menu n'apparaît pas et la rubrique Compte le signale).
 
-- **Authentification** : Firebase Authentication, fournisseur Google (activé dans la console du projet `ancrage-tasks`).
+- **Authentification** : Firebase Authentication, fournisseur Google (à activer dans la console du projet). La config web du projet n'est pas dans le code : l'appli la lit à l'adresse `/__/firebase/init.json`, que Firebase Hosting sert pour le projet qui l'héberge. Ailleurs, l'appli fonctionne sans compte.
 - **Données** : Cloud Firestore, un document par compte, `users/{uid}`, qui contient tout l'état de l'appli en JSON (le même que dans `localStorage` : `{ v, spaces, data, gone }`, la liste des espaces et, pour chacun, ses tags, tâches et règles), plus `rev` (date de l'envoi), `by` (onglet auteur) et `updatedAt`.
 - **Règles** : [`firestore.rules`](firestore.rules). Chacun ne lit et n'écrit que son document, dont la forme et la taille (< 1 Mo) sont vérifiées. À publier après modification :
 
@@ -56,7 +75,7 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
   firebase deploy --only firestore:rules
   ```
 
-  ou, automatiquement, à chaque push sur `main` qui modifie `firestore.rules` ([`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml), même secret que l'hébergement).
+  ou, automatiquement, à chaque push sur `main` qui modifie `firestore.rules` ([`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml), mêmes réglages que l'hébergement).
 - **Synchronisation** : le navigateur garde sa copie (appli instantanée, hors ligne) ; chaque enregistrement part vers le compte après une courte pause ; un changement venu d'un autre appareil arrive en direct. Les copies ne se remplacent pas, elles se **fusionnent tâche par tâche** (de même pour les tags et les règles de répétition) :
   - chaque élément porte la date de sa dernière modification (`mt`), posée à l'enregistrement pour ce qui a changé ; un élément supprimé laisse une trace (`gone`, gardée 60 jours) ;
   - pour chaque élément, la version la plus récente est gardée, sauf s'il a été supprimé après ; des changements faits séparément sur deux appareils, même hors ligne, sont donc tous conservés ;
@@ -94,7 +113,7 @@ npm install
 npm run test:ui
 ```
 
-Le workflow de publication lance les deux d'abord : rien n'est publié si un test échoue.
+GitHub Actions les lance à chaque push sur `main` et sur chaque pull request ; la publication n'a lieu que s'ils passent.
 
 ## Fonctionnalités
 

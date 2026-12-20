@@ -1,3 +1,5 @@
 .firebase/
 *.jks
 node_modules/
+.firebaserc
+__/

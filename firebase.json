@@ -18,6 +18,8 @@
       "e2e/**",
       "package-lock.json",
       ".firebaserc",
+      "__",
+      "__/**",
       ".git",
       ".git/**",
       ".claude",

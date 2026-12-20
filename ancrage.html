@@ -5086,7 +5086,7 @@ const AncrageCore = (() => {
       ? { ...head, spaces:spaceList().map(s => ({ name:s.name, hue:s.hue, weekend:s.we, unplanned:!!s.np, ...exportSpace(s, scope) })) }
       : { ...head, space:exSpace().name, ...exportSpace(exSpace(), scope) }, null, 2);
   }
-  // 2026-10-02-perso.json (the space); every space: 2026-10-02-ney-mathieu.json (the account's address before @), signed out: …-ancrage.json
+  // 2026-10-02-perso.json (the space); every space: 2026-10-02-prenom-nom.json (the account's address before @), signed out: …-ancrage.json
   function exportName() {
     const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const who = exEvery() ? slug((window.ancrageData.account || '').split('@')[0]) || 'ancrage' : slug(exSpace().name) || 'espace';
@@ -5988,9 +5988,14 @@ const AncrageCore = (() => {
    Signing in: the two copies are merged, except the first time this browser meets this account while both hold their own tasks:
    the person chooses (both, the account's, or this browser's). */
 if (location.protocol.startsWith('http') && !window.claude) try {
+  // The Firebase project: the one hosting the page, whose config Firebase Hosting serves at /__/firebase/init.json (kept by the
+  // service worker for offline launches). Elsewhere (localhost without that file, another host): no account
+  const config = await fetch('/__/firebase/init.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!config?.apiKey || !config.projectId) throw 0;
   const base = 'https://www.gstatic.com/firebasejs/11.0.2/';
   const [{ initializeApp }, A, F] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(`${base}firebase-${m}.js`)));
-  const app = initializeApp({ apiKey:'AIzaSyC2PGI3Ayvx3MTRC1-ligPZqQZ-oxY_B6A', authDomain:'ancrage-tasks.firebaseapp.com', projectId:'ancrage-tasks', appId:'1:965748377884:web:bf3fa60874850f4c4bd2d9' });
+  const { apiKey, authDomain, projectId, appId } = config;
+  const app = initializeApp({ apiKey, authDomain, projectId, ...(appId ? { appId } : {}) });
   const auth = A.getAuth(app), store = F.getFirestore(app), data = window.ancrageData;
   // the account at the top of ⋯, its sign-in / sign-out button in Paramètres → Compte
   const item = document.querySelector('#app-menu [data-act="account"]'), label = document.getElementById('account-label'), dlg = document.getElementById('sync-choice');

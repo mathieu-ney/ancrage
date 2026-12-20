@@ -1,31 +1,43 @@
-# Publie l'application sur Firebase Hosting (https://ancrage-tasks.web.app) à chaque push sur main,
-# merge d'une pull request compris. Relançable à la main depuis l'onglet Actions.
-# Le secret FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS (clé du compte de service Firebase) est créé par
-# `firebase init hosting:github`.
+# Tests à chaque push sur main et sur chaque pull request ; puis, sur main, publication sur Firebase Hosting.
+# Relançable à la main depuis l'onglet Actions.
+# La publication n'a lieu que si le dépôt a son projet Firebase (voir README, « Héberger sa propre instance ») :
+# - variable FIREBASE_PROJECT_ID : l'identifiant du projet ;
+# - secret FIREBASE_SERVICE_ACCOUNT : la clé JSON d'un compte de service du projet (créée par `firebase init hosting:github`
+#   ou dans la console Google Cloud).
+# Sans eux, seuls les tests tournent.
 name: Publication Firebase
 
 on:
   push:
     branches: [main]
     paths-ignore: ['README.md', 'LICENSE', '.claude/**', '.agents/**', 'skills-lock.json', 'firestore.rules', '.github/workflows/firestore-rules.yml'] # rien à publier : ces fichiers sont exclus par firebase.json
+  pull_request:
+    paths-ignore: ['README.md', 'LICENSE', '.claude/**', '.agents/**', 'skills-lock.json', 'firestore.rules', '.github/workflows/firestore-rules.yml']
   workflow_dispatch:
 
-concurrency: # une publication à la fois, dans l'ordre des pushs
-  group: firebase-hosting-live
-  cancel-in-progress: false
+concurrency: # une publication à la fois, dans l'ordre des pushs ; une seule série de tests par pull request
+  group: ${{ github.event_name == 'pull_request' && format('tests-{0}', github.ref) || 'firebase-hosting-live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
+  tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: npm test # règles de dates et de récurrence (test/) : rien n'est publié si un test échoue
+      - run: npm test # règles de l'appli (test/)
       - run: npm ci && npm run test:ui # parcours de l'interface (e2e/) dans le Chrome du runner, sur le serveur de démo
+
+  deploy:
+    needs: tests # rien n'est publié si un test échoue
+    if: github.event_name != 'pull_request' && vars.FIREBASE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ANCRAGE_TASKS }}
-          projectId: ancrage-tasks
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           channelId: live
