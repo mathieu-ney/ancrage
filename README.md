@@ -79,50 +79,9 @@ Menu ⋯ → « Se connecter avec Google » (ou Paramètres → Compte) : les t�
 - **Déconnexion** : les tâches restent dans le navigateur. **Supprimer mon compte** (Paramètres → Compte) efface le document et le compte, pas la copie locale.
 - Le code est le module en fin de `ancrage.html` ; il échange avec l'appli via `window.ancrageData`.
 
-## Widget Android
-
-Une petite appli Android, « Ancrage Widget » ([`android/`](android), Kotlin), pose sur l'écran d'accueil un widget « Aujourd'hui » : la colonne d'aujourd'hui d'un espace, dessinée comme dans l'appli (couleurs, cartes teintées par tag, mode sombre ; polices du système : un widget ne peut pas charger celles de l'appli). Ancrage reste l'appli web : l'appli Android ne sert qu'au widget.
-
-- **Un widget, toutes les hauteurs** : on le redimensionne, il s'adapte. Sur une rangée, la barre de progression, la tâche du moment (celle en cours, sinon la prochaine à faire, sinon « Journée bouclée ») et +. Dès deux rangées, l'en-tête (le jour, sa date, terminées / à traiter, ↻, ⋯, +) et ce qui reste à faire dans une liste qui défile : en cours (carte pleine de la couleur de son tag, « En cours · depuis N j »), puis à faire (teintées de leur tag, deadline en pastille, pleine en ambre le jour même et en rouge en retard). Les tâches en attente et terminées n'y figurent pas ; les terminées comptent dans la barre. Assez haut, la légende de la barre (« 2 terminées · 1 en cours · 8 à faire ») ; dès trois rangées environ, les 3 jours suivants, comme la vue Adaptatif sur téléphone (week-end selon le réglage de l'espace) : chaque jour sous son en-tête, avec ses tâches à faire (« Rien de prévu » s'il n'en a pas).
-- **Toucher l'icône d'une tâche** la termine : elle quitte la liste (la décocher se fait dans Ancrage). Le widget l'affiche aussitôt ; la modification part vers le compte en arrière-plan, dès qu'il y a du réseau. **Toucher la tâche** l'ouvre dans Ancrage (l'appli installée, sinon le site), sur son jour et avec son détail ouvert ; **+** ouvre « Nouvelle tâche » dans l'espace du widget ; le jour ouvre l'espace ; ↻ actualise, ⋯ ouvre l'appli Android.
-- **Liens vers Ancrage** : `ancrage.html#espace=<id>` ouvre cet espace ; avec `&tache=<id>`, amène à la tâche et ouvre son détail (comme un résultat de recherche) ; avec `&ajouter`, ouvre « Nouvelle tâche ». Lus au chargement et quand l'adresse change (appli déjà ouverte), puis retirés de l'adresse ; un espace ou une tâche pas encore arrivés du compte sont attendus quelques secondes.
-- **Compte** : l'appli se connecte avec Google au même compte Firebase qu'Ancrage et lit le même document `users/{uid}` ; sans compte, pas de widget. Elle écrit comme l'appli web : une transaction sur la copie du compte, `by: "android"`, les éléments changés datés (`mt`) pour la fusion. Les règles Firestore ne changent pas.
-- **Les mêmes règles que l'appli** : le widget fait tourner le script `ancrage-core` d'`ancrage.html` (dans le moteur JavaScript d'Android, celui d'Android System WebView), plus [`widget.js`](android/app/src/main/assets/widget.js) par-dessus : jour où s'affiche une tâche, week-end masqué, changement d'état, occurrence suivante d'une tâche récurrente, dates de fusion. Le cœur est celui du site, relu au plus une fois par jour : une publication du site atteint le widget sans nouvel APK ; à défaut, la copie faite à la compilation. Une copie du compte faite par une version plus récente d'Ancrage est affichée mais pas modifiée (comme dans l'appli).
-- **Espace affiché** : celui choisi dans l'appli Android (dès deux espaces), sinon le premier.
-- **Thème** (appli Android) : Système, Clair ou Sombre, pour le widget et l'écran de l'appli Android ; Système suit le réglage du téléphone.
-- **Notifications** (appli Android, désactivées par défaut ; Android demande l'autorisation à l'activation) : une par tâche d'aujourd'hui, dans tous les espaces, qui a une deadline (en cours, à faire ou en attente ; récurrentes comprises). Elle dit la deadline : « Deadline aujourd'hui », « Deadline : ven. 6 nov. » ou « 3 jours de retard ». **La toucher** ouvre la tâche dans Ancrage (comme dans le widget) ; **Terminer** la termine, comme l'icône du widget. Elles sonnent une fois par jour, à l'heure choisie (8 h 00 par défaut) ; une tâche avec deadline apparue plus tard dans la journée sonne à l'actualisation suivante. Chaque actualisation les garde fidèles au compte, sans sonner : tâche terminée, déplacée ou sans deadline, sa notification s'en va. Balayée ou ouverte, une notification ne revient pas de la journée ; le lendemain, celles qui restent sonnent de nouveau. Elles sont regroupées dans la zone de notification (un seul groupe « Ancrage », à déplier ; le balayer les écarte toutes). Week-end masqué dans un espace : rien le samedi et le dimanche, le lundi est annoncé le lundi. Le calcul est dans [`widget.js`](android/app/src/main/assets/widget.js) (`deadlines` de la vue du widget).
-- **Actualisation** : toutes les 30 minutes, juste après minuit, à l'heure des notifications (si activées), à l'ouverture de l'appli Android, par ↻ et après chaque tâche touchée. Une modification faite dans Ancrage n'arrive donc pas en direct sur le widget ni dans les notifications.
-- Android 12 ou plus.
-
-**Mise en place** (une fois) :
-
-1. Console Firebase du projet `ancrage-tasks` → Paramètres du projet → Ajouter une application → Android, nom de package `fr.ney.ancrage`.
-2. Créer la clé de signature (à garder précieusement : sans elle, une mise à jour demande de désinstaller l'appli) :
-
-   ```bash
-   keytool -genkeypair -keystore ancrage.jks -alias ancrage -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Ancrage"
-   ```
-
-   puis afficher ses empreintes et ajouter le SHA-1 et le SHA-256 à l'application Android dans la console Firebase (nécessaire à la connexion Google) :
-
-   ```bash
-   keytool -list -v -keystore ancrage.jks -alias ancrage
-   ```
-
-3. Télécharger `google-services.json` (même page de la console, après l'ajout des empreintes) dans `android/app/` et le versionner : il ne contient que des identifiants publics, comme la configuration Firebase déjà présente dans `ancrage.html`.
-4. Secrets du dépôt (Settings → Secrets and variables → Actions) : `ANDROID_KEYSTORE`, le fichier en base64 (`base64 -w0 ancrage.jks`), et `ANDROID_KEYSTORE_PASSWORD`, son mot de passe.
-
-**Publier** : automatique à chaque push sur `main` qui touche `android/` ([`.github/workflows/android.yml`](.github/workflows/android.yml)), relançable depuis l'onglet Actions. L'APK va dans la release GitHub [`android`](https://github.com/mathieu-ney/ancrage/releases/tag/android), `ancrage.apk`, remplacé à chaque version ; rien n'est gardé dans le stockage d'Actions (ni artefact, ni cache). Sur le téléphone : télécharger `ancrage.apk`, l'ouvrir (autoriser l'installation depuis le navigateur la première fois), ouvrir l'appli Ancrage Widget, se connecter, puis « Ajouter le widget » (ou appui long sur l'écran d'accueil → Widgets → Ancrage Widget). Une mise à jour s'installe par-dessus, de la même façon.
-
-**Compiler à la main** (SDK Android et JDK 17 ou plus ; APK non signé sans le keystore) :
-
-```bash
-cd android && ./gradlew assembleRelease
-```
-
 ## Tests
 
-Les règles de l'appli (dates, week-end, jour où une tâche s'affiche, tâches non planifiées, changements d'état, récurrence, couleurs des tags, version des données, fusion des copies, espaces et déplacement d'une tâche) sont regroupées dans le script `ancrage-core` de `ancrage.html`, sans accès à la page, à l'horloge ni aux données. [`test/core.test.js`](test/core.test.js) les lit directement dans ce fichier et les vérifie avec Node (18 ou plus, aucune dépendance) ; [`test/widget.test.js`](test/widget.test.js) vérifie de même le script du widget Android par-dessus :
+Les règles de l'appli (dates, week-end, jour où une tâche s'affiche, tâches non planifiées, changements d'état, récurrence, couleurs des tags, version des données, fusion des copies, espaces et déplacement d'une tâche) sont regroupées dans le script `ancrage-core` de `ancrage.html`, sans accès à la page, à l'horloge ni aux données. [`test/core.test.js`](test/core.test.js) les lit directement dans ce fichier et les vérifie avec Node (18 ou plus, aucune dépendance) :
 
 ```bash
 npm test
@@ -152,7 +111,7 @@ Le workflow de publication lance les deux d'abord : rien n'est publié si un tes
   - par « Ajouter une tâche » en bas du volet.
 
   En vue Backlog, « Nouvelle tâche » (+ Ajouter, touche A) s'ouvre non planifiée. Une tâche non planifiée n'a ni deadline ni répétition (champs grisés) : retirer le jour d'une tâche qui en a une est refusé, avec un message qui dit quoi retirer d'abord. On la planifie en la glissant vers un jour, par Date, en touchant « Non planifiée » dans son détail, ou par l'icône calendrier de sa carte (aujourd'hui) ; la corbeille, à côté (au survol, sur ordinateur), la supprime, annulable depuis le message. Passée en cours, en attente ou terminée, elle va sur aujourd'hui. Ordre manuel : glisser pour classer. Recherche : « Non planifiée » à la place du jour, après les tâches datées ; Entrée ouvre le volet sur elle. Export : `date: null` (un fichier ainsi fait les réimporte non planifiées). Désactiver le réglage remet les tâches non planifiées de l'espace dans les jours, à leur ancien jour (aujourd'hui au plus tôt) ; un espace où il est désactivé ne garde aucune tâche non planifiée (une venue d'un autre appareil y redevient ordinaire)
-- Deadline sur une tâche (n'importe quelle date), pastille rouge en cas de retard. « Jour J » (à côté du champ Deadline, dans « Nouvelle tâche » et le détail) ou « Rappel le jour même » (clic droit) la fixe au jour de la tâche : un rappel ce jour-là (notification de l'appli Android). Au clic droit, l'entrée devient « Retirer la deadline » quand la tâche en a une ; ni l'un ni l'autre pour une tâche récurrente ou non planifiée
+- Deadline sur une tâche (n'importe quelle date), pastille rouge en cas de retard. « Jour J » (à côté du champ Deadline, dans « Nouvelle tâche » et le détail) ou « Rappel le jour même » (clic droit) la fixe au jour de la tâche : un rappel ce jour-là. Au clic droit, l'entrée devient « Retirer la deadline » quand la tâche en a une ; ni l'un ni l'autre pour une tâche récurrente ou non planifiée
 - Barre de progression sur aujourd'hui, carte « Journée bouclée » quand tout est terminé
 - Mode focus (icône plein écran ⛶ dans l'en-tête d'aujourd'hui, ou `F` ; pas en vue Backlog) : les tâches d'aujourd'hui une à une, en plein écran, la page cachée. La file : celles en cours puis à faire, dans l'ordre de la colonne (quel que soit le filtre de tag ; ni en attente ni terminées). La tâche affichée passe en cours. En haut, le jour, la position (« 3 / 11 ») et une barre d'un segment par tâche ; sur la carte, le tag, l'état, la deadline, la note, le lien et l'adresse, les sous-tâches à cocher sur place ; en dessous, la suivante (« Ensuite »). Actions, chacune annulable depuis le message :
   - « Terminé » (`Entrée`) : la tâche est cochée, la suivante arrive (et passe en cours) ;

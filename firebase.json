@@ -24,8 +24,6 @@
       ".claude/**",
       ".github",
       ".github/**",
-      "android",
-      "android/**",
       ".firebase",
       ".firebase/**",
       ".gitignore",
